@@ -821,137 +821,16 @@ export default function ModDashboardPage() {
 
   if (!isModerator) return null;
 
-  // One activity card, shared by the Pulse and Reserved tabs. A reserved
-  // account has no profile page for anyone else, so its name is not a link,
-  // and its comments cannot be reached by the purge action.
-  const renderPulseItem = (item: PulseItem, reserved = false) => (
-    <div key={`${item.type}-${item.id}`} className="item-card pending-card">
-      <span className="reaction-emoji" title={PULSE_TYPE_META[item.type].label}>
-        {item.type === "post_reaction" && item.emoji
-          ? item.emoji
-          : PULSE_TYPE_META[item.type].icon}
-      </span>
-      {item.post_art_url && item.post_public_sqid && (
-        <Link
-          href={`/p/${item.post_public_sqid}`}
-          className="pending-thumbnail"
-        >
-          <img
-            src={ensureCompatibleArtUrl(item.post_art_url)}
-            alt={item.post_title ?? ""}
-            className="pixel-art"
-            style={{
-              width: "64px",
-              height: "64px",
-              maxWidth: "64px",
-              maxHeight: "64px",
-              objectFit: "contain",
-            }}
-          />
-        </Link>
-      )}
-      <div className="item-info">
-        <div className="post-author pulse-line">
-          {item.actor_handle ? (
-            <>
-              {item.actor_avatar_url && (
-                <img
-                  src={item.actor_avatar_url}
-                  alt={item.actor_handle}
-                  className="author-avatar-small"
-                />
-              )}
-              {reserved ? (
-                <span className="author-link">{item.actor_handle}</span>
-              ) : (
-                <Link
-                  href={`/u/${item.actor_public_sqid}`}
-                  className="author-link"
-                >
-                  {item.actor_handle}
-                </Link>
-              )}
-            </>
-          ) : (
-            <span
-              className="anon-reactor"
-              title="Anonymous visitor (truncated IP)"
-            >
-              👤 {item.anonymous_id ?? "anonymous"}
-            </span>
-          )}
-          <span className="pulse-verb">{pulseVerb(item)}</span>
-          {item.type === "follow" && item.target_public_sqid && (
-            <Link
-              href={`/u/${item.target_public_sqid}`}
-              className="author-link"
-            >
-              {item.target_handle}
-            </Link>
-          )}
-          {item.flags.map((flag) => (
-            <span key={flag} className="badge badge-flag">
-              {PULSE_FLAG_LABELS[flag] ?? flag}
-            </span>
-          ))}
-        </div>
-        {item.type === "player" ? (
-          <h3>
-            {item.actor_public_sqid && !reserved ? (
-              <Link
-                href={`/u/${item.actor_public_sqid}`}
-                className="post-title-link"
-              >
-                {item.player_name || "Unnamed player"}
-              </Link>
-            ) : (
-              item.player_name || "Unnamed player"
-            )}
-            {item.player_model && (
-              <span className="pulse-verb"> ({item.player_model})</span>
-            )}
-          </h3>
-        ) : (
-          item.post_public_sqid && (
-            <h3>
-              <Link
-                href={`/p/${item.post_public_sqid}`}
-                className="post-title-link"
-              >
-                {item.post_title}
-              </Link>
-            </h3>
-          )
-        )}
-        {item.comment_preview && (
-          <p className="item-notes description-single-line">
-            “{item.comment_preview}”
-            {item.type === "comment" && !reserved && item.has_original_body && (
-              <button
-                onClick={() => purgeCommentBody(item.id)}
-                className="action-btn"
-                title="Purge the preserved original text of this deleted comment (permanent — for PII etc.)"
-              >
-                🧹
-              </button>
-            )}
-          </p>
-        )}
-        {item.type === "post" &&
-          (item.upload_channel || item.creation_method) && (
-            <p className="provenance-line">
-              {formatProvenance({
-                upload_channel: item.upload_channel,
-                creation_method: item.creation_method,
-              })}
-            </p>
-          )}
-        <p className="item-date">
-          {new Date(item.created_at).toLocaleString()}
-        </p>
-      </div>
-    </div>
-  );
+  // The Pulse and Reserved tabs share one activity list (the cards must sit
+  // inside the returned tree, or the page's scoped styles miss them). A
+  // reserved account has no profile page for anyone else, so its name is not
+  // a link, and its comments cannot be reached by the purge action.
+  const reserved = activeTab === "reserved";
+  const feedItems = reserved ? reservedItems : pulseItems;
+  const feedCursor = reserved ? reservedCursor : pulseCursor;
+  const feedLoading = reserved ? reservedLoading : pulseLoading;
+  const loadMoreFeed = () =>
+    reserved ? loadReserved(false) : loadPulse(false);
 
   const tabs = TABS;
   const tabLabels: Record<Tab, string> = {
@@ -1394,108 +1273,235 @@ export default function ModDashboardPage() {
             </div>
           )}
 
-          {activeTab === "pulse" && (
+          {(activeTab === "pulse" || activeTab === "reserved") && (
             <div className="section">
-              <div className="pulse-header">
-                <h2>Pulse</h2>
-                <button
-                  onClick={() => {
-                    setPulseItems([]);
-                    setPulseCursor(null);
-                    loadPulse(true);
-                  }}
-                  disabled={pulseLoading}
-                  className="action-btn"
-                >
-                  {pulseLoading ? "Refreshing…" : "🔄 Refresh"}
-                </button>
-              </div>
-              <p className="section-description">
-                Chronological firehose of the latest community activity.
-              </p>
-              <div className="pulse-chips">
-                {PULSE_TYPES.map((t) => (
-                  <button
-                    key={t}
-                    className={`pulse-chip ${pulseTypes[t] ? "active" : ""}`}
-                    onClick={() => {
-                      const next = { ...pulseTypes, [t]: !pulseTypes[t] };
-                      setPulseTypes(next);
-                      setPulseItems([]);
-                      setPulseCursor(null);
-                      loadPulse(true, { types: next });
-                    }}
-                  >
-                    {PULSE_TYPE_META[t].icon} {PULSE_TYPE_META[t].label}
-                  </button>
-                ))}
-              </div>
-              <label className="anon-toggle">
-                <input
-                  type="checkbox"
-                  checked={includeAnonPulse}
-                  onChange={(e) => {
-                    const next = e.target.checked;
-                    setIncludeAnonPulse(next);
-                    setPulseItems([]);
-                    setPulseCursor(null);
-                    loadPulse(true, { includeAnon: next });
-                  }}
-                />
-                <span>Include anonymous activity</span>
-              </label>
-              {pulseItems.length === 0 && !pulseLoading ? (
-                <p className="empty">No activity found</p>
+              {reserved ? (
+                <>
+                  <div className="pulse-header">
+                    <h2>Reserved</h2>
+                    <button
+                      onClick={() => {
+                        setReservedItems([]);
+                        setReservedCursor(null);
+                        loadReserved(true);
+                      }}
+                      disabled={reservedLoading}
+                      className="action-btn"
+                    >
+                      {reservedLoading ? "Refreshing…" : "🔄 Refresh"}
+                    </button>
+                  </div>
+                  <p className="section-description">
+                    Activity of reserved accounts, such as the login given to
+                    app-store reviewers. Nobody else sees or counts any of it;
+                    it is listed here only.
+                  </p>
+                </>
               ) : (
                 <>
-                  {pulseItems.map((item) => renderPulseItem(item))}
-                  {pulseCursor && (
+                  <div className="pulse-header">
+                    <h2>Pulse</h2>
                     <button
-                      onClick={() => loadPulse(false)}
+                      onClick={() => {
+                        setPulseItems([]);
+                        setPulseCursor(null);
+                        loadPulse(true);
+                      }}
                       disabled={pulseLoading}
-                      className="load-more"
+                      className="action-btn"
                     >
-                      {pulseLoading ? "Loading..." : "Load More"}
+                      {pulseLoading ? "Refreshing…" : "🔄 Refresh"}
                     </button>
-                  )}
+                  </div>
+                  <p className="section-description">
+                    Chronological firehose of the latest community activity.
+                  </p>
+                  <div className="pulse-chips">
+                    {PULSE_TYPES.map((t) => (
+                      <button
+                        key={t}
+                        className={`pulse-chip ${pulseTypes[t] ? "active" : ""}`}
+                        onClick={() => {
+                          const next = { ...pulseTypes, [t]: !pulseTypes[t] };
+                          setPulseTypes(next);
+                          setPulseItems([]);
+                          setPulseCursor(null);
+                          loadPulse(true, { types: next });
+                        }}
+                      >
+                        {PULSE_TYPE_META[t].icon} {PULSE_TYPE_META[t].label}
+                      </button>
+                    ))}
+                  </div>
+                  <label className="anon-toggle">
+                    <input
+                      type="checkbox"
+                      checked={includeAnonPulse}
+                      onChange={(e) => {
+                        const next = e.target.checked;
+                        setIncludeAnonPulse(next);
+                        setPulseItems([]);
+                        setPulseCursor(null);
+                        loadPulse(true, { includeAnon: next });
+                      }}
+                    />
+                    <span>Include anonymous activity</span>
+                  </label>
                 </>
               )}
-            </div>
-          )}
-
-          {activeTab === "reserved" && (
-            <div className="section">
-              <div className="pulse-header">
-                <h2>Reserved</h2>
-                <button
-                  onClick={() => {
-                    setReservedItems([]);
-                    setReservedCursor(null);
-                    loadReserved(true);
-                  }}
-                  disabled={reservedLoading}
-                  className="action-btn"
-                >
-                  {reservedLoading ? "Refreshing…" : "🔄 Refresh"}
-                </button>
-              </div>
-              <p className="section-description">
-                Activity of reserved accounts, such as the login given to
-                app-store reviewers. Nobody else sees or counts any of it; it is
-                listed here only.
-              </p>
-              {reservedItems.length === 0 && !reservedLoading ? (
+              {feedItems.length === 0 && !feedLoading ? (
                 <p className="empty">No activity found</p>
               ) : (
                 <>
-                  {reservedItems.map((item) => renderPulseItem(item, true))}
-                  {reservedCursor && (
+                  {feedItems.map((item) => (
+                    <div
+                      key={`${item.type}-${item.id}`}
+                      className="item-card pending-card"
+                    >
+                      <span
+                        className="reaction-emoji"
+                        title={PULSE_TYPE_META[item.type].label}
+                      >
+                        {item.type === "post_reaction" && item.emoji
+                          ? item.emoji
+                          : PULSE_TYPE_META[item.type].icon}
+                      </span>
+                      {item.post_art_url && item.post_public_sqid && (
+                        <Link
+                          href={`/p/${item.post_public_sqid}`}
+                          className="pending-thumbnail"
+                        >
+                          <img
+                            src={ensureCompatibleArtUrl(item.post_art_url)}
+                            alt={item.post_title ?? ""}
+                            className="pixel-art"
+                            style={{
+                              width: "64px",
+                              height: "64px",
+                              maxWidth: "64px",
+                              maxHeight: "64px",
+                              objectFit: "contain",
+                            }}
+                          />
+                        </Link>
+                      )}
+                      <div className="item-info">
+                        <div className="post-author pulse-line">
+                          {item.actor_handle ? (
+                            <>
+                              {item.actor_avatar_url && (
+                                <img
+                                  src={item.actor_avatar_url}
+                                  alt={item.actor_handle}
+                                  className="author-avatar-small"
+                                />
+                              )}
+                              {reserved ? (
+                                <span className="author-link">
+                                  {item.actor_handle}
+                                </span>
+                              ) : (
+                                <Link
+                                  href={`/u/${item.actor_public_sqid}`}
+                                  className="author-link"
+                                >
+                                  {item.actor_handle}
+                                </Link>
+                              )}
+                            </>
+                          ) : (
+                            <span
+                              className="anon-reactor"
+                              title="Anonymous visitor (truncated IP)"
+                            >
+                              👤 {item.anonymous_id ?? "anonymous"}
+                            </span>
+                          )}
+                          <span className="pulse-verb">{pulseVerb(item)}</span>
+                          {item.type === "follow" &&
+                            item.target_public_sqid && (
+                              <Link
+                                href={`/u/${item.target_public_sqid}`}
+                                className="author-link"
+                              >
+                                {item.target_handle}
+                              </Link>
+                            )}
+                          {item.flags.map((flag) => (
+                            <span key={flag} className="badge badge-flag">
+                              {PULSE_FLAG_LABELS[flag] ?? flag}
+                            </span>
+                          ))}
+                        </div>
+                        {item.type === "player" ? (
+                          <h3>
+                            {item.actor_public_sqid && !reserved ? (
+                              <Link
+                                href={`/u/${item.actor_public_sqid}`}
+                                className="post-title-link"
+                              >
+                                {item.player_name || "Unnamed player"}
+                              </Link>
+                            ) : (
+                              item.player_name || "Unnamed player"
+                            )}
+                            {item.player_model && (
+                              <span className="pulse-verb">
+                                {" "}
+                                ({item.player_model})
+                              </span>
+                            )}
+                          </h3>
+                        ) : (
+                          item.post_public_sqid && (
+                            <h3>
+                              <Link
+                                href={`/p/${item.post_public_sqid}`}
+                                className="post-title-link"
+                              >
+                                {item.post_title}
+                              </Link>
+                            </h3>
+                          )
+                        )}
+                        {item.comment_preview && (
+                          <p className="item-notes description-single-line">
+                            “{item.comment_preview}”
+                            {item.type === "comment" &&
+                              !reserved &&
+                              item.has_original_body && (
+                                <button
+                                  onClick={() => purgeCommentBody(item.id)}
+                                  className="action-btn"
+                                  title="Purge the preserved original text of this deleted comment (permanent — for PII etc.)"
+                                >
+                                  🧹
+                                </button>
+                              )}
+                          </p>
+                        )}
+                        {item.type === "post" &&
+                          (item.upload_channel || item.creation_method) && (
+                            <p className="provenance-line">
+                              {formatProvenance({
+                                upload_channel: item.upload_channel,
+                                creation_method: item.creation_method,
+                              })}
+                            </p>
+                          )}
+                        <p className="item-date">
+                          {new Date(item.created_at).toLocaleString()}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                  {feedCursor && (
                     <button
-                      onClick={() => loadReserved(false)}
-                      disabled={reservedLoading}
+                      onClick={loadMoreFeed}
+                      disabled={feedLoading}
                       className="load-more"
                     >
-                      {reservedLoading ? "Loading..." : "Load More"}
+                      {feedLoading ? "Loading..." : "Load More"}
                     </button>
                   )}
                 </>
