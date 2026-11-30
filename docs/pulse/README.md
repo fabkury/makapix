@@ -63,8 +63,10 @@ post; `reputation.total` is the total right after the card, not today's.
 - **`likes` cards carry `reactions`** (`messages/0005`): per shown artwork,
   the emoji the card's member has on it, oldest first. The page stacks them
   down the tile's top-right corner and says "reacted to", not "liked".
-- Badge art missing from `web/public/badges/` falls back to a 🏅 (today only
-  `roots` has art; the other definitions point at files that do not exist).
+- Badge art missing from `web/public/badges/` falls back to a 🏅. All five
+  definitions have art since 2026-11-30 (`<badge>_64/_32/_16.png`); a new
+  badge definition needs its three files there.
+- The `likes` chip is ⚡, the Club's generic symbol for reactions.
 
 ## Adding a kind later
 
