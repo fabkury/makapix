@@ -23,9 +23,9 @@ and paired with attribution, or they are cosmetic.
 ## 2. Where the bytes live and how they are served
 
 - On disk: `{VAULT}/{shard}/{storage_key}.{ext}` — `api/app/vault.py:149-157`
-  (2-level shard = masked first bytes of `sha256(storage_key)`); legacy
-  3-level paths resolved by the `legacy_shard_remap` snippet
-  (`deploy/stack/caddy/Caddyfile.global:55-92`).
+  (2-level shard = masked first bytes of `sha256(storage_key)`). (The
+  legacy 3-level layout and its `legacy_shard_remap` Caddy snippet were
+  retired 2026-11-30 — `docs/vault-resharding/`.)
 - Per artwork: native file + every converted format (`png gif webp bmp` for
   static, `gif webp` for animated — `api/app/tasks.py:2589-2591`) and one
   nearest-neighbour `{key}_upscaled.webp` capped at 768 px

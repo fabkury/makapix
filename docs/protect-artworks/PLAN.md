@@ -243,7 +243,7 @@ ETA and whether their image cache keys on URL (it will change).
   pinned version; if absent, handle `If-None-Match` by hand.
 - Blocked identities (1.5) → 403 `identity_blocked`.
 - Tests: each identity path; 401/403/429; distinct-sqid charging; ETag/304;
-  `storage_shard` honoured for a legacy 3-level post; no CORS headers
+  stored `storage_shard` used verbatim; no CORS headers
   needed (same-origin) — assert none are added.
 
 ### 1.2 Anonymous viewer token (C4)

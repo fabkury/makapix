@@ -6,10 +6,7 @@ using the same hash-based folder structure as artwork images.
 Like avatars (and unlike artwork), blog images have no stored shard column —
 the stored URLs (``blog_posts.image_urls[]`` and markdown embeds in
 ``blog_posts.body``) are the reference, and filesystem paths are derived from
-the UUID at call time using the *current* canonical sharding scheme
-(``vault.compute_storage_shard``). During the resharding dual-location
-window (docs/vault-resharding/), saves mirror to the twin scheme's path and
-deletes remove both.
+the UUID at call time (``vault.compute_storage_shard``).
 """
 
 from __future__ import annotations
@@ -21,12 +18,7 @@ from pathlib import Path
 from uuid import UUID
 
 from .settings import vault_public_base_url
-from .vault import (
-    compute_storage_shard,
-    derive_twin_shard,
-    should_mirror_to_twin,
-    write_file_atomic,
-)
+from .vault import compute_storage_shard, write_file_atomic
 
 logger = logging.getLogger(__name__)
 
@@ -66,28 +58,14 @@ def hash_image_id(image_id: UUID) -> str:
 
 def get_blog_image_folder_path(image_id: UUID) -> Path:
     """
-    Get the canonical folder path for a blog image (current sharding scheme).
+    Get the folder path for a blog image.
     """
     return get_blog_vault_location() / compute_storage_shard(image_id)
 
 
-def _candidate_file_paths(image_id: UUID, extension: str) -> list[Path]:
-    """
-    The image's file path under the canonical scheme followed by its twin
-    (the other sharding scheme). Both are touched by writes and deletes
-    during the dual-location window.
-    """
-    ext = extension.lower() if extension.startswith(".") else f".{extension.lower()}"
-    name = f"{image_id}{ext}"
-    base = get_blog_vault_location()
-    canonical_shard = compute_storage_shard(image_id)
-    twin_shard = derive_twin_shard(image_id, canonical_shard)
-    return [base / canonical_shard / name, base / twin_shard / name]
-
-
 def get_blog_image_file_path(image_id: UUID, extension: str) -> Path:
     """
-    Get the canonical file path for a blog image.
+    Get the file path for a blog image.
 
     Args:
         image_id: The UUID of the image
@@ -96,7 +74,8 @@ def get_blog_image_file_path(image_id: UUID, extension: str) -> Path:
     Returns:
         Full path where the image file should be stored
     """
-    return _candidate_file_paths(image_id, extension)[0]
+    ext = extension.lower() if extension.startswith(".") else f".{extension.lower()}"
+    return get_blog_image_folder_path(image_id) / f"{image_id}{ext}"
 
 
 def save_blog_image(
@@ -105,7 +84,7 @@ def save_blog_image(
     mime_type: str,
 ) -> Path:
     """
-    Save a blog image to the vault (canonical location + twin mirror).
+    Save a blog image to the vault.
 
     Args:
         image_id: The UUID of the image
@@ -113,7 +92,7 @@ def save_blog_image(
         mime_type: The MIME type of the image (image/png, image/jpeg, image/gif, etc.)
 
     Returns:
-        The canonical path where the file was saved
+        The path where the file was saved
 
     Raises:
         ValueError: If the MIME type is not allowed or file size exceeds limit
@@ -139,55 +118,45 @@ def save_blog_image(
         )
 
     extension = ALLOWED_MIME_TYPES[mime_type_lower]
-    canonical, twin = _candidate_file_paths(image_id, extension)
+    file_path = get_blog_image_file_path(image_id, extension)
 
     try:
-        write_file_atomic(canonical, file_content)
-        logger.info(f"Saved blog image {image_id} to {canonical}")
+        write_file_atomic(file_path, file_content)
+        logger.info(f"Saved blog image {image_id} to {file_path}")
     except OSError as e:
         logger.error(f"Failed to save blog image {image_id}: {e}")
         raise
 
-    try:
-        canonical_shard = compute_storage_shard(image_id)
-        if should_mirror_to_twin(image_id, canonical_shard, twin.parent):
-            write_file_atomic(twin, file_content)
-    except Exception as e:
-        logger.error(f"Dual-write mirror failed for blog image {image_id}: {e}")
-
-    return canonical
+    return file_path
 
 
 def delete_blog_image(image_id: UUID, extension: str) -> bool:
     """
-    Delete a blog image from the vault (canonical location and its twin).
+    Delete a blog image from the vault.
 
     Args:
         image_id: The UUID of the image
         extension: The file extension
 
     Returns:
-        True if at least one copy was deleted
+        True if the file was deleted
     """
-    deleted = False
-    for candidate in _candidate_file_paths(image_id, extension):
-        try:
-            candidate.unlink()
-            logger.info(f"Deleted blog image {image_id} from {candidate}")
-            deleted = True
-        except FileNotFoundError:
-            pass
-        except OSError as e:
-            logger.error(f"Failed to delete blog image {image_id}: {e}")
-            raise
-    if not deleted:
-        logger.warning(f"Blog image {image_id} not found in either vault location")
-    return deleted
+    file_path = get_blog_image_file_path(image_id, extension)
+    try:
+        file_path.unlink()
+        logger.info(f"Deleted blog image {image_id} from {file_path}")
+        return True
+    except FileNotFoundError:
+        logger.warning(f"Blog image {image_id} not found at {file_path}")
+        return False
+    except OSError as e:
+        logger.error(f"Failed to delete blog image {image_id}: {e}")
+        raise
 
 
 def get_blog_image_url(image_id: UUID, extension: str) -> str:
     """
-    Get the URL for accessing a blog image (canonical sharding scheme).
+    Get the URL for accessing a blog image.
 
     Returns an absolute URL on the Caddy vault subdomain
     (VAULT_PUBLIC_BASE_URL, required).

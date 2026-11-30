@@ -36,10 +36,12 @@ http://vault.makapix.club/{storage_shard}/{storage_key}.{format}
 
 > **`storage_shard` is opaque.** Treat it as a relative path fragment and
 > substitute it verbatim. Do not parse it, validate its length, or assume a
-> fixed number of `/`-separated components. The depth has changed before
-> (current artworks use 2-level shards like `"21/32"`; older URLs used
-> 3-level shards like `"a1/b2/c3"`) and URLs you have already received
-> remain valid either way.
+> fixed number of `/`-separated components. The depth has changed before:
+> artworks use 2-level shards like `"21/32"`; 3-level shards like
+> `"a1/b2/c3"` were used until mid-2026 and URLs built from them stopped
+> resolving on 2026-11-30. Always build the URL from the `storage_shard`
+> in the payload you just received rather than from a value cached long
+> ago.
 
 ### URL Components
 

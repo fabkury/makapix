@@ -28,6 +28,6 @@ Both HTTP and HTTPS are available on the vault subdomains. Websites should use H
 https://vault.makapix.club/21/32/{storage_key}.png
 ```
 
-The shard path is opaque and may have a different depth for older files. The legacy `/api/vault/...` FastAPI mount has been removed; use the vault subdomain.
+The shard path is opaque: always use the stored `storage_shard`. The legacy `/api/vault/...` FastAPI mount has been removed; use the vault subdomain.
 
 Caddy is shared and owned by the production stack. Changes to the global configuration or proxy labels must be applied through that stack. See the deployment guide before changing routing or certificates.

@@ -313,8 +313,8 @@ def test_attach_soft_deleted_404_even_for_author(client, db, vault_tmp):
     assert r.status_code == 404
 
 
-def test_attach_with_legacy_v1_shard(client, db, vault_tmp):
-    """Posts predating the resharding keep 3-level shards — used verbatim."""
+def test_attach_uses_stored_shard_verbatim(client, db, vault_tmp):
+    """The stored shard is opaque: used verbatim, never re-derived from the key."""
     owner = _make_user(db)
     post = _make_post(db, owner, shard="a4/47/ee")
     mkpx_bytes = make_mkpx_bytes()

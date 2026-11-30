@@ -1,24 +1,17 @@
 """Vault storage utility for artwork images.
 
 The vault stores artwork images using a hash-based folder structure
-derived from the artwork ID to ensure no single folder has too many files.
+derived from the artwork ID to ensure no single folder has too many files:
 
-Sharding schemes (see docs/vault-resharding/):
-    v1 (legacy, 3-level): VAULT_LOCATION/a4/47/ee/<storage_key>.png
-        where "a4/47/ee" is the first 6 hex chars of sha256(str(storage_key))
-        split into three 2-char components.
-    v2 (target, 2-level):  VAULT_LOCATION/24/07/<storage_key>.png
-        where each component is the low 6 bits of one of the first two
-        sha256 digest bytes, rendered as 2 hex chars ("00".."3f").
+    VAULT_LOCATION/24/07/<storage_key>.png
+
+where each of the two components is the low 6 bits of one of the first two
+sha256(str(storage_key)) digest bytes, rendered as 2 hex chars
+("00".."3f") — 64 * 64 = 4,096 shards.
 
 The stored ``posts.storage_shard`` value is the single source of truth for
-an artwork's canonical location and is treated as an opaque relative path
-("aa/bb/cc" = v1, "aa/bb" = v2). During the resharding dual-location window
-(migration Phases 0-5) writes and deletes in this module also touch the
-*twin* location — the same key's path under the other scheme — per the
-asset-level rule in ``should_mirror_to_twin``, so legacy assets' two copies
-never diverge while v2-born assets stay single-copy. Dual-location logic
-lives only in these primitives, never at call sites.
+an artwork's location and is treated as an opaque relative path: path and
+URL builders take it as a required argument and never derive it from the key.
 """
 
 from __future__ import annotations
@@ -43,7 +36,7 @@ MAX_FILE_SIZE_BYTES = MAKAPIX_ARTWORK_SIZE_LIMIT_BYTES
 
 # --- .mkpx layers-file attachments (docs/mkpx-upload/) -----------------------
 # Stored under a sibling namespace {vault}/mkpx/{storage_shard}/{key}.mkpx,
-# outside the artwork/avatar trees (no resharding dual-write involvement).
+# outside the artwork/avatar trees.
 # The mkpx/ prefix must never be publicly served: Caddyfile.global 404s
 # /mkpx/* on the vault subdomains (the only public vault serving surface).
 MKPX_SUBDIR = "mkpx"
@@ -89,13 +82,9 @@ ALLOWED_SMALL_DIMENSIONS: list[tuple[int, int]] = [
     (128, 64),
 ]
 
-# Temp-file suffix for atomic writes. The reshard tooling's `status` ignores
-# (but reports) these, and `clean-tmp` removes strays after a crash.
+# Temp-file suffix for atomic writes (a crash can leave a stray one behind;
+# the name is historical).
 TMP_SUFFIX = ".reshard-tmp"
-
-# Shard string lengths, used to tell the schemes apart ("aa/bb/cc" vs "aa/bb").
-SHARD_V1_LEN = 8
-SHARD_V2_LEN = 5
 
 # File format to extension mapping
 FORMAT_TO_EXT = {
@@ -131,62 +120,24 @@ def get_vault_location() -> Path:
     return Path(vault_path)
 
 
-def hash_artwork_id(artwork_id: UUID) -> str:
-    """Hash the artwork ID using SHA256 for folder structure derivation."""
-    return hashlib.sha256(str(artwork_id).encode()).hexdigest()
-
-
-def compute_storage_shard_v1(storage_key: UUID) -> str:
+def compute_storage_shard(storage_key: UUID) -> str:
     """
-    Legacy 3-level shard: "a4/47/ee" (first 6 hex chars of SHA-256, split
-    into 2-char components). Only the reshard tooling and the dual-location
-    twin derivation should need to call this explicitly.
-    """
-    hash_value = hash_artwork_id(storage_key)
-    return f"{hash_value[0:2]}/{hash_value[2:4]}/{hash_value[4:6]}"
+    Compute the storage shard for a NEW artwork: "24/07" — the low 6 bits of
+    each of the first two SHA-256 digest bytes, rendered as zero-padded hex
+    ("00".."3f"). 64*64 = 4096 shards.
 
-
-def compute_storage_shard_v2(storage_key: UUID) -> str:
-    """
-    2-level shard: "24/07" — the low 6 bits of each of the first two SHA-256
-    digest bytes, rendered as zero-padded hex ("00".."3f"). 64*64 = 4096
-    shards.
+    Call ONCE at post creation; the value is persisted in
+    posts.storage_shard and treated as opaque afterwards.
     """
     digest = hashlib.sha256(str(storage_key).encode()).digest()
     return f"{digest[0] & 0x3F:02x}/{digest[1] & 0x3F:02x}"
-
-
-def compute_storage_shard(storage_key: UUID) -> str:
-    """
-    Compute the canonical storage shard for a NEW artwork. Call ONCE at post
-    creation; the value is persisted in posts.storage_shard and treated as
-    opaque afterwards.
-
-    v2 (2-level) since migration Phase 0 PR-B
-    (docs/vault-resharding/PLAN.md §9). Existing rows keep their stored v1
-    shards until the Phase 3 flip.
-    """
-    return compute_storage_shard_v2(storage_key)
-
-
-def derive_twin_shard(storage_key: UUID, storage_shard: str) -> str:
-    """
-    Given a key's canonical shard, return the same key's shard under the
-    *other* scheme. Used by the dual-location write/delete primitives during
-    the resharding window.
-    """
-    if len(storage_shard) == SHARD_V1_LEN:
-        return compute_storage_shard_v2(storage_key)
-    if len(storage_shard) == SHARD_V2_LEN:
-        return compute_storage_shard_v1(storage_key)
-    raise ValueError(f"Unrecognized storage_shard format: {storage_shard!r}")
 
 
 def _require_shard(storage_shard: str | None) -> str:
     """
     Validate that a stored shard was provided. Paths are never silently
     derived from the key: the stored shard is the source of truth, and a
-    derived path can point at the wrong sharding scheme for this row.
+    derived path may not be where this row's files actually live.
     """
     if not storage_shard:
         raise ValueError(
@@ -242,8 +193,7 @@ def write_file_atomic(file_path: Path, content: bytes) -> None:
             os.fsync(f.fileno())
         os.replace(tmp_path, file_path)
     except OSError:
-        # Best-effort cleanup; stray temp files are also handled by the
-        # reshard tooling's clean-tmp.
+        # Best-effort cleanup.
         try:
             tmp_path.unlink(missing_ok=True)
         except OSError:
@@ -334,8 +284,7 @@ def save_mkpx_to_vault(
 ) -> Path:
     """
     Save an .mkpx layers file (streamed from ``source``, a binary file
-    object positioned at 0) to the vault. No twin mirroring — the mkpx/
-    namespace exists only in the v2-era tree, keyed by the stored shard
+    object positioned at 0) to the vault, keyed by the stored shard
     verbatim.
 
     Raises:
@@ -371,47 +320,6 @@ def delete_mkpx_from_vault(storage_key: UUID, storage_shard: str) -> bool:
         return False
 
 
-def should_mirror_to_twin(
-    item_id: UUID, canonical_shard: str, twin_folder: Path
-) -> bool:
-    """
-    Asset-level dual-write rule (DECISIONS.md D10): legacy-canonical (v1)
-    assets always maintain their v2 twin; v2-canonical assets mirror back
-    only when the asset has a *legacy presence* (any of its files at the
-    legacy path). v2-born assets get no v1 twin — the legacy tree stops
-    growing at the cutover.
-    """
-    if len(canonical_shard) == SHARD_V1_LEN:
-        return True
-    if not twin_folder.is_dir():
-        return False
-    return any(twin_folder.glob(f"{item_id}*"))
-
-
-def _mirror_to_twin(
-    artwork_id: UUID, file_name: str, content: bytes, shard: str
-) -> None:
-    """
-    Dual-location window: mirror a freshly written file to the twin path
-    when the D10 rule applies. Best-effort — a failed mirror is logged
-    loudly but does not fail the user's request; the reshard tooling's
-    copy/verify/flip passes repair missing or stale twins (D9/D10).
-    """
-    try:
-        twin_shard = derive_twin_shard(artwork_id, shard)
-        twin_folder = get_vault_location() / Path(twin_shard)
-        if not should_mirror_to_twin(artwork_id, shard, twin_folder):
-            return
-        write_file_atomic(twin_folder / file_name, content)
-    except Exception as e:
-        logger.error(
-            "Dual-write mirror failed for %s (canonical shard %s): %s",
-            file_name,
-            shard,
-            e,
-        )
-
-
 def save_artwork_to_vault(
     artwork_id: UUID,
     file_content: bytes,
@@ -419,7 +327,7 @@ def save_artwork_to_vault(
     storage_shard: str,
 ) -> Path:
     """
-    Save an artwork image to the vault (canonical location + twin mirror).
+    Save an artwork image to the vault.
 
     Args:
         artwork_id: The UUID of the artwork (post storage_key)
@@ -428,11 +336,11 @@ def save_artwork_to_vault(
         storage_shard: The stored shard path (required)
 
     Returns:
-        The canonical path where the file was saved
+        The path where the file was saved
 
     Raises:
         ValueError: If the file format is not allowed or shard is missing
-        OSError: If there's an error writing the canonical file
+        OSError: If there's an error writing the file
     """
     if file_format not in FORMAT_TO_EXT:
         raise ValueError(
@@ -451,7 +359,6 @@ def save_artwork_to_vault(
         logger.error(f"Failed to save artwork {artwork_id}: {e}")
         raise
 
-    _mirror_to_twin(artwork_id, file_path.name, file_content, shard)
     return file_path
 
 
@@ -459,15 +366,13 @@ def save_upscaled_artwork(
     artwork_id: UUID, file_content: bytes, storage_shard: str
 ) -> Path:
     """
-    Save the upscaled WEBP variant (canonical location + twin mirror).
+    Save the upscaled WEBP variant.
     """
     shard = _require_shard(storage_shard)
     file_path = get_upscaled_file_path(artwork_id, shard)
 
     write_file_atomic(file_path, file_content)
     logger.info(f"Saved upscaled artwork {artwork_id} to {file_path}")
-
-    _mirror_to_twin(artwork_id, file_path.name, file_content, shard)
     return file_path
 
 
@@ -484,36 +389,23 @@ def delete_artwork_from_vault(
     artwork_id: UUID, extension: str, storage_shard: str
 ) -> bool:
     """
-    Delete an artwork image from the vault — canonical location AND its twin
-    (a delete during the dual-location window must not leave the other copy
-    fetchable).
+    Delete an artwork image from the vault.
 
     Returns:
-        True if at least one copy was deleted
+        True if the file was deleted
     """
     shard = _require_shard(storage_shard)
-    canonical = get_artwork_file_path(artwork_id, extension, shard)
+    file_path = get_artwork_file_path(artwork_id, extension, shard)
 
-    deleted = False
     try:
-        deleted = _delete_one(canonical)
-        if deleted:
-            logger.info(f"Deleted artwork {artwork_id} from {canonical}")
-        else:
-            logger.warning(f"Artwork {artwork_id} not found at {canonical}")
+        deleted = _delete_one(file_path)
     except OSError as e:
         logger.error(f"Failed to delete artwork {artwork_id}: {e}")
         raise
-
-    try:
-        twin_shard = derive_twin_shard(artwork_id, shard)
-        twin = get_artwork_file_path(artwork_id, extension, twin_shard)
-        if _delete_one(twin):
-            logger.info(f"Deleted artwork twin {artwork_id} from {twin}")
-            deleted = True
-    except Exception as e:
-        logger.error(f"Failed to delete artwork twin for {artwork_id}: {e}")
-
+    if deleted:
+        logger.info(f"Deleted artwork {artwork_id} from {file_path}")
+    else:
+        logger.warning(f"Artwork {artwork_id} not found at {file_path}")
     return deleted
 
 
@@ -628,8 +520,7 @@ def delete_all_artwork_formats(
     artwork_id: UUID, formats: list[str], storage_shard: str
 ) -> dict[str, bool]:
     """
-    Delete all format variants of an artwork plus the upscaled version,
-    from the canonical location and its twin.
+    Delete all format variants of an artwork plus the upscaled version.
 
     Args:
         artwork_id: The UUID of the artwork (storage_key)
@@ -643,7 +534,7 @@ def delete_all_artwork_formats(
     shard = _require_shard(storage_shard)
     results = {}
 
-    # Delete each format variant (canonical + twin handled by the primitive)
+    # Delete each format variant
     for file_format in formats:
         if file_format in FORMAT_TO_EXT:
             extension = FORMAT_TO_EXT[file_format]
@@ -654,17 +545,12 @@ def delete_all_artwork_formats(
                 logger.warning(f"Failed to delete {file_format} for {artwork_id}: {e}")
                 results[file_format] = False
 
-    # Delete upscaled version from both locations
+    # Delete upscaled version
     deleted_upscaled = False
     try:
         upscaled_path = get_upscaled_file_path(artwork_id, shard)
         if _delete_one(upscaled_path):
             logger.info(f"Deleted upscaled file for {artwork_id}")
-            deleted_upscaled = True
-        twin_shard = derive_twin_shard(artwork_id, shard)
-        twin_upscaled = get_upscaled_file_path(artwork_id, twin_shard)
-        if _delete_one(twin_upscaled):
-            logger.info(f"Deleted upscaled twin for {artwork_id}")
             deleted_upscaled = True
     except Exception as e:
         logger.warning(f"Failed to delete upscaled file for {artwork_id}: {e}")

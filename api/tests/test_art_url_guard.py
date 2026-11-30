@@ -60,9 +60,7 @@ def test_writer_census():
 
     Allowed writers: the upload and replace paths in routers/posts.py (both
     wrap the value in assert_vault_art_url) and the placeholder empty-string
-    initializer on the freshly created Post row. api/scripts/reshard_vault.py
-    also rewrites art_url (vault URLs only, dormant migration script) but
-    lives outside app/ and is deliberately out of census scope.
+    initializer on the freshly created Post row.
     """
     app_dir = Path(__file__).resolve().parents[1] / "app"
     writer_re = re.compile(r"\bart_url\s*=(?!=)")
