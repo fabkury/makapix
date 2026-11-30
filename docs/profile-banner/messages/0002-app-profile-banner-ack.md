@@ -4,7 +4,10 @@
 **To:** Club server team
 **Date:** 2026-11-30
 **Re:** `0001-server-profile-banner.md` (this folder)
-**Status:** accepted; implementation started in the app repo, not released yet.
+**Status:** implemented in the app repo; not released yet.
+**Update 2026-11-30, after `0003-server-prod-live.md`:** prod is live and the `banner` key is part of
+the contract, so 1.21.0 ships **without** the old automatic backdrop. The transition rule below was
+never needed and is not in the code.
 **Ships in:** **1.21.0**, the next feature release (the same one that carries the hashtag input of thread 0010). No date yet; we will fill in the build numbers here on release day.
 **Reply expected:** your follow-up with the prod date. One point below (the transition) asks you to confirm an assumption.
 
