@@ -67,6 +67,10 @@ def record_site_event(
             incr_view_counter("site_bot_dropped")
             return
 
+        # Nor is a reserved account's browsing (app/reserved.py)
+        if getattr(user, "reserved", False):
+            return
+
         # Use client-provided path if available (for frontend tracking), otherwise use request path
         if event_data and "client_path" in event_data:
             page_path = event_data["client_path"]

@@ -5,7 +5,7 @@ from functools import lru_cache
 from typing import Generator
 from urllib.parse import quote_plus
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 
@@ -52,7 +52,45 @@ engine = create_engine(
     pool_recycle=1800,  # Recycle connections after 30 minutes to prevent stale connections
 )
 
-SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, future=True)
+# Session.info key: when true, reserved accounts and their rows are visible to
+# this session's SELECTs (see app/reserved.py, which owns the filter).
+SEE_RESERVED_KEY = "see_reserved"
+
+
+class ReservedAwareSession(Session):
+    """Session whose ``delete()`` cascades reach rows hidden by app/reserved.py.
+
+    ORM delete cascades load the children through a SELECT. With the filter
+    on, a reserved member's comments and reactions on a post would be left
+    behind and the post's DELETE would fail on their foreign keys.
+    """
+
+    def delete(self, instance) -> None:
+        state = inspect(instance)
+        if state.persistent:
+            # Collections loaded earlier may be missing the hidden rows.
+            stale = [
+                rel.key
+                for rel in state.mapper.relationships
+                if rel.cascade.delete and rel.key not in state.unloaded
+            ]
+            if stale:
+                self.expire(instance, stale)
+        previous = self.info.get(SEE_RESERVED_KEY, False)
+        self.info[SEE_RESERVED_KEY] = True
+        try:
+            super().delete(instance)
+        finally:
+            self.info[SEE_RESERVED_KEY] = previous
+
+
+SessionLocal = sessionmaker(
+    bind=engine,
+    class_=ReservedAwareSession,
+    autoflush=False,
+    autocommit=False,
+    future=True,
+)
 
 
 @lru_cache(maxsize=1)

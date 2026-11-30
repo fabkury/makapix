@@ -423,7 +423,12 @@ def mirror_github_avatar_sync(db: Session, user_id: int) -> dict[str, Any]:
     )
     from .vault import ensure_vault_headroom
 
-    user = db.query(models.User).filter(models.User.id == user_id).first()
+    user = (
+        db.query(models.User)
+        .filter(models.User.id == user_id)
+        .execution_options(include_reserved=True)
+        .first()
+    )
     if not user:
         return {"status": "skipped", "reason": "user not found"}
     old_url = user.avatar_url or ""
@@ -3098,7 +3103,12 @@ def process_bdr_job(self, bdr_id: str) -> dict[str, Any]:
         db.commit()
 
         # Load user info
-        user = db.query(models.User).filter(models.User.id == bdr.user_id).first()
+        user = (
+            db.query(models.User)
+            .filter(models.User.id == bdr.user_id)
+            .execution_options(include_reserved=True)
+            .first()
+        )
         if not user:
             raise BDRFailure("user_not_found")
 

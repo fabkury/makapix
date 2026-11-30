@@ -1078,7 +1078,12 @@ def create_player_sse_ticket(
     user = get_user_by_sqid(sqid, db)
     require_ownership(user.id, current_user)
     ticket = secrets.token_urlsafe(32)
-    cache_set(f"{_SSE_TICKET_PREFIX}{ticket}", user.id, ttl=_SSE_TICKET_TTL_SECONDS)
+    cache_set(
+        f"{_SSE_TICKET_PREFIX}{ticket}",
+        user.id,
+        ttl=_SSE_TICKET_TTL_SECONDS,
+        shared=False,
+    )
     return {"ticket": ticket, "expires_in": _SSE_TICKET_TTL_SECONDS}
 
 
@@ -1109,7 +1114,7 @@ async def player_events_sse(
         from ..cache import cache_delete, cache_get
 
         ticket_key = f"{_SSE_TICKET_PREFIX}{ticket}"
-        ticket_user_id = cache_get(ticket_key)
+        ticket_user_id = cache_get(ticket_key, shared=False)
         cache_delete(ticket_key)  # single-use
         if ticket_user_id is not None:
             current_user = (

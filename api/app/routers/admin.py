@@ -7,7 +7,7 @@ from uuid import UUID
 
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, aliased, joinedload
 
 from .. import models, schemas
 from ..auth import (
@@ -22,6 +22,7 @@ from ..deps import get_db
 from ..errors import AppError, ErrorCode
 from ..utils.audit import log_moderation_action
 from ..utils.view_tracking import truncate_ip
+from ..reserved import reserved_ids, see_reserved
 from ..pagination import (
     apply_cursor_filter,
     create_page_response,
@@ -625,6 +626,8 @@ def sever_lineage_link(
 
 
 PULSE_TYPES = ("post", "comment", "post_reaction", "comment_like", "player", "profile")
+# Follows are listed for reserved accounts only (`reserved=true`).
+RESERVED_PULSE_TYPES = PULSE_TYPES + ("follow",)
 
 
 def _pulse_actor(user: models.User | None, ip: str | None) -> dict:
@@ -676,6 +679,13 @@ def pulse(
             "comment_like, player, profile (default: all)"
         ),
     ),
+    reserved: bool = Query(
+        False,
+        description=(
+            "Show reserved accounts' activity instead, which is hidden from "
+            "the community and from this feed otherwise; adds their follows"
+        ),
+    ),
     db: Session = Depends(get_db),
     _moderator: models.User = Depends(require_moderator),
 ) -> schemas.Page[schemas.PulseItem]:
@@ -688,10 +698,34 @@ def pulse(
     and deleted content is included, marked via `flags`. Anonymous actors are
     identified by a truncated IP so moderators can differentiate visitors
     without seeing full addresses.
+
+    With `reserved=true` the feed is instead everything reserved accounts
+    did (docs/reserved-accounts/) — the one place that activity is visible.
     """
+    if reserved:
+        # The only reader of reserved accounts' rows besides themselves.
+        with see_reserved(db):
+            return _pulse_page(db, cursor, limit, False, types, reserved=True)
+    return _pulse_page(db, cursor, limit, include_anonymous, types, reserved=False)
+
+
+def _pulse_page(
+    db: Session,
+    cursor: str | None,
+    limit: int,
+    include_anonymous: bool,
+    types: str | None,
+    *,
+    reserved: bool,
+) -> schemas.Page[schemas.PulseItem]:
+    def by_reserved(query, member_col):
+        """In reserved mode, keep only rows that belong to a reserved account."""
+        return query.filter(member_col.in_(reserved_ids())) if reserved else query
+
     if types:
         requested = [t.strip() for t in types.split(",") if t.strip()]
-        unknown = sorted(set(requested) - set(PULSE_TYPES))
+        known = RESERVED_PULSE_TYPES if reserved else PULSE_TYPES
+        unknown = sorted(set(requested) - set(known))
         if unknown:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -699,7 +733,7 @@ def pulse(
             )
         active = set(requested)
     else:
-        active = set(PULSE_TYPES)
+        active = set(RESERVED_PULSE_TYPES if reserved else PULSE_TYPES)
 
     # The cursor carries only a timestamp: each source is filtered with a
     # strict `event_time < cursor` and the merged page is cut at `limit`.
@@ -728,6 +762,7 @@ def pulse(
 
     if "post" in active:
         query = db.query(models.Post).options(joinedload(models.Post.owner))
+        query = by_reserved(query, models.Post.owner_id)
         for p in page_of(query, models.Post.created_at):
             merged.append(
                 schemas.PulseItem(
@@ -747,6 +782,7 @@ def pulse(
         )
         if not include_anonymous:
             query = query.filter(models.Comment.author_id.isnot(None))
+        query = by_reserved(query, models.Comment.author_id)
         for c in page_of(query, models.Comment.created_at):
             flags = []
             if c.hidden_by_mod:
@@ -777,6 +813,7 @@ def pulse(
         )
         if not include_anonymous:
             query = query.filter(models.Reaction.user_id.isnot(None))
+        query = by_reserved(query, models.Reaction.user_id)
         for r in page_of(query, models.Reaction.created_at):
             merged.append(
                 schemas.PulseItem(
@@ -794,6 +831,7 @@ def pulse(
             joinedload(models.CommentLike.user),
             joinedload(models.CommentLike.comment).joinedload(models.Comment.post),
         )
+        query = by_reserved(query, models.CommentLike.user_id)
         for cl in page_of(query, models.CommentLike.created_at):
             comment = cl.comment
             merged.append(
@@ -818,6 +856,7 @@ def pulse(
                 models.Player.registered_at.isnot(None),
             )
         )
+        query = by_reserved(query, models.Player.owner_id)
         for pl in page_of(query, models.Player.registered_at):
             merged.append(
                 schemas.PulseItem(
@@ -832,7 +871,7 @@ def pulse(
 
     if "profile" in active:
         now = datetime.now(timezone.utc)
-        query = db.query(models.User)
+        query = by_reserved(db.query(models.User), models.User.id)
         for u in page_of(query, models.User.created_at):
             flags = []
             if u.hidden_by_mod:
@@ -848,6 +887,27 @@ def pulse(
                     created_at=u.created_at,
                     **_pulse_actor(u, None),
                     flags=flags,
+                )
+            )
+
+    if reserved and "follow" in active:
+        follower = aliased(models.User)
+        followed = aliased(models.User)
+        query = (
+            db.query(models.Follow, follower, followed)
+            .join(follower, follower.id == models.Follow.follower_id)
+            .join(followed, followed.id == models.Follow.following_id)
+        )
+        query = by_reserved(query, models.Follow.follower_id)
+        for f, who, whom in page_of(query, models.Follow.created_at):
+            merged.append(
+                schemas.PulseItem(
+                    type="follow",
+                    id=str(f.id),
+                    created_at=f.created_at,
+                    **_pulse_actor(who, None),
+                    target_handle=whom.handle,
+                    target_public_sqid=whom.public_sqid,
                 )
             )
 

@@ -80,8 +80,13 @@ def _get_test_session_local():
     if _TestSessionLocal is None:
         from sqlalchemy.orm import sessionmaker
 
+        from app.db import ReservedAwareSession
+
         _TestSessionLocal = sessionmaker(
-            bind=_get_test_engine(), autoflush=False, autocommit=False
+            bind=_get_test_engine(),
+            class_=ReservedAwareSession,
+            autoflush=False,
+            autocommit=False,
         )
     return _TestSessionLocal
 

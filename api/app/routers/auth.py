@@ -34,6 +34,7 @@ from ..auth import (
 from ..deps import get_db
 from ..errors import AppError, ErrorCode
 from ..oauth_pages import oauth_error_page, oauth_success_page
+from ..reserved import reserved_visible_session
 from ..services.auth_identities import (
     create_password_identity,
     create_oauth_identity,
@@ -57,7 +58,12 @@ from ..utils.site_tracking import record_site_event
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/auth", tags=["Auth"])
+# Sign-in flows act on the caller's own account, which may be a reserved one
+# (hidden from ordinary queries — app/reserved.py), and must report a reserved
+# handle or email as taken.
+router = APIRouter(
+    prefix="/auth", tags=["Auth"], dependencies=[Depends(reserved_visible_session)]
+)
 
 # GitHub OAuth Configuration
 GITHUB_CLIENT_ID = os.getenv("GITHUB_OAUTH_CLIENT_ID")

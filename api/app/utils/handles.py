@@ -39,7 +39,8 @@ def is_handle_taken(
     query = db.query(User).filter(User.handle_normalized == skeleton)
     if exclude_user_id is not None:
         query = query.filter(User.id != exclude_user_id)
-    return query.first() is not None
+    # A reserved account's handle is taken too, though the account is hidden.
+    return query.execution_options(include_reserved=True).first() is not None
 
 
 def generate_default_handle(db: Session) -> str:
