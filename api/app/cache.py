@@ -84,16 +84,29 @@ def get_redis_client() -> redis.Redis | None:
         return None
 
 
-def cache_get(key: str) -> Any | None:
+def _shared_cache_allowed() -> bool:
+    # A reserved member sees rows nobody else does (app/reserved.py), so a
+    # request made as one neither reads nor fills the shared cache.
+    from .reserved import shared_cache_allowed
+
+    return shared_cache_allowed()
+
+
+def cache_get(key: str, *, shared: bool = True) -> Any | None:
     """
     Retrieve a cached value by key.
 
     Args:
         key: Cache key
+        shared: True for a cached computation other readers reuse; False for
+            a value stored for its own sake (e.g. a one-time ticket)
 
     Returns:
         Cached value if found, None otherwise
     """
+    if shared and not _shared_cache_allowed():
+        return None
+
     client = get_redis_client()
     if not client:
         return None
@@ -114,7 +127,7 @@ def cache_get(key: str) -> Any | None:
         return None
 
 
-def cache_set(key: str, value: Any, ttl: int = 300) -> bool:
+def cache_set(key: str, value: Any, ttl: int = 300, *, shared: bool = True) -> bool:
     """
     Set a cached value with TTL.
 
@@ -122,10 +135,14 @@ def cache_set(key: str, value: Any, ttl: int = 300) -> bool:
         key: Cache key
         value: Value to cache (will be JSON-serialized if dict/list)
         ttl: Time to live in seconds (default: 300 = 5 minutes)
+        shared: see cache_get
 
     Returns:
         True if successful, False otherwise
     """
+    if shared and not _shared_cache_allowed():
+        return False
+
     client = get_redis_client()
     if not client:
         return False

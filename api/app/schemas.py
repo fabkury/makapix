@@ -1062,7 +1062,13 @@ class PulseItem(BaseModel):
     """One event in the moderator dashboard's Pulse activity firehose."""
 
     type: Literal[
-        "post", "comment", "post_reaction", "comment_like", "player", "profile"
+        "post",
+        "comment",
+        "post_reaction",
+        "comment_like",
+        "player",
+        "profile",
+        "follow",  # reserved-account feed only
     ]
     id: str  # source-row id (int or UUID), stringified
     created_at: datetime  # event time (player events use registered_at)
@@ -1088,6 +1094,8 @@ class PulseItem(BaseModel):
     is_reply: bool = False  # comment: replies to another comment
     player_name: str | None = None  # player
     player_model: str | None = None  # player
+    target_handle: str | None = None  # follow: the member followed
+    target_public_sqid: str | None = None  # follow
 
     # Moderation state of the underlying content, e.g. "hidden_by_mod"
     flags: list[str] = Field(default_factory=list)

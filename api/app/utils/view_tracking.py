@@ -311,6 +311,10 @@ def record_view(
                 return
             post_owner_id = post.owner_id
 
+        # A reserved account's views are never recorded (app/reserved.py)
+        if getattr(user, "reserved", False):
+            return
+
         # Skip recording if user is the post owner
         if user is not None and user.id == post_owner_id:
             logger.debug(

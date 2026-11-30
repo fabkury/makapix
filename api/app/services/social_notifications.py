@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from .. import models, schemas
 from ..cache import rate_limit_check
+from ..reserved import is_reserved
 from ..services.event_bus import notification_bus
 
 if TYPE_CHECKING:
@@ -65,6 +66,10 @@ class SocialNotificationService:
         # Don't notify users about their own actions
         if actor and actor.id == user_id:
             logger.debug(f"Skipping self-notification for user {user_id}")
+            return None
+
+        # A reserved account's activity reaches nobody (app/reserved.py)
+        if is_reserved(actor):
             return None
 
         # Rate limiting for authenticated actors
@@ -153,6 +158,10 @@ class SocialNotificationService:
         # Don't notify users about their own actions
         if actor.id == user_id:
             logger.debug(f"Skipping self-notification for user {user_id}")
+            return None
+
+        # A reserved account's activity reaches nobody (app/reserved.py)
+        if is_reserved(actor):
             return None
 
         from ..utils.mentions import preview

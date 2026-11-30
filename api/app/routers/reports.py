@@ -305,12 +305,17 @@ def list_reports(
     reporter_ids = {r.reporter_id for r in page_data["items"] if r.reporter_id}
     handles: dict[int, str] = {}
     if reporter_ids:
+        # Reports from a reserved account still reach moderators, labelled
+        # as such (the account itself is hidden — app/reserved.py).
         rows = (
-            db.query(models.User.id, models.User.handle)
+            db.query(models.User.id, models.User.handle, models.User.reserved)
             .filter(models.User.id.in_(reporter_ids))
+            .execution_options(include_reserved=True)
             .all()
         )
-        handles = {row[0]: row[1] for row in rows}
+        handles = {
+            row[0]: f"{row[1]} (reserved account)" if row[2] else row[1] for row in rows
+        }
 
     items = []
     for r in page_data["items"]:

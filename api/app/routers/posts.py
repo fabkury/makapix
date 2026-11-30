@@ -69,6 +69,7 @@ from ..services.storage_quota import check_storage_quota, format_quota_error
 from ..services.rate_limit import check_rate_limit
 from ..services.social_notifications import SocialNotificationService
 from ..errors import AppError, ErrorCode
+from ..reserved import is_reserved
 from ..vault import (
     ALLOWED_MIME_TYPES,
     MKPX_SIZE_LIMIT_BYTES,
@@ -1260,6 +1261,10 @@ async def register_view(
 
     # Self-views are accepted but never counted
     if current_user is not None and post.owner_id == current_user.id:
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    # Nor is anything a reserved account looks at (app/reserved.py)
+    if is_reserved(current_user):
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 
     # Resolve intent (D4)

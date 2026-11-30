@@ -161,8 +161,11 @@ const PULSE_TYPES: PulseType[] = [
   "profile",
 ];
 
+// "follow" appears only in the reserved-accounts feed.
+type PulseItemType = PulseType | "follow";
+
 interface PulseItem {
-  type: PulseType;
+  type: PulseItemType;
   id: string;
   created_at: string;
   actor_handle: string | null;
@@ -178,6 +181,8 @@ interface PulseItem {
   is_reply: boolean;
   player_name: string | null;
   player_model: string | null;
+  target_handle?: string | null;
+  target_public_sqid?: string | null;
   flags: string[];
   has_original_body: boolean;
   // Provenance at a glance (docs/artwork-provenance/ §5.6)
@@ -185,14 +190,16 @@ interface PulseItem {
   creation_method?: string | null;
 }
 
-const PULSE_TYPE_META: Record<PulseType, { icon: string; label: string }> = {
-  post: { icon: "🖼️", label: "Posts" },
-  comment: { icon: "💬", label: "Comments" },
-  post_reaction: { icon: "😊", label: "Reactions" },
-  comment_like: { icon: "👍", label: "Comment likes" },
-  player: { icon: "📺", label: "Players" },
-  profile: { icon: "🧑", label: "New Profiles" },
-};
+const PULSE_TYPE_META: Record<PulseItemType, { icon: string; label: string }> =
+  {
+    post: { icon: "🖼️", label: "Posts" },
+    comment: { icon: "💬", label: "Comments" },
+    post_reaction: { icon: "😊", label: "Reactions" },
+    comment_like: { icon: "👍", label: "Comment likes" },
+    player: { icon: "📺", label: "Players" },
+    profile: { icon: "🧑", label: "New Profiles" },
+    follow: { icon: "➕", label: "Follows" },
+  };
 
 const pulseVerb = (item: PulseItem): string => {
   switch (item.type) {
@@ -208,6 +215,8 @@ const pulseVerb = (item: PulseItem): string => {
       return "registered a player";
     case "profile":
       return "created a profile";
+    case "follow":
+      return "followed";
   }
 };
 
@@ -232,6 +241,7 @@ type Tab =
   | "reports"
   | "posts"
   | "pulse"
+  | "reserved"
   | "audit"
   | "notes"
   | "metrics"
@@ -242,6 +252,7 @@ const TABS: Tab[] = [
   "reports",
   "posts",
   "pulse",
+  "reserved",
   "audit",
   "notes",
   "metrics",
@@ -282,6 +293,11 @@ export default function ModDashboardPage() {
     player: true,
     profile: true,
   });
+
+  // Activity of reserved accounts: hidden from the community, shown here only.
+  const [reservedItems, setReservedItems] = useState<PulseItem[]>([]);
+  const [reservedCursor, setReservedCursor] = useState<string | null>(null);
+  const [reservedLoading, setReservedLoading] = useState(false);
 
   const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
   const [adminNotes, setAdminNotes] = useState<AdminNote[]>([]);
@@ -340,7 +356,10 @@ export default function ModDashboardPage() {
   useEffect(() => {
     if (!router.isReady) return;
     const requested = router.query.tab;
-    if (typeof requested === "string" && (TABS as string[]).includes(requested)) {
+    if (
+      typeof requested === "string" &&
+      (TABS as string[]).includes(requested)
+    ) {
       setActiveTab(requested as Tab);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -373,6 +392,9 @@ export default function ModDashboardPage() {
         break;
       case "pulse":
         await loadPulse(reset);
+        break;
+      case "reserved":
+        await loadReserved(reset);
         break;
       case "audit":
         await loadAuditLog(reset);
@@ -545,6 +567,27 @@ export default function ModDashboardPage() {
       console.error("Error loading pulse:", error);
     } finally {
       setPulseLoading(false);
+    }
+  };
+
+  const loadReserved = async (reset = false) => {
+    if (reservedLoading) return;
+    setReservedLoading(true);
+    try {
+      const cursor = reset ? null : reservedCursor;
+      const url = `${API_BASE_URL}/api/admin/pulse?reserved=true&limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
+      const response = await authenticatedFetch(url);
+      if (response.ok) {
+        const data: PageResponse<PulseItem> = await response.json();
+        setReservedItems((prev) =>
+          reset ? data.items : [...prev, ...data.items],
+        );
+        setReservedCursor(data.next_cursor);
+      }
+    } catch (error) {
+      console.error("Error loading reserved activity:", error);
+    } finally {
+      setReservedLoading(false);
     }
   };
 
@@ -778,12 +821,24 @@ export default function ModDashboardPage() {
 
   if (!isModerator) return null;
 
+  // The Pulse and Reserved tabs share one activity list (the cards must sit
+  // inside the returned tree, or the page's scoped styles miss them). A
+  // reserved account has no profile page for anyone else, so its name is not
+  // a link, and its comments cannot be reached by the purge action.
+  const reserved = activeTab === "reserved";
+  const feedItems = reserved ? reservedItems : pulseItems;
+  const feedCursor = reserved ? reservedCursor : pulseCursor;
+  const feedLoading = reserved ? reservedLoading : pulseLoading;
+  const loadMoreFeed = () =>
+    reserved ? loadReserved(false) : loadPulse(false);
+
   const tabs = TABS;
   const tabLabels: Record<Tab, string> = {
     pending: "Pending Approval",
     reports: "Reports",
     posts: "Posts",
     pulse: "Pulse",
+    reserved: "Reserved",
     audit: "Audit",
     notes: "Notes",
     metrics: "Metrics",
@@ -814,6 +869,9 @@ export default function ModDashboardPage() {
                 } else if (tab === "pulse") {
                   setPulseItems([]);
                   setPulseCursor(null);
+                } else if (tab === "reserved") {
+                  setReservedItems([]);
+                  setReservedCursor(null);
                 } else if (tab === "audit") {
                   setAuditLog([]);
                   setAuditCursor(null);
@@ -925,14 +983,18 @@ export default function ModDashboardPage() {
                           <Link href={href} className="pending-thumbnail">
                             <img
                               src={thumbUrl}
-                              alt={target?.post_title || target?.user_handle || ""}
+                              alt={
+                                target?.post_title || target?.user_handle || ""
+                              }
                               className="pixel-art"
                               style={{ width: "64px", height: "64px" }}
                             />
                           </Link>
                         )}
                         <div className="item-info">
-                          <strong>{REPORT_TARGET_NOUN[report.target_type]}</strong>{" "}
+                          <strong>
+                            {REPORT_TARGET_NOUN[report.target_type]}
+                          </strong>{" "}
                           reported for {reportReasonLabel(report.reason_code)}
                           <p className="item-notes">
                             {target?.post_public_sqid ? (
@@ -944,7 +1006,9 @@ export default function ModDashboardPage() {
                                   <>
                                     {" by "}
                                     {target.post_owner_public_sqid ? (
-                                      <Link href={`/u/${target.post_owner_public_sqid}`}>
+                                      <Link
+                                        href={`/u/${target.post_owner_public_sqid}`}
+                                      >
                                         {target.post_owner_handle}
                                       </Link>
                                     ) : (
@@ -976,7 +1040,9 @@ export default function ModDashboardPage() {
                             </p>
                           )}
                           {report.notes && (
-                            <p className="item-notes">Reporter notes: {report.notes}</p>
+                            <p className="item-notes">
+                              Reporter notes: {report.notes}
+                            </p>
                           )}
                           {report.mod_notes && (
                             <p className="item-notes">
@@ -995,7 +1061,9 @@ export default function ModDashboardPage() {
                             Hide
                           </button>
                           <button
-                            onClick={() => resolveReport(report.id, "take_down")}
+                            onClick={() =>
+                              resolveReport(report.id, "take_down")
+                            }
                             className="action-btn danger"
                             title="Remove from feeds (reversible; does not delete the post)"
                           >
@@ -1205,61 +1273,87 @@ export default function ModDashboardPage() {
             </div>
           )}
 
-          {activeTab === "pulse" && (
+          {(activeTab === "pulse" || activeTab === "reserved") && (
             <div className="section">
-              <div className="pulse-header">
-                <h2>Pulse</h2>
-                <button
-                  onClick={() => {
-                    setPulseItems([]);
-                    setPulseCursor(null);
-                    loadPulse(true);
-                  }}
-                  disabled={pulseLoading}
-                  className="action-btn"
-                >
-                  {pulseLoading ? "Refreshing…" : "🔄 Refresh"}
-                </button>
-              </div>
-              <p className="section-description">
-                Chronological firehose of the latest community activity.
-              </p>
-              <div className="pulse-chips">
-                {PULSE_TYPES.map((t) => (
-                  <button
-                    key={t}
-                    className={`pulse-chip ${pulseTypes[t] ? "active" : ""}`}
-                    onClick={() => {
-                      const next = { ...pulseTypes, [t]: !pulseTypes[t] };
-                      setPulseTypes(next);
-                      setPulseItems([]);
-                      setPulseCursor(null);
-                      loadPulse(true, { types: next });
-                    }}
-                  >
-                    {PULSE_TYPE_META[t].icon} {PULSE_TYPE_META[t].label}
-                  </button>
-                ))}
-              </div>
-              <label className="anon-toggle">
-                <input
-                  type="checkbox"
-                  checked={includeAnonPulse}
-                  onChange={(e) => {
-                    const next = e.target.checked;
-                    setIncludeAnonPulse(next);
-                    setPulseItems([]);
-                    setPulseCursor(null);
-                    loadPulse(true, { includeAnon: next });
-                  }}
-                />
-                <span>Include anonymous activity</span>
-              </label>
-              {pulseItems.length === 0 && !pulseLoading ? (
+              {reserved ? (
+                <>
+                  <div className="pulse-header">
+                    <h2>Reserved</h2>
+                    <button
+                      onClick={() => {
+                        setReservedItems([]);
+                        setReservedCursor(null);
+                        loadReserved(true);
+                      }}
+                      disabled={reservedLoading}
+                      className="action-btn"
+                    >
+                      {reservedLoading ? "Refreshing…" : "🔄 Refresh"}
+                    </button>
+                  </div>
+                  <p className="section-description">
+                    Activity of reserved accounts, such as the login given to
+                    app-store reviewers. Nobody else sees or counts any of it;
+                    it is listed here only.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <div className="pulse-header">
+                    <h2>Pulse</h2>
+                    <button
+                      onClick={() => {
+                        setPulseItems([]);
+                        setPulseCursor(null);
+                        loadPulse(true);
+                      }}
+                      disabled={pulseLoading}
+                      className="action-btn"
+                    >
+                      {pulseLoading ? "Refreshing…" : "🔄 Refresh"}
+                    </button>
+                  </div>
+                  <p className="section-description">
+                    Chronological firehose of the latest community activity.
+                  </p>
+                  <div className="pulse-chips">
+                    {PULSE_TYPES.map((t) => (
+                      <button
+                        key={t}
+                        className={`pulse-chip ${pulseTypes[t] ? "active" : ""}`}
+                        onClick={() => {
+                          const next = { ...pulseTypes, [t]: !pulseTypes[t] };
+                          setPulseTypes(next);
+                          setPulseItems([]);
+                          setPulseCursor(null);
+                          loadPulse(true, { types: next });
+                        }}
+                      >
+                        {PULSE_TYPE_META[t].icon} {PULSE_TYPE_META[t].label}
+                      </button>
+                    ))}
+                  </div>
+                  <label className="anon-toggle">
+                    <input
+                      type="checkbox"
+                      checked={includeAnonPulse}
+                      onChange={(e) => {
+                        const next = e.target.checked;
+                        setIncludeAnonPulse(next);
+                        setPulseItems([]);
+                        setPulseCursor(null);
+                        loadPulse(true, { includeAnon: next });
+                      }}
+                    />
+                    <span>Include anonymous activity</span>
+                  </label>
+                </>
+              )}
+              {feedItems.length === 0 && !feedLoading ? (
                 <p className="empty">No activity found</p>
               ) : (
                 <>
-                  {pulseItems.map((item) => (
+                  {feedItems.map((item) => (
                     <div
                       key={`${item.type}-${item.id}`}
                       className="item-card pending-card"
@@ -1302,12 +1396,18 @@ export default function ModDashboardPage() {
                                   className="author-avatar-small"
                                 />
                               )}
-                              <Link
-                                href={`/u/${item.actor_public_sqid}`}
-                                className="author-link"
-                              >
-                                {item.actor_handle}
-                              </Link>
+                              {reserved ? (
+                                <span className="author-link">
+                                  {item.actor_handle}
+                                </span>
+                              ) : (
+                                <Link
+                                  href={`/u/${item.actor_public_sqid}`}
+                                  className="author-link"
+                                >
+                                  {item.actor_handle}
+                                </Link>
+                              )}
                             </>
                           ) : (
                             <span
@@ -1318,6 +1418,15 @@ export default function ModDashboardPage() {
                             </span>
                           )}
                           <span className="pulse-verb">{pulseVerb(item)}</span>
+                          {item.type === "follow" &&
+                            item.target_public_sqid && (
+                              <Link
+                                href={`/u/${item.target_public_sqid}`}
+                                className="author-link"
+                              >
+                                {item.target_handle}
+                              </Link>
+                            )}
                           {item.flags.map((flag) => (
                             <span key={flag} className="badge badge-flag">
                               {PULSE_FLAG_LABELS[flag] ?? flag}
@@ -1326,7 +1435,7 @@ export default function ModDashboardPage() {
                         </div>
                         {item.type === "player" ? (
                           <h3>
-                            {item.actor_public_sqid ? (
+                            {item.actor_public_sqid && !reserved ? (
                               <Link
                                 href={`/u/${item.actor_public_sqid}`}
                                 className="post-title-link"
@@ -1359,6 +1468,7 @@ export default function ModDashboardPage() {
                           <p className="item-notes description-single-line">
                             “{item.comment_preview}”
                             {item.type === "comment" &&
+                              !reserved &&
                               item.has_original_body && (
                                 <button
                                   onClick={() => purgeCommentBody(item.id)}
@@ -1385,13 +1495,13 @@ export default function ModDashboardPage() {
                       </div>
                     </div>
                   ))}
-                  {pulseCursor && (
+                  {feedCursor && (
                     <button
-                      onClick={() => loadPulse(false)}
-                      disabled={pulseLoading}
+                      onClick={loadMoreFeed}
+                      disabled={feedLoading}
                       className="load-more"
                     >
-                      {pulseLoading ? "Loading..." : "Load More"}
+                      {feedLoading ? "Loading..." : "Load More"}
                     </button>
                   )}
                 </>

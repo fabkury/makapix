@@ -208,7 +208,12 @@ def create_refresh_token(
     # Look up user to get integer ID
     from . import models
 
-    user = db.query(models.User).filter(models.User.user_key == user_key).first()
+    user = (
+        db.query(models.User)
+        .filter(models.User.user_key == user_key)
+        .execution_options(include_reserved=True)
+        .first()
+    )
     if not user:
         raise ValueError(f"User not found with user_key: {user_key}")
 
@@ -351,13 +356,23 @@ async def get_current_user(
                 detail="Invalid token: missing subject",
             )
 
+        # A reserved account is hidden from ordinary queries (app/reserved.py);
+        # resolving the caller is one of the places that must see it.
         user = None
         if sub:
-            user = db.query(models.User).filter(models.User.public_sqid == sub).first()
+            user = (
+                db.query(models.User)
+                .filter(models.User.public_sqid == sub)
+                .execution_options(include_reserved=True)
+                .first()
+            )
         if user is None and legacy_user_id:
             user_key = uuid.UUID(legacy_user_id)
             user = (
-                db.query(models.User).filter(models.User.user_key == user_key).first()
+                db.query(models.User)
+                .filter(models.User.user_key == user_key)
+                .execution_options(include_reserved=True)
+                .first()
             )
 
         if not user:
@@ -367,6 +382,10 @@ async def get_current_user(
 
         # Check if user is allowed to authenticate
         check_user_can_authenticate(user)
+
+        from .reserved import enter_as
+
+        enter_as(user, db)
 
         return user
 

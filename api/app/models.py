@@ -158,6 +158,16 @@ class User(Base):
         Boolean, nullable=False, default=True, server_default=text("true")
     )
 
+    # Reserved account (docs/reserved-accounts/): a working login kept out of
+    # the community. Its rows are hidden from everyone else by app/reserved.py.
+    reserved = Column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+
+    __table_args__ = (
+        Index("ix_users_reserved", "id", postgresql_where=text("reserved")),
+    )
+
     # Timestamps
     created_at = Column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), index=True
@@ -2200,3 +2210,8 @@ class RetiredArtwork(Base):
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
     delete_after = Column(DateTime(timezone=True), nullable=False, index=True)
+
+
+# Registers the reserved-account read filter and write lock on every Session,
+# in every process that touches the models (API, worker, scripts, tests).
+from . import reserved as _reserved  # noqa: E402,F401
