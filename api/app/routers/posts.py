@@ -50,7 +50,7 @@ from ..pagination import (
 from ..constants import MAX_HASHTAG_LENGTH, MAX_MOD_HASHTAGS_PER_POST, NotificationType
 from ..utils.art_url import assert_vault_art_url
 from ..utils.audit import log_moderation_action
-from ..utils.hashtags import normalize_hashtags
+from ..utils.hashtags import normalize_hashtag_lookup, normalize_hashtags
 from ..utils.monitored_hashtags import (
     apply_monitored_hashtag_filter,
     filter_posts_by_monitored_hashtags,
@@ -390,7 +390,9 @@ def list_posts(
 
     # Implement hashtag filter using PostgreSQL array contains
     if hashtag:
-        query = query.filter(models.Post.hashtags.contains([hashtag]))
+        query = query.filter(
+            models.Post.hashtags.contains([normalize_hashtag_lookup(hashtag)])
+        )
 
     # Dimension filters
     if width_min is not None:
@@ -670,7 +672,7 @@ async def upload_artwork(
     mkpx: UploadFile | None = File(None),  # Optional .mkpx layers file
     title: str = Form(..., min_length=1, max_length=128),
     description: str | None = Form(None, max_length=5000),
-    hashtags: str = Form(""),  # Comma-separated hashtags
+    hashtags: str = Form(""),  # Hashtags, any separator (comma, space, #)
     hidden_by_user: str = Form("false"),  # User can choose to hide their artwork
     license_id: int | None = Form(None),  # Creative Commons license ID
     # Provenance & lineage (docs/artwork-provenance/PLAN.md §5.1) — all
@@ -805,8 +807,8 @@ async def upload_artwork(
             detail="Failed to process image. Please try again.",
         )
 
-    # Parse hashtags (comma-separated)
-    parsed_hashtags = normalize_hashtags(hashtags.split(","), cap=64)
+    # Parse hashtags (any separator — docs/hashtag-input/)
+    parsed_hashtags = normalize_hashtags([hashtags], cap=64)
 
     # Mentions in the description: keep only those the uploader may make
     # (docs/mentions/); flattened silently otherwise.

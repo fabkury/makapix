@@ -54,6 +54,7 @@ from ..mqtt.cert_generator import (
 from ..mqtt.player_commands import log_command, publish_player_command
 from ..services.playset import PlaysetService
 from ..services.rate_limit import check_rate_limit
+from ..utils.hashtags import normalize_hashtag_lookup
 from ..utils.registration import generate_registration_code
 
 
@@ -722,7 +723,7 @@ def verify_hashtag(
         )
 
     # Normalize tag (match how hashtags are stored)
-    tag_normalized = tag.strip().lower()
+    tag_normalized = normalize_hashtag_lookup(tag)
     if not tag_normalized or len(tag_normalized) > 64:
         raise not_found
 

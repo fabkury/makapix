@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from app.auth import create_access_token
 from app.models import AuditLog, Post, PostFile, SocialNotification, User
 from app.sqids_config import encode_id, encode_user_id
-from app.utils.hashtags import normalize_hashtags
+from app.utils.hashtags import normalize_hashtag_lookup, normalize_hashtags
 from app.vault import compute_storage_shard
 
 
@@ -112,6 +112,36 @@ class TestNormalizeHashtags:
             "nsfw",
             "foo",
         ]
+
+    @pytest.mark.parametrize(
+        "raw",
+        [
+            "pokemon, pikachu",
+            "#pokemon, #pikachu",
+            "#pokemon #pikachu",
+            "pokemon pikachu",
+            "#pokemon#pikachu",
+            "##Pokemon,,  # pikachu ,",
+            "＃pokemon，pikachu",
+            "pokemon、pikachu\n#POKEMON",
+        ],
+    )
+    def test_any_way_of_typing_gives_the_same_tags(self, raw):
+        # docs/hashtag-input/: "#" is optional and every separator works
+        assert normalize_hashtags([raw], 64) == ["pokemon", "pikachu"]
+
+    def test_list_items_are_split_too(self):
+        assert normalize_hashtags(["video game", "#a #b"], 64) == [
+            "video",
+            "game",
+            "a",
+            "b",
+        ]
+
+    def test_lookup_joins_instead_of_splitting(self):
+        assert normalize_hashtag_lookup(" #Pokemon ") == "pokemon"
+        assert normalize_hashtag_lookup("Video Game") == "videogame"
+        assert normalize_hashtag_lookup(" # ") == ""
 
     def test_cap(self):
         assert normalize_hashtags([f"t{i}" for i in range(10)], 3) == ["t0", "t1", "t2"]
@@ -304,6 +334,19 @@ class TestArtistPatchMerge:
         )
         assert r.status_code == 200
         assert r.json()["hashtags"] == ["foo", "bar"]
+
+    def test_patch_splits_on_spaces_and_hashes(
+        self, client: TestClient, db: Session, artist: User
+    ):
+        # docs/hashtag-input/: one list item may hold several hashtags
+        post = _make_post(db, owner=artist, title="d2b")
+        r = client.patch(
+            f"/post/{post.id}",
+            json={"hashtags": ["#n64 #Zelda", "video game"]},
+            headers=_auth(artist),
+        )
+        assert r.status_code == 200
+        assert r.json()["hashtags"] == ["n64", "zelda", "video", "game"]
 
     def test_moderator_patch_preserves_mod_tags(
         self, client: TestClient, db: Session, moderator: User, artist: User

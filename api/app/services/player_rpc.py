@@ -43,6 +43,7 @@ from ..player_protocol.schemas import (
     SubmitReactionRequest,
     SubmitReactionResponse,
 )
+from ..utils.hashtags import normalize_hashtag_lookup
 from ..utils.mentions import plain_text
 from ..utils.monitored_hashtags import (
     apply_monitored_hashtag_filter,
@@ -381,7 +382,7 @@ def query_posts(
             )
 
         # Normalize hashtag (lowercase, strip) to match how they're stored
-        hashtag_normalized = request.hashtag.strip().lower()
+        hashtag_normalized = normalize_hashtag_lookup(request.hashtag)
         if not hashtag_normalized:
             raise PlayerRpcError("invalid_hashtag", "hashtag cannot be empty")
 

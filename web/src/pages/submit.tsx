@@ -19,6 +19,8 @@ import Dialog from '../components/kit/Dialog';
 import Disclosure from '../components/kit/Disclosure';
 import { ensureCompatibleArtUrl } from '../utils/imageCompat';
 import MentionTextarea, { useMentionDraft } from '../components/MentionTextarea';
+import HashtagPreview from '../components/HashtagPreview';
+import { parseHashtags } from '../lib/hashtags';
 import {
   saveDraft,
   loadDraft,
@@ -819,7 +821,7 @@ function SubmitPageContent() {
       }
       formData.append('title', title.trim() || selectedFile.name.replace(/\.[^/.]+$/, ''));
       formData.append('description', descriptionDraft.toMarkup().trim());
-      formData.append('hashtags', hashtags.trim());
+      formData.append('hashtags', parseHashtags(hashtags).join(','));
       formData.append('hidden_by_user', postAsHidden.toString());
       if (selectedLicenseId !== null) {
         formData.append('license_id', selectedLicenseId.toString());
@@ -1091,12 +1093,13 @@ function SubmitPageContent() {
                 optional
                 helper={
                   <>
-                    Some tags are moderated —{' '}
+                    With or without # — separate with commas or spaces. Some tags are moderated —{' '}
                     <Link href="/about?tab=rules#monitored-hashtags">tag rules</Link>
                   </>
                 }
               >
-                <input id="hashtags" type="text" value={hashtags} onChange={(e) => setHashtags(e.target.value)} placeholder="pixel, retro, game (comma separated)" className="form-input" />
+                <input id="hashtags" type="text" value={hashtags} onChange={(e) => setHashtags(e.target.value)} placeholder="pixel, retro, game" className="form-input" />
+                <HashtagPreview value={hashtags} />
               </Field>
 
               {imageInfo && !isValidSize(imageInfo.width, imageInfo.height) && (

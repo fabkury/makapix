@@ -40,6 +40,8 @@ import {
 import { useSwipeNavigation } from "../../hooks/useSwipeNavigation";
 import { useAnchoredMenu } from "../../hooks/useAnchoredMenu";
 import { usePlayerBarOptional } from "../../contexts/PlayerBarContext";
+import HashtagPreview from "../../components/HashtagPreview";
+import { parseHashtags } from "../../lib/hashtags";
 
 interface License {
   id: number;
@@ -1101,11 +1103,7 @@ export default function PostPage() {
     setIsSaving(true);
     setSaveError(null);
 
-    // Parse hashtags from comma-separated string
-    const hashtagsArray = editHashtags
-      .split(",")
-      .map((tag) => tag.trim().toLowerCase().replace(/^#/, ""))
-      .filter((tag) => tag.length > 0);
+    const hashtagsArray = parseHashtags(editHashtags);
 
     try {
       const updatedPost = await authenticatedRequestJson<Post>(
@@ -1145,10 +1143,7 @@ export default function PostPage() {
   };
 
   const toggleModTagChip = (tag: string) => {
-    const tags = editModHashtags
-      .split(",")
-      .map((t) => t.trim().toLowerCase().replace(/^#/, ""))
-      .filter((t) => t.length > 0);
+    const tags = parseHashtags(editModHashtags);
     const next = tags.includes(tag)
       ? tags.filter((t) => t !== tag)
       : [...tags, tag];
@@ -1161,10 +1156,7 @@ export default function PostPage() {
     setIsSavingModTags(true);
     setModTagsError(null);
 
-    const tags = editModHashtags
-      .split(",")
-      .map((t) => t.trim().toLowerCase().replace(/^#/, ""))
-      .filter((t) => t.length > 0);
+    const tags = parseHashtags(editModHashtags);
 
     try {
       const updatedPost = await authenticatedRequestJson<Post>(
@@ -1800,12 +1792,13 @@ export default function PostPage() {
                     type="text"
                     value={editHashtags}
                     onChange={(e) => setEditHashtags(e.target.value)}
-                    placeholder="art, pixel, game (comma-separated)"
+                    placeholder="art, pixel, game"
                     disabled={isSaving}
                   />
                   <span className="field-hint">
-                    Separate hashtags with commas
+                    With or without # — separate with commas or spaces
                   </span>
+                  <HashtagPreview value={editHashtags} />
                   {(post.mod_hashtags ?? []).length > 0 && (
                     <div className="mod-tags-readonly">
                       {(post.mod_hashtags ?? []).map((tag) => (
@@ -1871,19 +1864,19 @@ export default function PostPage() {
                     type="text"
                     value={editModHashtags}
                     onChange={(e) => setEditModHashtags(e.target.value)}
-                    placeholder="nsfw, politics (comma-separated)"
+                    placeholder="nsfw, politics"
                     disabled={isSavingModTags}
                   />
+                  <HashtagPreview value={editModHashtags} max={null} />
                   <span className="field-hint">
                     Only moderators can change these tags. Monitored tags hide
                     the post from users who haven&apos;t opted in.
                   </span>
                   <div className="mod-tags-readonly">
                     {MONITORED_HASHTAGS.map((m) => {
-                      const active = editModHashtags
-                        .split(",")
-                        .map((t) => t.trim().toLowerCase().replace(/^#/, ""))
-                        .includes(m.tag);
+                      const active = parseHashtags(
+                        editModHashtags,
+                      ).includes(m.tag);
                       return (
                         <button
                           key={m.tag}

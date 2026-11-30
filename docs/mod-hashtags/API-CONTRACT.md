@@ -83,9 +83,10 @@ Request body:
 
 Semantics — **full replace** of the mod set:
 
-- Tags are normalized server-side: trimmed, one leading `#` stripped,
-  lowercased, empties dropped, deduplicated (order-preserving). Render what
-  the response returns, not what you sent.
+- Tags are normalized server-side: split on whitespace, `#` and commas
+  (since 2026-11-30, `docs/hashtag-input/` — before that only one leading
+  `#` was stripped), lowercased, empties dropped, deduplicated
+  (order-preserving). Render what the response returns, not what you sent.
 - The 16-tag cap applies **after** normalization — a raw list of 20 case/`#`
   variants that dedupes to ≤16 is accepted. The request-schema bound on the
   raw list is 64 items.
