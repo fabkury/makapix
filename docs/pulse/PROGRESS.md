@@ -46,6 +46,10 @@
   correctly. `pulse_demo_1` got extra emoji on two artworks for this.
 - Message `0005-server-pulse-reaction-emoji.md` sent to the app team (thread
   `0008-pulse` in their repo).
+- `make check-full` green → PR #305 merged → `make deploy` on prod. Prod
+  check: 401 without a token; with one, 200 in about 0.11 s, every `likes`
+  card with a `reactions` entry per artwork and `null` on the other kinds;
+  the page drew chips and emoji stacks in a headless browser; no API errors.
 
 ## Demo data left on dev (for the app team's testing)
 
