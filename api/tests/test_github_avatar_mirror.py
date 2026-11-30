@@ -144,3 +144,26 @@ def test_task_wrapper_mirrors(db, vault_tmp, monkeypatch):
     assert result["status"] == "mirrored"
     db.refresh(user)
     assert "githubusercontent" not in user.avatar_url
+
+
+def test_mirror_repoints_past_notifications(db, vault_tmp, monkeypatch):
+    """Notifications created while the avatar was still the GitHub URL follow
+    it into the vault."""
+    monkeypatch.setattr("requests.get", lambda url, **kw: _FakeResponse(_png_bytes()))
+    user = _make_user(db)
+    recipient = _make_user(db, avatar_url=None)
+    n = models.SocialNotification(
+        user_id=recipient.id,
+        notification_type="reaction",
+        actor_id=user.id,
+        actor_handle=user.handle,
+        actor_avatar_url=GH_URL,
+    )
+    db.add(n)
+    db.commit()
+
+    assert mirror_github_avatar_sync(db, user.id)["status"] == "mirrored"
+
+    db.refresh(user)
+    db.refresh(n)
+    assert n.actor_avatar_url == user.avatar_url

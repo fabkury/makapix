@@ -457,6 +457,9 @@ def mirror_github_avatar_sync(db: Session, user_id: int) -> dict[str, Any]:
     avatar_id = uuid4()
     save_avatar_image(avatar_id, content, mime_type)
     user.avatar_url = get_avatar_url(avatar_id, ALLOWED_MIME_TYPES[mime_type])
+    from .services.social_notifications import sync_actor_avatar
+
+    sync_actor_avatar(db, user.id, user.avatar_url)
     db.commit()
     # Best-effort cleanup; a no-op for external URLs like this one, kept for
     # symmetry with the other avatar writers.
