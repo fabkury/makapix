@@ -216,6 +216,8 @@ export default function NotificationsPage() {
         return `${actor} mentioned you in a comment on "${title}"`;
       }
       return `${actor} mentioned you on "${title}"`;
+    } else if (notification.notification_type === "profile_banner") {
+      return `${actor} is using "${title}" as their profile banner`;
     } else if (notification.notification_type === "comment_like") {
       return `${actor} liked your comment on "${title}"`;
     } else if (notification.notification_type === "moderator_granted") {

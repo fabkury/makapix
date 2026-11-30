@@ -32,6 +32,12 @@ from ..avatar_vault import ALLOWED_FORMATS as AVATAR_ALLOWED_FORMATS
 from ..avatar_vault import ALLOWED_MIME_TYPES as AVATAR_ALLOWED_MIME_TYPES
 from ..avatar_vault import get_avatar_url, save_avatar_image
 from ..avatar_vault import try_delete_avatar_by_public_url
+from ..services.profile_banner import (
+    banner_post_eligible,
+    notify_artist as notify_banner_artist,
+    resolve_banner,
+)
+from ..utils.visibility import can_access_post
 from ..deps import get_db
 from ..errors import AppError, ErrorCode
 from ..utils.handle_normalize import handle_invalid_error
@@ -1473,7 +1479,99 @@ def get_user_profile_enhanced(
         is_own_profile=is_own_profile or False,
         is_blocked_by_viewer=is_blocked_by_viewer,
         highlights=highlights,
+        banner=resolve_banner(db, user, current_user),
     )
+
+
+# ============================================================================
+# PROFILE BANNER ENDPOINTS (docs/profile-banner/)
+# ============================================================================
+
+
+@router.put("/me/banner", response_model=schemas.ProfileBanner)
+def set_profile_banner(
+    payload: schemas.SetProfileBannerRequest,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+) -> schemas.ProfileBanner:
+    """
+    Choose the caller's profile banner, or reposition the current one.
+
+    The banner is any community artwork: one of the caller's own, or another
+    member's artwork that is approved for public release. It is a live
+    reference, not a copy. `position` is the vertical focus of the cover
+    crop (0 top .. 100 bottom). Sending the current artwork again only moves
+    it. The artist of someone else's artwork is notified once.
+    """
+    from ..services.rate_limit import check_rate_limit
+    from ..sqids_config import decode_sqid
+
+    allowed, _ = check_rate_limit(
+        f"ratelimit:banner:{current_user.id}", limit=120, window_seconds=3600
+    )
+    if not allowed:
+        raise AppError(
+            ErrorCode.rate_limited,
+            "Too many banner changes. Please try again later.",
+            status.HTTP_429_TOO_MANY_REQUESTS,
+        )
+
+    post_id = decode_sqid(payload.post_sqid)
+    post = (
+        db.query(models.Post).filter(models.Post.id == post_id).first()
+        # a well-formed sqid can decode past the INTEGER range
+        if post_id is not None and post_id < 2**31
+        else None
+    )
+    if (
+        not post
+        or post.public_sqid != payload.post_sqid
+        or not can_access_post(post, current_user)
+    ):
+        raise AppError(
+            ErrorCode.post_not_found, "Post not found", status.HTTP_404_NOT_FOUND
+        )
+    if post.kind != "artwork" or post.storage_key is None:
+        raise AppError(
+            ErrorCode.post_has_no_artwork,
+            "This post has no artwork image",
+            status.HTTP_400_BAD_REQUEST,
+        )
+    if not banner_post_eligible(db, post, current_user.id):
+        raise AppError(
+            ErrorCode.banner_post_not_eligible,
+            "This artwork can't be used as a profile banner.",
+            status.HTTP_403_FORBIDDEN,
+        )
+
+    changed = current_user.banner_post_id != post.id
+    current_user.banner_post_id = post.id
+    current_user.banner_position = payload.position
+    db.commit()
+    db.refresh(current_user)
+
+    if changed:
+        notify_banner_artist(db, current_user, post)
+
+    banner = resolve_banner(db, current_user, current_user)
+    if banner is None:  # lost eligibility between the check and the read
+        raise AppError(
+            ErrorCode.banner_post_not_eligible,
+            "This artwork can't be used as a profile banner.",
+            status.HTTP_403_FORBIDDEN,
+        )
+    return banner
+
+
+@router.delete("/me/banner", status_code=status.HTTP_204_NO_CONTENT)
+def remove_profile_banner(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+) -> None:
+    """Remove the caller's profile banner (idempotent)."""
+    current_user.banner_post_id = None
+    current_user.banner_position = 50
+    db.commit()
 
 
 # ============================================================================

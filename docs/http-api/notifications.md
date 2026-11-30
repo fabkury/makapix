@@ -100,6 +100,7 @@ Source of truth: `api/app/constants.py:NotificationType`.
 | `post_approved` | A moderator approved your pending post for public release |
 | `trust_granted` | A moderator granted you Trust (future uploads auto-approved) |
 | `mention` | Someone @mentioned you in a comment (`comment_id` set) or in a post description (`comment_id` null). Same fields as `comment_reply`; `comment_preview` is the plain rendering. Held while the post awaits approval; see [`docs/mentions/`](../mentions/README.md) |
+| `profile_banner` | Another member chose your artwork as their profile banner; the actor is that member, the content fields are the artwork. Once per member and artwork. See [`docs/profile-banner/`](../profile-banner/README.md) |
 
 ### Rate limiting
 

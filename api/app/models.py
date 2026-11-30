@@ -101,6 +101,25 @@ class User(Base):
         nullable=True,
         index=True,
     )
+    # Profile banner (docs/profile-banner/): a LIVE reference to any artwork
+    # post, the member's own or another member's. Unlike the avatar this is
+    # not a snapshot: whether the banner shows is decided at read time by
+    # services/profile_banner.py, so deleting or hiding the post removes it.
+    banner_post_id = Column(
+        Integer,
+        ForeignKey(
+            "posts.id",
+            ondelete="SET NULL",
+            use_alter=True,
+            name="fk_users_banner_post_id_posts",
+        ),
+        nullable=True,
+        index=True,
+    )
+    # Vertical focus of the cover crop, 0 (top) .. 100 (bottom).
+    banner_position = Column(
+        SmallInteger, nullable=False, default=50, server_default="50"
+    )
     email = Column(
         String(255), unique=True, nullable=False, index=True
     )  # Email must be unique

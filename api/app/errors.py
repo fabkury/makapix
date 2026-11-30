@@ -95,6 +95,8 @@ class ErrorCode(StrEnum):
     storage_unavailable = "storage_unavailable"
     artwork_unchanged = "artwork_unchanged"
     post_has_no_artwork = "post_has_no_artwork"
+    # The artwork may not be used as a profile banner (docs/profile-banner/)
+    banner_post_not_eligible = "banner_post_not_eligible"
     mkpx_not_attached = "mkpx_not_attached"
     format_not_available = "format_not_available"
     post_deleted = "post_deleted"

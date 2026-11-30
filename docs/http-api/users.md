@@ -76,7 +76,7 @@ This public lookup returns private fields only for authorized moderators/owners.
 
 Get enhanced user profile with stats.
 
-**Response (200):** A flat profile object containing `id`, `user_key`, `public_sqid`, `handle`, `bio`, `avatar_url`, `stats`, `highlights`, `is_following`, `is_own_profile`, and `is_blocked_by_viewer`, plus other public profile fields. It is not wrapped in a `user` property. See `UserProfileEnhanced` in the [OpenAPI contract](../../api/openapi.json) for the full schema.
+**Response (200):** A flat profile object containing `id`, `user_key`, `public_sqid`, `handle`, `bio`, `avatar_url`, `stats`, `highlights`, `banner`, `is_following`, `is_own_profile`, and `is_blocked_by_viewer`, plus other public profile fields. It is not wrapped in a `user` property. See `UserProfileEnhanced` in the [OpenAPI contract](../../api/openapi.json) for the full schema.
 
 ## Update User
 
@@ -279,6 +279,30 @@ Reorder highlights.
   "post_ids": [12345, 12346, 12347]
 }
 ```
+
+**Response (204):** No content
+
+## Profile Banner
+
+The artwork shown across a profile's header: any community artwork the member chose. It is a live reference, so the profile's `banner` is null whenever the artwork is not showable. Rules and decisions: [`docs/profile-banner/`](../profile-banner/README.md).
+
+### PUT /user/me/banner
+
+Choose the banner, or move the current one.
+
+```json
+{ "post_sqid": "k3Xb", "position": 50 }
+```
+
+`position` is the vertical focus of the cover crop, 0 (top) to 100 (bottom), default 50.
+
+**Response (200):** the banner object (`post_sqid`, `art_url`, `width`, `height`, `frame_count`, `title`, `position`, `owner_handle`, `owner_public_sqid`), the same shape as `banner` on the profile.
+
+**Errors:** 404 `post_not_found`; 400 `post_has_no_artwork`; 403 `banner_post_not_eligible` (another member's artwork that is not approved for public release, a hidden artwork, or a block between the two members); 429 `rate_limited` (120 changes per hour).
+
+### DELETE /user/me/banner
+
+Remove the banner. Idempotent.
 
 **Response (204):** No content
 

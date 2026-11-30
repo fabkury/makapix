@@ -1016,6 +1016,52 @@ export async function setAvatarFromPost(
   return resp.json();
 }
 
+async function bannerError(resp: Response, fallback: string): Promise<Error> {
+  const data = (await resp.json().catch(() => ({}))) as {
+    detail?: string;
+    code?: string;
+  };
+  const err = new Error(
+    typeof data.detail === "string" ? data.detail : fallback,
+  ) as Error & { status?: number; code?: string };
+  err.status = resp.status;
+  err.code = data.code;
+  return err;
+}
+
+/**
+ * Choose the current user's profile banner, or move the current one
+ * (docs/profile-banner/). `position` is the vertical focus, 0 top .. 100
+ * bottom. Throws an Error carrying `status` and `code` on failure.
+ */
+export async function setProfileBanner(
+  postSqid: string,
+  position: number,
+): Promise<import("../types/profile").ProfileBanner> {
+  const resp = await authenticatedFetch(`${publicBaseUrl}/api/user/me/banner`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ post_sqid: postSqid, position }),
+  });
+  if (!resp.ok) {
+    throw await bannerError(resp, `Could not set the banner (${resp.status})`);
+  }
+  return resp.json();
+}
+
+/** Remove the current user's profile banner. */
+export async function removeProfileBanner(): Promise<void> {
+  const resp = await authenticatedFetch(`${publicBaseUrl}/api/user/me/banner`, {
+    method: "DELETE",
+  });
+  if (!resp.ok) {
+    throw await bannerError(
+      resp,
+      `Could not remove the banner (${resp.status})`,
+    );
+  }
+}
+
 /**
  * Fetch owner/moderator statistics for a post (docs/artwork-views/).
  * `refresh` invalidates the server-side cache and recomputes.

@@ -16,6 +16,8 @@ import {
   unblockUser,
 } from '../../lib/api';
 import ReportDialog from '../../components/ReportDialog';
+import BannerDialog from '../../components/profile/BannerDialog';
+import { ensureCompatibleArtUrl } from '../../utils/imageCompat';
 import { usePlayerBarOptional } from '../../contexts/PlayerBarContext';
 import { useFilters, FilterConfig } from '../../hooks/useFilters';
 import { calculatePageSize } from '../../utils/gridUtils';
@@ -97,6 +99,7 @@ export default function UserProfilePage() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [showBannerDialog, setShowBannerDialog] = useState(false);
   const [avatarUploadError, setAvatarUploadError] = useState<string | null>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const [isAvatarDragOver, setIsAvatarDragOver] = useState(false);
@@ -960,6 +963,10 @@ export default function UserProfilePage() {
   }
   const showMenu = !isEditing && menuItems.length > 0;
 
+  // Blocked profiles never show a banner (the server already withholds it).
+  const banner = isBlocked ? null : (profile.banner ?? null);
+  const canEditBanner = isEditing && profile.is_own_profile;
+
   return (
     <Layout title={profile.handle} description={profile.bio || `${profile.handle}'s profile on Makapix Club`}>
       <FilterButton
@@ -991,7 +998,44 @@ export default function UserProfilePage() {
       <div className="profile-container">
         {/* Profile Header */}
         <div className="profile-header-wrapper">
-          <div className="profile-header">
+          {/* Profile banner (docs/profile-banner/): a chosen community artwork,
+              cover-cropped; tapping it opens the artwork's page */}
+          {banner && (
+            <div className="profile-banner">
+              <Link
+                href={`/p/${banner.post_sqid}`}
+                className="profile-banner-link"
+                title={`"${banner.title}" by ${banner.owner_handle}`}
+                aria-label={`Banner artwork: ${banner.title} by ${banner.owner_handle}`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={ensureCompatibleArtUrl(banner.art_url, banner.frame_count)}
+                  alt=""
+                  style={{ objectPosition: `50% ${banner.position}%` }}
+                />
+              </Link>
+              {canEditBanner && (
+                <button
+                  type="button"
+                  className="banner-edit-btn"
+                  onClick={() => setShowBannerDialog(true)}
+                >
+                  Change banner
+                </button>
+              )}
+            </div>
+          )}
+          {!banner && canEditBanner && (
+            <button
+              type="button"
+              className="profile-banner-add"
+              onClick={() => setShowBannerDialog(true)}
+            >
+              Add a profile banner
+            </button>
+          )}
+          <div className={`profile-header ${banner ? 'with-banner' : ''}`}>
             {/* Identity Row: Avatar + Info + Desktop Action Buttons */}
             <div className="identity-row">
               {/* Avatar */}
@@ -1309,6 +1353,36 @@ export default function UserProfilePage() {
           </div>
         )}
 
+        {profile.is_own_profile && (
+          <BannerDialog
+            open={showBannerDialog}
+            onClose={() => setShowBannerDialog(false)}
+            initial={
+              profile.banner
+                ? {
+                    postSqid: profile.banner.post_sqid,
+                    artUrl: ensureCompatibleArtUrl(
+                      profile.banner.art_url,
+                      profile.banner.frame_count,
+                    ),
+                    position: profile.banner.position,
+                  }
+                : null
+            }
+            hasBanner={!!profile.banner}
+            picker={{
+              userKey: profile.user_key,
+              highlights: (profile.highlights || []).map((h) => ({
+                postSqid: h.post_public_sqid,
+                artUrl: h.post_art_url,
+              })),
+            }}
+            onSaved={(next) =>
+              setProfile((prev) => (prev ? { ...prev, banner: next } : prev))
+            }
+          />
+        )}
+
         {/* Highlights Gallery */}
         {!isBlocked && profile.highlights && profile.highlights.length > 0 && (
           <HighlightsGallery highlights={profile.highlights} />
@@ -1413,6 +1487,107 @@ export default function UserProfilePage() {
           max-width: 1200px;
           margin: 0 auto;
           padding: 24px;
+        }
+
+        .profile-banner {
+          position: relative;
+          width: 100%;
+          height: 220px;
+          overflow: hidden;
+          background: var(--bg-secondary);
+        }
+
+        .profile-banner :global(.profile-banner-link) {
+          display: block;
+          width: 100%;
+          height: 100%;
+        }
+
+        .profile-banner img {
+          display: block;
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          image-rendering: pixelated;
+        }
+
+        /* Fade the artwork into the page where the avatar overlaps it */
+        .profile-banner::after {
+          content: '';
+          position: absolute;
+          left: 0;
+          right: 0;
+          bottom: 0;
+          height: 96px;
+          background: linear-gradient(to bottom, transparent, var(--bg-primary));
+          pointer-events: none;
+        }
+
+        .banner-edit-btn {
+          position: absolute;
+          /* left side: the floating filter button owns the top-right corner */
+          top: 12px;
+          left: 24px;
+          z-index: 2;
+          background: rgba(0, 0, 0, 0.7);
+          border: 1px solid rgba(255, 255, 255, 0.18);
+          color: rgba(255, 255, 255, 0.92);
+          border-radius: 10px;
+          padding: 6px 12px;
+          font-size: 0.8rem;
+          font-weight: 600;
+          cursor: pointer;
+        }
+
+        .banner-edit-btn:hover {
+          background: rgba(0, 0, 0, 0.82);
+          border-color: rgba(255, 255, 255, 0.28);
+        }
+
+        .profile-banner-add {
+          display: block;
+          width: calc(100% - 48px);
+          max-width: 1152px;
+          margin: 16px auto 0;
+          padding: 20px;
+          background: transparent;
+          border: 1px dashed var(--bg-tertiary);
+          border-radius: 10px;
+          color: var(--text-secondary);
+          font-size: 0.9rem;
+          font-weight: 600;
+          cursor: pointer;
+        }
+
+        .profile-banner-add:hover {
+          border-color: var(--accent-cyan);
+          color: var(--accent-cyan);
+        }
+
+        /* The avatar straddles the banner's lower edge */
+        .profile-header.with-banner {
+          position: relative;
+          padding-top: 0;
+        }
+
+        .profile-header.with-banner .avatar-container {
+          margin-top: -64px;
+        }
+
+        .profile-header.with-banner .identity-info {
+          padding-top: 12px;
+        }
+
+        @media (max-width: 768px) {
+          .profile-banner {
+            height: 140px;
+          }
+          .profile-banner::after {
+            height: 64px;
+          }
+          .profile-header.with-banner .avatar-container {
+            margin-top: -48px;
+          }
         }
 
         .identity-row {
