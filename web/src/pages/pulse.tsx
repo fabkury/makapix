@@ -6,6 +6,7 @@ import { authenticatedFetch, clearTokens } from '../lib/api';
 import { ensureCompatibleArtUrl } from '../utils/imageCompat';
 
 // Contract: docs/pulse/messages/0002-server-pulse-contract-accepted.md
+// (+ 0005: the per-artwork emoji on `likes` cards)
 
 interface PulsePost {
   id: number;
@@ -36,6 +37,7 @@ interface PulseCard {
   player?: { device_model: string | null } | null;
   badges?: { badge: string; label: string; icon_url_64: string | null }[] | null;
   reputation?: { delta: number; total: number } | null;
+  reactions?: { post_id: number; emojis: string[] }[] | null;
 }
 
 interface PageResponse<T> {
@@ -51,7 +53,7 @@ const cardVerb = (card: PulseCard): string | null => {
   const n = card.count;
   switch (card.kind) {
     case 'likes':
-      return `liked ${n} ${plural(n, 'artwork', 'artworks')}`;
+      return `reacted to ${n} ${plural(n, 'artwork', 'artworks')}`;
     case 'posts':
       return `posted ${n} ${plural(n, 'artwork', 'artworks')}`;
     case 'remixes':
@@ -61,15 +63,11 @@ const cardVerb = (card: PulseCard): string | null => {
     case 'promoted':
       return `had ${n} ${plural(n, 'artwork', 'artworks')} added to Recommended`;
     case 'player':
-      return card.player?.device_model
-        ? `registered a ${card.player.device_model} player`
-        : 'registered a player';
+      return 'registered a player';
     case 'badge':
       return `earned ${n} ${plural(n, 'badge', 'badges')}`;
     case 'reputation':
-      return card.reputation
-        ? `gained ${card.reputation.delta} reputation`
-        : null;
+      return card.reputation ? 'gained reputation' : null;
     default:
       return null;
   }
@@ -85,6 +83,24 @@ const KIND_ICON: Record<string, string> = {
   badge: '🏅',
   reputation: '📈',
 };
+
+// Each kind has its own chip color and its own body layout, so a card can be
+// recognized before it is read. This is Pulse's own small palette (the hues
+// come from the metrics chart kit and the site's status tokens); links and
+// hover states stay cyan like everywhere else.
+const KIND_COLOR: Record<string, string> = {
+  likes: '#ff6eb4',
+  posts: '#b44eff',
+  remixes: '#4e9fff',
+  comments: '#00d4ff',
+  promoted: '#f0bf68',
+  player: '#a0a0b8',
+  badge: '#57c690',
+  reputation: '#7fdbda',
+};
+
+// Kinds with nothing to show under the headline: drawn as a slim one-liner.
+const SLIM_KINDS = new Set(['player', 'reputation']);
 
 const formatRelativeTime = (dateStr: string): string => {
   const date = new Date(dateStr);
@@ -107,6 +123,8 @@ export default function PulsePage() {
   const [hasMore, setHasMore] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  // Badges whose art failed to load fall back to a medal
+  const [brokenBadgeArt, setBrokenBadgeArt] = useState<Set<string>>(new Set());
 
   const observerTarget = useRef<HTMLDivElement>(null);
   const loadingRef = useRef(false);
@@ -227,9 +245,18 @@ export default function PulsePage() {
             const shown = posts.length || comments.length;
             const more = shown ? card.count - shown : 0;
             const profileHref = `/u/${card.actor.public_sqid}`;
+            const emojisByPost = new Map(
+              (card.reactions ?? []).map(r => [r.post_id, r.emojis] as const)
+            );
             return (
-              <li key={card.id} className="pulse-card">
+              <li
+                key={card.id}
+                className={`pulse-card${SLIM_KINDS.has(card.kind) ? ' pulse-card-slim' : ''}`}
+                data-kind={card.kind}
+                style={{ '--kind': KIND_COLOR[card.kind] } as React.CSSProperties}
+              >
                 <div className="pulse-card-head">
+                  <span className="pulse-kind-chip" aria-hidden="true">{KIND_ICON[card.kind]}</span>
                   <Link href={profileHref} className="pulse-avatar" aria-label={card.actor.handle}>
                     {card.actor.avatar_url ? (
                       <img src={card.actor.avatar_url} alt="" className="pixel-art" loading="lazy" />
@@ -238,11 +265,18 @@ export default function PulsePage() {
                     )}
                   </Link>
                   <p className="pulse-summary">
-                    <span className="pulse-kind-icon" aria-hidden="true">{KIND_ICON[card.kind]}</span>{' '}
                     <Link href={profileHref} className="pulse-handle">{card.actor.handle}</Link>{' '}
-                    {cardVerb(card)}
-                    {card.kind === 'reputation' && card.reputation && (
-                      <span className="pulse-muted"> (now {card.reputation.total})</span>
+                    {card.kind === 'reputation' && card.reputation ? (
+                      <>
+                        gained <span className="pulse-pill">+{card.reputation.delta}</span> reputation
+                        <span className="pulse-muted"> (now {card.reputation.total})</span>
+                      </>
+                    ) : card.kind === 'player' && card.player?.device_model ? (
+                      <>
+                        registered a <span className="pulse-pill">{card.player.device_model}</span> player
+                      </>
+                    ) : (
+                      cardVerb(card)
                     )}
                   </p>
                   <time className="pulse-time" dateTime={card.updated_at} title={new Date(card.updated_at).toLocaleString()}>
@@ -265,6 +299,13 @@ export default function PulsePage() {
                           className="pixel-art"
                           loading="lazy"
                         />
+                        {(emojisByPost.get(post.id)?.length ?? 0) > 0 && (
+                          <span className="pulse-emojis" aria-label={`Reacted with ${emojisByPost.get(post.id)!.join(' ')}`}>
+                            {emojisByPost.get(post.id)!.map(emoji => (
+                              <span key={emoji} aria-hidden="true">{emoji}</span>
+                            ))}
+                          </span>
+                        )}
                       </Link>
                     ))}
                     {more > 0 && <span className="pulse-more">+{more} more</span>}
@@ -297,10 +338,18 @@ export default function PulsePage() {
                   <div className="pulse-badges">
                     {card.badges.map(badge => (
                       <span key={badge.badge} className="pulse-badge">
-                        {badge.icon_url_64 && (
-                          <img src={badge.icon_url_64} alt="" className="pixel-art" loading="lazy" />
+                        {badge.icon_url_64 && !brokenBadgeArt.has(badge.badge) ? (
+                          <img
+                            src={badge.icon_url_64}
+                            alt=""
+                            className="pixel-art"
+                            loading="lazy"
+                            onError={() => setBrokenBadgeArt(prev => new Set(prev).add(badge.badge))}
+                          />
+                        ) : (
+                          <span className="pulse-badge-fallback" aria-hidden="true">🏅</span>
                         )}
-                        {badge.label}
+                        <span>{badge.label}</span>
                       </span>
                     ))}
                   </div>
@@ -353,6 +402,35 @@ export default function PulsePage() {
           border: 1px solid var(--bg-tertiary);
           border-radius: 10px;
           padding: 12px;
+        }
+
+        .pulse-card-slim {
+          padding: 8px 12px;
+        }
+
+        .pulse-kind-chip {
+          flex: 0 0 28px;
+          width: 28px;
+          height: 28px;
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 14px;
+          line-height: 1;
+          background: color-mix(in srgb, var(--kind, var(--text-muted)) 20%, transparent);
+          box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kind, var(--text-muted)) 55%, transparent);
+        }
+
+        .pulse-pill {
+          display: inline-block;
+          padding: 0 7px;
+          border-radius: 999px;
+          font-size: 0.85rem;
+          font-weight: 600;
+          color: var(--kind);
+          background: color-mix(in srgb, var(--kind) 14%, transparent);
+          white-space: nowrap;
         }
 
         .pulse-card-head {
@@ -419,6 +497,7 @@ export default function PulsePage() {
         }
 
         .pulse-posts :global(a.pulse-post) {
+          position: relative;
           width: 96px;
           height: 96px;
           background: var(--bg-primary);
@@ -442,6 +521,48 @@ export default function PulsePage() {
           object-fit: contain;
         }
 
+        /* New artworks are the headline: big tiles */
+        .pulse-card[data-kind='posts'] .pulse-posts :global(a.pulse-post),
+        .pulse-card[data-kind='remixes'] .pulse-posts :global(a.pulse-post) {
+          width: 144px;
+          height: 144px;
+        }
+
+        .pulse-card[data-kind='remixes'] .pulse-posts :global(a.pulse-post) {
+          box-shadow: 0 0 0 1px color-mix(in srgb, var(--kind) 60%, transparent);
+          border-radius: 10px 4px 10px 4px;
+        }
+
+        /* Recommended: mid-size tiles in a gold frame */
+        .pulse-card[data-kind='promoted'] .pulse-posts {
+          gap: 10px;
+        }
+
+        .pulse-card[data-kind='promoted'] .pulse-posts :global(a.pulse-post) {
+          width: 120px;
+          height: 120px;
+          box-shadow: 0 0 0 2px var(--kind);
+        }
+
+        /* Reactions: small tiles, the member's emoji down the top-right corner */
+        .pulse-card[data-kind='likes'] .pulse-posts :global(a.pulse-post) {
+          width: 72px;
+          height: 72px;
+        }
+
+        .pulse-emojis {
+          position: absolute;
+          top: 1px;
+          right: 1px;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          font-size: 12px;
+          line-height: 14px;
+          filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 2px #000);
+          pointer-events: none;
+        }
+
         .pulse-more {
           color: var(--text-muted);
           font-size: 0.85rem;
@@ -460,17 +581,10 @@ export default function PulsePage() {
 
         .pulse-comments :global(a.pulse-comment) {
           display: flex;
-          align-items: center;
-          gap: 10px;
-          padding: 6px;
-          border-radius: 6px;
-          background: var(--bg-secondary);
+          align-items: flex-start;
+          gap: 8px;
           color: var(--text-primary);
           font-size: 0.9rem;
-        }
-
-        .pulse-comments :global(a.pulse-comment:hover) {
-          background: var(--bg-tertiary);
         }
 
         .pulse-comments :global(a.pulse-comment img) {
@@ -482,32 +596,58 @@ export default function PulsePage() {
           border-radius: 3px;
         }
 
+        /* A speech bubble, its tail corner pointing at the artwork */
         .pulse-comment-text {
           min-width: 0;
           overflow-wrap: anywhere;
+          padding: 8px 12px;
+          border-radius: 3px 14px 14px 14px;
+          background: var(--bg-secondary);
+          border: 1px solid var(--bg-tertiary);
+          transition: border-color var(--transition-fast);
         }
 
+        .pulse-comments :global(a.pulse-comment:hover) .pulse-comment-text,
+        .pulse-comments :global(a.pulse-comment:focus-visible) .pulse-comment-text {
+          border-color: var(--accent-cyan);
+        }
+
+        /* Badges: the badge art, large and centred */
         .pulse-badges {
           display: flex;
           flex-wrap: wrap;
-          gap: 8px;
-          margin-top: 10px;
+          justify-content: center;
+          gap: 16px;
+          margin-top: 12px;
+          padding: 12px 8px;
+          border-radius: 8px;
+          background: color-mix(in srgb, var(--kind) 7%, transparent);
         }
 
         .pulse-badge {
-          display: inline-flex;
+          display: flex;
+          flex-direction: column;
           align-items: center;
           gap: 6px;
-          padding: 4px 8px;
-          border-radius: 6px;
-          background: var(--bg-secondary);
+          max-width: 120px;
+          text-align: center;
           color: var(--text-primary);
           font-size: 0.85rem;
         }
 
+        .pulse-badge-fallback {
+          width: 64px;
+          height: 64px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 40px;
+          line-height: 1;
+        }
+
         .pulse-badge :global(img) {
-          width: 24px;
-          height: 24px;
+          width: 64px;
+          height: 64px;
         }
 
         .pulse-state {
@@ -564,6 +704,38 @@ export default function PulsePage() {
           .pulse-posts :global(a.pulse-post) {
             width: 72px;
             height: 72px;
+          }
+
+          .pulse-card[data-kind='posts'] .pulse-posts :global(a.pulse-post),
+          .pulse-card[data-kind='remixes'] .pulse-posts :global(a.pulse-post) {
+            width: 104px;
+            height: 104px;
+          }
+
+          .pulse-card[data-kind='promoted'] .pulse-posts :global(a.pulse-post) {
+            width: 88px;
+            height: 88px;
+          }
+
+          .pulse-card[data-kind='likes'] .pulse-posts :global(a.pulse-post) {
+            width: 64px;
+            height: 64px;
+          }
+
+          .pulse-emojis {
+            font-size: 11px;
+            line-height: 12.4px;
+          }
+
+          .pulse-kind-chip {
+            flex-basis: 24px;
+            width: 24px;
+            height: 24px;
+            font-size: 12px;
+          }
+
+          .pulse-card-head {
+            gap: 8px;
           }
         }
       `}</style>

@@ -13,6 +13,7 @@ endpoint with different rules and stays moderator-only.
 - Proposal from the app team: `messages/0001-app-pulse-proposal.md`
 - **The wire contract: `messages/0002-server-pulse-contract-accepted.md`** —
   read it before changing anything here; the app is built against it.
+  Extended by `messages/0005-server-pulse-reaction-emoji.md` (`reactions`).
 
 ## Owner decisions (2026-11-25)
 
@@ -50,8 +51,20 @@ post; `reputation.total` is the total right after the card, not today's.
 - Visibility for posts is the Recent feed's rule plus the viewer's blocks and
   monitored hashtags (`_discoverable_posts`). Actors are filtered like the
   public user listing (`_load_actors`).
-- Website: `web/src/pages/pulse.tsx`. Cyan accent only (palette rule). A kind
-  the page does not know is skipped, like the app does.
+- Website: `web/src/pages/pulse.tsx`. A kind the page does not know is
+  skipped, like the app does.
+- **Each kind looks different (owner decision, 2026-11-30):** a round chip in
+  the kind's colour (`KIND_COLOR`) plus its own body layout — big tiles for
+  `posts`/`remixes`, gold-framed tiles for `promoted`, small tiles with the
+  member's emoji for `likes`, speech bubbles for `comments`, centred badge art
+  for `badge`, slim one-liners for `reputation`/`player`. This is Pulse's own
+  palette, a sanctioned exception to the cyan-only rule; links and hover
+  states stay cyan. A new kind needs a colour, an icon and a layout decision.
+- **`likes` cards carry `reactions`** (`messages/0005`): per shown artwork,
+  the emoji the card's member has on it, oldest first. The page stacks them
+  down the tile's top-right corner and says "reacted to", not "liked".
+- Badge art missing from `web/public/badges/` falls back to a 🏅 (today only
+  `roots` has art; the other definitions point at files that do not exist).
 
 ## Adding a kind later
 

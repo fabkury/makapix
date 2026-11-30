@@ -6772,6 +6772,20 @@
             ],
             "title": "Posts"
           },
+          "reactions": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PulsePostReactions"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reactions"
+          },
           "reputation": {
             "anyOf": [
               {
@@ -7059,6 +7073,28 @@
           }
         },
         "title": "PulsePlayer",
+        "type": "object"
+      },
+      "PulsePostReactions": {
+        "description": "The emoji the card's member put on one artwork of a `likes` card.",
+        "properties": {
+          "emojis": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Emojis",
+            "type": "array"
+          },
+          "post_id": {
+            "title": "Post Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "post_id",
+          "emojis"
+        ],
+        "title": "PulsePostReactions",
         "type": "object"
       },
       "PulseReputation": {
