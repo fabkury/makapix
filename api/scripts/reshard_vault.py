@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Vault resharding migration tool — see docs/vault-resharding/PLAN.md §6.
 
-Subcommands (delete-legacy/prune-empty-dirs land in a later PR, gated on
-the plan's phase progression):
+Subcommands:
 
     status      Reconciliation report with gate-mapped fields (DB vs disk,
                 both sharding schemes, orphans, out-of-scope paths).
@@ -23,6 +22,16 @@ the plan's phase progression):
                 reverse order. Restores a row only if its current value
                 still matches what flip wrote AND the v1 file still exists.
     clean-tmp   Remove stray atomic-write temp files (*.reshard-tmp).
+    delete-legacy
+                Phase 5 (DESTRUCTIVE): delete every 3-level file whose
+                2-level twin is byte-identical (size + sha256 re-verified
+                immediately before each unlink), then prune the emptied
+                3-level directories. Refuses to start unless the DB points
+                at the 2-level scheme everywhere. A 3-level file with no
+                twin is never deleted if the DB references it; unreferenced
+                ones (orphans) only with --include-orphans. Every deletion
+                is appended to a JSONL manifest BEFORE the unlink. Needs
+                --i-have-verified-the-retirement-criterion unless --dry-run.
 
 Common flags: --class artwork|avatar|blog_image (default: all), --dry-run,
 --limit N, --key UUID, --json. Flip extras: --manifest PATH (output;
@@ -1068,13 +1077,217 @@ def mode_clean_tmp(db, args) -> int:
 
 
 # ---------------------------------------------------------------------------
+# Phase 5: delete the legacy (3-level) tree
+# ---------------------------------------------------------------------------
+
+_V2_COMPONENT_MAX = 0x3F
+
+
+def _is_v2_component(name: str) -> bool:
+    return bool(_HEX2.match(name)) and int(name, 16) <= _V2_COMPONENT_MAX
+
+
+def legacy_blockers(db_report: dict) -> list[str]:
+    """DB-side reasons the legacy tree may NOT be deleted yet."""
+    blockers = []
+    if db_report["null_shard_rows"]:
+        blockers.append(f"{db_report['null_shard_rows']} posts with NULL shard")
+    if db_report.get("v1_shard_rows"):
+        blockers.append(f"{db_report['v1_shard_rows']} posts still on a 3-level shard")
+    if db_report["shard_derivation_mismatches"]:
+        blockers.append("shard derivation mismatches present")
+    if db_report["anomalous_url_refs"]:
+        blockers.append("anomalous URL refs present")
+    for col, n in db_report["v1_url_refs"].items():
+        if n:
+            blockers.append(f"{n} 3-level URLs in {col}")
+    return blockers
+
+
+def delete_legacy_files(
+    refs: set[Ref],
+    disk: dict,
+    *,
+    dry_run: bool,
+    include_orphans: bool,
+    manifest: Path | None,
+) -> dict:
+    """Delete 3-level files that are safe to delete; never anything else."""
+    ref_index = {(r.asset_class, r.uuid, r.ext, r.upscaled) for r in refs}
+    by_loc: dict[tuple, dict[int, DiskFile]] = defaultdict(dict)
+    for f in disk["files"]:
+        by_loc[(f.asset_class, f.uuid, f.ext, f.upscaled)][f.level] = f
+
+    counters: dict[str, int] = defaultdict(int)
+    problems: list[dict] = []
+    out = None
+    if manifest is not None and not dry_run:
+        manifest.parent.mkdir(parents=True, exist_ok=True)
+        out = open(manifest, "a")
+
+    def remove(f: DiskFile, why: str, digest: str) -> None:
+        size = f.path.stat().st_size
+        counters[why] += 1
+        counters["bytes"] += size
+        if dry_run:
+            return
+        if out is not None:
+            out.write(
+                json.dumps(
+                    {"path": str(f.path), "size": size, "sha256": digest, "why": why}
+                )
+                + "\n"
+            )
+            out.flush()
+        f.path.unlink()
+
+    try:
+        for key in sorted(by_loc):
+            levels = by_loc[key]
+            v1 = levels.get(3)
+            if v1 is None:
+                continue
+            v2 = levels.get(2)
+            digest = sha256_file(v1.path)
+            if v2 is not None:
+                if (
+                    v1.path.stat().st_size == v2.path.stat().st_size
+                    and sha256_file(v2.path) == digest
+                ):
+                    remove(v1, "deleted_twin", digest)
+                elif key in ref_index:
+                    # The DB serves the 2-level copy; the legacy one is a
+                    # diverged leftover. Kept for a human to look at.
+                    counters["kept_stale_twin"] += 1
+                    problems.append({"file": str(v1.path), "reason": "stale twin"})
+                elif include_orphans:
+                    remove(v1, "deleted_orphan", digest)
+                else:
+                    counters["kept_orphan"] += 1
+            elif key in ref_index:
+                counters["kept_referenced_v1_only"] += 1
+                problems.append(
+                    {"file": str(v1.path), "reason": "referenced, no 2-level copy"}
+                )
+            elif include_orphans:
+                remove(v1, "deleted_orphan", digest)
+            else:
+                counters["kept_orphan"] += 1
+    finally:
+        if out is not None:
+            out.close()
+
+    return {**counters, "problems": problems}
+
+
+def prune_legacy_dirs(classes: list[str], *, dry_run: bool) -> dict:
+    """Remove empty directories that only the 3-level scheme could own.
+
+    Third-level dirs always; first/second-level dirs only when their name is
+    outside the 2-level range (00-3f), so a live 2-level shard dir is never
+    removed from under a concurrent upload.
+    """
+    removed = remaining = 0
+
+    def rmdir_if_empty(d: Path) -> bool:
+        nonlocal removed
+        if any(d.iterdir()):
+            return False
+        if not dry_run:
+            d.rmdir()
+        removed += 1
+        return True
+
+    for asset_class in classes:
+        base = class_base(asset_class)
+        if not base.exists():
+            continue
+        for d1 in sorted(base.iterdir()):
+            if not (d1.is_dir() and _HEX2.match(d1.name)):
+                continue
+            for d2 in sorted(d1.iterdir()):
+                if not (d2.is_dir() and _HEX2.match(d2.name)):
+                    continue
+                gone = 0
+                d3s = [
+                    d
+                    for d in sorted(d2.iterdir())
+                    if d.is_dir() and _HEX2.match(d.name)
+                ]
+                for d3 in d3s:
+                    if rmdir_if_empty(d3):
+                        gone += 1
+                    else:
+                        remaining += 1
+                        logger.warning("3-level dir not empty, kept: %s", d3)
+                if not (_is_v2_component(d1.name) and _is_v2_component(d2.name)):
+                    # In a dry run the children were not really removed.
+                    if dry_run:
+                        if gone == len(d3s) and not any(
+                            e for e in d2.iterdir() if e not in d3s
+                        ):
+                            removed += 1
+                    else:
+                        rmdir_if_empty(d2)
+            if not _is_v2_component(d1.name) and not dry_run:
+                rmdir_if_empty(d1)
+    return {"dirs_removed": removed, "legacy_dirs_remaining": remaining}
+
+
+def mode_delete_legacy(db, args) -> int:
+    if not args.dry_run and not args.i_have_verified_the_retirement_criterion:
+        raise SystemExit(
+            "delete-legacy is destructive: pass --dry-run, or "
+            "--i-have-verified-the-retirement-criterion"
+        )
+    if args.key or args.limit:
+        raise SystemExit("delete-legacy does not support --key/--limit")
+
+    refs, db_report = collect_refs(db, args.classes)
+    db_report["v1_shard_rows"] = db.execute(
+        text("SELECT count(*) FROM posts WHERE length(storage_shard) <> 5")
+    ).scalar()
+    blockers = legacy_blockers(db_report)
+    if blockers:
+        print(json.dumps({"refused": blockers}, indent=2))
+        return 1
+
+    disk = walk_disk(args.classes)
+    summary = delete_legacy_files(
+        refs,
+        disk,
+        dry_run=args.dry_run,
+        include_orphans=args.include_orphans,
+        manifest=Path(args.delete_manifest),
+    )
+    summary.update(prune_legacy_dirs(args.classes, dry_run=args.dry_run))
+    summary["dry_run"] = args.dry_run
+    summary["unknown_files"] = disk["unknown_files"]
+    if not args.dry_run:
+        summary["manifest"] = args.delete_manifest
+    print(json.dumps(summary, indent=2))
+    clean = not summary["problems"] and not summary.get("kept_orphan")
+    if not args.dry_run:
+        clean = clean and summary["legacy_dirs_remaining"] == 0
+    return 0 if clean else 1
+
+
+# ---------------------------------------------------------------------------
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument(
         "mode",
-        choices=["status", "copy", "verify", "flip", "unflip", "clean-tmp"],
+        choices=[
+            "status",
+            "copy",
+            "verify",
+            "flip",
+            "unflip",
+            "clean-tmp",
+            "delete-legacy",
+        ],
     )
     parser.add_argument(
         "--class",
@@ -1106,6 +1319,21 @@ def main() -> int:
         help="flip: NULL nullable scalar URL columns whose target file exists "
         "at NEITHER location (pre-existing broken references)",
     )
+    parser.add_argument(
+        "--include-orphans",
+        action="store_true",
+        help="delete-legacy: also delete 3-level files no DB row references",
+    )
+    parser.add_argument(
+        "--i-have-verified-the-retirement-criterion",
+        action="store_true",
+        help="delete-legacy: required for a real (non --dry-run) run",
+    )
+    parser.add_argument(
+        "--delete-manifest",
+        default=f"/workspace/api/reshard-reports/delete-legacy-{time.strftime('%Y%m%d-%H%M%S')}.jsonl",
+        help="delete-legacy: JSONL log of every deleted file",
+    )
     args = parser.parse_args()
     if not args.classes:
         args.classes = list(ASSET_CLASSES)
@@ -1121,6 +1349,7 @@ def main() -> int:
             "flip": mode_flip,
             "unflip": mode_unflip,
             "clean-tmp": mode_clean_tmp,
+            "delete-legacy": mode_delete_legacy,
         }[args.mode](db, args)
     finally:
         db.close()

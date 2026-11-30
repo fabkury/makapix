@@ -247,3 +247,92 @@ class TestShardDerivationGuard:
             limit = 0
 
         assert rv.mode_copy(None, Args()) == 1
+
+
+class TestDeleteLegacy:
+    """Phase 5: only byte-identical twins (and, opt-in, orphans) are deleted."""
+
+    def _disk(self):
+        return rv.walk_disk(list(rv.ASSET_CLASSES))
+
+    def _twin(self, vault, ref, v1=b"bytes", v2=b"bytes"):
+        p1 = _plant_v1(vault, ref, v1)
+        _, p2 = rv.ref_paths(ref)
+        p2.parent.mkdir(parents=True, exist_ok=True)
+        p2.write_bytes(v2)
+        return p1, p2
+
+    def test_identical_twin_deleted_and_dirs_pruned(self, vault, tmp_path):
+        ref = _ref()
+        p1, p2 = self._twin(vault, ref)
+        manifest = tmp_path / "out" / "m.jsonl"
+        summary = rv.delete_legacy_files(
+            {ref}, self._disk(), dry_run=False, include_orphans=False, manifest=manifest
+        )
+        assert summary["deleted_twin"] == 1 and not summary["problems"]
+        assert not p1.exists() and p2.read_bytes() == b"bytes"
+        assert str(p1) in manifest.read_text()
+        pruned = rv.prune_legacy_dirs(list(rv.ASSET_CLASSES), dry_run=False)
+        assert pruned["legacy_dirs_remaining"] == 0
+        assert not (vault / "a4").exists()  # a4 is outside the 2-level range
+        assert p2.exists()
+
+    def test_dry_run_deletes_nothing(self, vault, tmp_path):
+        ref = _ref()
+        p1, _ = self._twin(vault, ref)
+        summary = rv.delete_legacy_files(
+            {ref}, self._disk(), dry_run=True, include_orphans=True, manifest=None
+        )
+        rv.prune_legacy_dirs(list(rv.ASSET_CLASSES), dry_run=True)
+        assert summary["deleted_twin"] == 1
+        assert p1.exists()
+
+    def test_diverged_twin_kept(self, vault):
+        ref = _ref()
+        p1, _ = self._twin(vault, ref, v1=b"old!!", v2=b"new!!")
+        summary = rv.delete_legacy_files(
+            {ref}, self._disk(), dry_run=False, include_orphans=True, manifest=None
+        )
+        assert summary["kept_stale_twin"] == 1 and p1.exists()
+
+    def test_referenced_file_without_twin_never_deleted(self, vault):
+        ref = _ref()
+        p1 = _plant_v1(vault, ref)
+        summary = rv.delete_legacy_files(
+            {ref}, self._disk(), dry_run=False, include_orphans=True, manifest=None
+        )
+        assert summary["kept_referenced_v1_only"] == 1 and p1.exists()
+        pruned = rv.prune_legacy_dirs(list(rv.ASSET_CLASSES), dry_run=False)
+        assert pruned["legacy_dirs_remaining"] == 1
+
+    def test_orphan_needs_opt_in(self, vault):
+        p1 = _plant_v1(vault, _ref())
+        kept = rv.delete_legacy_files(
+            set(), self._disk(), dry_run=False, include_orphans=False, manifest=None
+        )
+        assert kept["kept_orphan"] == 1 and p1.exists()
+        gone = rv.delete_legacy_files(
+            set(), self._disk(), dry_run=False, include_orphans=True, manifest=None
+        )
+        assert gone["deleted_orphan"] == 1 and not p1.exists()
+
+    def test_live_two_level_dirs_survive_pruning(self, vault):
+        live = vault / "0a" / "1b"
+        live.mkdir(parents=True)
+        (vault / "0a" / "1b" / "cc").mkdir()  # empty 3-level dir inside it
+        (vault / "0a" / "7f" / "cc").mkdir(parents=True)
+        rv.prune_legacy_dirs(list(rv.ASSET_CLASSES), dry_run=False)
+        assert live.is_dir() and not (live / "cc").exists()
+        assert not (vault / "0a" / "7f").exists()
+
+    def test_blockers(self):
+        clean = {
+            "null_shard_rows": 0,
+            "v1_shard_rows": 0,
+            "shard_derivation_mismatches": [],
+            "anomalous_url_refs": [],
+            "v1_url_refs": {"posts.art_url": 0},
+        }
+        assert rv.legacy_blockers(clean) == []
+        assert rv.legacy_blockers({**clean, "v1_url_refs": {"posts.art_url": 2}})
+        assert rv.legacy_blockers({**clean, "v1_shard_rows": 1})
