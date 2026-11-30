@@ -10,9 +10,12 @@
 - **2026-11-30** — App team asked to match: thread `0010-hashtag-input` in the
   app repo, message 0001 (copy in `messages/`). Awaiting `0002-app-…`.
 
+- **2026-11-30** — **Live on prod** (PR #308, `make deploy`). Migration
+  repaired 27 posts; 0 tags left with a separator, 0 `mod_hashtags ⊆ hashtags`
+  violations. Pre-migration values of those posts are kept on the VPS at
+  `/home/fab/hashtag-migration-backup/prod-before-2026-11-30.txt`. App team
+  told in message 0002.
+
 ## Open
 
-- Prod rollout (PR `develop` → `main`, `make deploy`; the migration runs on
-  deploy — prod had 9 posts with `#`-joined tags and 32 tags with spaces on
-  2026-11-30). Then note the date in the app thread.
-- App reply 0002 and the app release that carries the matching UI.
+- App reply `0003-app-…` and the app release that carries the matching UI.
