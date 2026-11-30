@@ -1,5 +1,4 @@
-"""Tests for the avatar sub-vault's dual-location behavior
-(docs/vault-resharding/)."""
+"""Tests for the avatar sub-vault."""
 
 from uuid import UUID
 
@@ -10,11 +9,10 @@ from app.avatar_vault import (
     save_avatar_image,
     try_delete_avatar_by_public_url,
 )
-from app.vault import compute_storage_shard_v1, compute_storage_shard_v2
+from app.vault import compute_storage_shard
 
 AVATAR_ID = UUID("a1b2c3d4-e5f6-7890-abcd-ef1234567890")
-V1 = "a4/47/ee"  # compute_storage_shard_v1(AVATAR_ID)
-V2 = "24/07"  # compute_storage_shard_v2(AVATAR_ID)
+SHARD = "24/07"  # compute_storage_shard(AVATAR_ID)
 
 
 @pytest.fixture()
@@ -24,28 +22,15 @@ def vault(tmp_path, monkeypatch):
     return tmp_path
 
 
-def test_shard_constants_match_derivation():
-    assert compute_storage_shard_v1(AVATAR_ID) == V1
-    assert compute_storage_shard_v2(AVATAR_ID) == V2
+def test_shard_constant_matches_derivation():
+    assert compute_storage_shard(AVATAR_ID) == SHARD
 
 
-def test_new_avatar_is_v2_single_copy(vault):
-    """New avatars (fresh UUID, no legacy presence) land at the v2 canonical
-    path only — no v1 twin is created (D10)."""
-    save_avatar_image(AVATAR_ID, b"png bytes", "image/png")
-    assert (vault / "avatar" / V2 / f"{AVATAR_ID}.png").read_bytes() == b"png bytes"
-    assert not (vault / "avatar" / V1).exists()
-
-
-def test_avatar_with_legacy_presence_mirrors_to_v1(vault):
-    """An avatar that already has files at the legacy path (pre-cutover
-    upload) keeps its v1 copy in sync on re-save."""
-    legacy = vault / "avatar" / V1 / f"{AVATAR_ID}.png"
-    legacy.parent.mkdir(parents=True)
-    legacy.write_bytes(b"old")
-    save_avatar_image(AVATAR_ID, b"new bytes", "image/png")
-    assert (vault / "avatar" / V2 / f"{AVATAR_ID}.png").read_bytes() == b"new bytes"
-    assert legacy.read_bytes() == b"new bytes"
+def test_save_writes_exactly_one_file(vault):
+    path = save_avatar_image(AVATAR_ID, b"png bytes", "image/png")
+    assert path == vault / "avatar" / SHARD / f"{AVATAR_ID}.png"
+    assert path.read_bytes() == b"png bytes"
+    assert [p for p in vault.rglob("*") if p.is_file()] == [path]
 
 
 def test_save_rejects_bad_mime(vault):
@@ -53,20 +38,24 @@ def test_save_rejects_bad_mime(vault):
         save_avatar_image(AVATAR_ID, b"x", "image/tiff")
 
 
-def test_delete_by_v1_url_removes_both_copies(vault):
-    save_avatar_image(AVATAR_ID, b"x", "image/png")
-    url = f"https://vault.test/avatar/{V1}/{AVATAR_ID}.png"
+def test_delete_by_url(vault):
+    path = save_avatar_image(AVATAR_ID, b"x", "image/png")
+    url = f"https://vault.makapix.club/avatar/{SHARD}/{AVATAR_ID}.png"
     assert try_delete_avatar_by_public_url(url)
-    assert not (vault / "avatar" / V1 / f"{AVATAR_ID}.png").exists()
-    assert not (vault / "avatar" / V2 / f"{AVATAR_ID}.png").exists()
+    assert not path.exists()
 
 
-def test_delete_by_v2_url_removes_both_copies(vault):
-    save_avatar_image(AVATAR_ID, b"x", "image/png")
-    url = f"https://vault.makapix.club/avatar/{V2}/{AVATAR_ID}.png"
-    assert try_delete_avatar_by_public_url(url)
-    assert not (vault / "avatar" / V1 / f"{AVATAR_ID}.png").exists()
-    assert not (vault / "avatar" / V2 / f"{AVATAR_ID}.png").exists()
+def test_delete_rejects_other_path_shapes(vault):
+    """Only /avatar/<a>/<b>/<file> is an avatar URL; anything else is left
+    alone (a 3-component path is not a vault location)."""
+    path = save_avatar_image(AVATAR_ID, b"x", "image/png")
+    assert not try_delete_avatar_by_public_url(
+        f"https://vault.test/avatar/a4/47/ee/{AVATAR_ID}.png"
+    )
+    assert not try_delete_avatar_by_public_url(
+        f"https://vault.test/{SHARD}/{AVATAR_ID}.png"
+    )
+    assert path.exists()
 
 
 def test_delete_ignores_non_vault_urls(vault):
@@ -77,9 +66,8 @@ def test_delete_ignores_non_vault_urls(vault):
     assert not try_delete_avatar_by_public_url("")
 
 
-def test_url_builder_matches_canonical_save_location(vault):
+def test_url_builder_matches_save_location(vault):
     save_avatar_image(AVATAR_ID, b"x", "image/png")
     url = get_avatar_url(AVATAR_ID, ".png")
-    # The URL must point at a file that exists (the canonical copy).
     rel = url.removeprefix("https://vault.test/")
     assert (vault / rel).exists()

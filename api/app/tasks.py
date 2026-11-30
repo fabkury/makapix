@@ -2410,13 +2410,10 @@ def cleanup_retired_artwork(self) -> dict[str, Any]:
     replace-artwork rotates the post's storage_key, leaving the old key's
     files on disk so cached URLs and laggard player devices keep working for
     7 days. This sweep removes them: every format variant plus the upscaled
-    preview from BOTH the canonical and legacy-twin trees (resharding D10 —
-    skipping the twin would keep serving "deleted" bytes), and the old
-    .mkpx layers file if one was attached.
+    preview, and the old .mkpx layers file if one was attached.
 
-    This is a deliberate, documented exception to the resharding rule that
-    no automation deletes vault files (docs/vault-resharding/ D4): it only
-    ever touches keys recorded in retired_artworks, never a live post's.
+    It only ever touches keys recorded in retired_artworks, never a live
+    post's.
 
     Runs daily at 03:45 US Eastern (configured in beat_schedule).
     """
@@ -2819,7 +2816,7 @@ def process_ssafpp(self, post_id: int) -> dict[str, Any]:
                                 img = img.convert("RGB")
                         img.save(output, format="BMP")
 
-                # Write to file (vault primitive: atomic + twin mirror)
+                # Write to file (vault primitive: atomic)
                 converted_bytes = len(output.getvalue())
                 vault.save_artwork_to_vault(
                     post.storage_key,

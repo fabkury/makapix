@@ -1,11 +1,15 @@
 # Vault Resharding Migration (3-level → 2-level)
 
-**Status: PLANNING — no implementation or migration work has started.**
+**Status: COMPLETE (2026-11-30).** The vault holds and serves only the
+2-level layout. The 3-level files, the dual-write code, the migration tool,
+the Caddy legacy-URL remap and the Moderator Dashboard monitoring are all
+gone (DECISIONS.md D17). Nothing here needs reading before ordinary vault
+work any more; this folder is the historical record.
 
-This folder is the single source of truth for the multi-month effort to
-re-shard the vault from 3-level sharding (16,777,216 possible shards) to
-2-level sharding (4,096 shards). Every working session on this effort should
-start by reading these documents and end by updating `PROGRESS.md`.
+It documents the effort (2026-06-10 → 2026-11-30) that re-sharded the vault
+from 3-level sharding (16,777,216 possible shards) to 2-level sharding
+(4,096 shards). PLAN.md and the early DECISIONS describe the dual-location
+window as it was designed; where they disagree with D17, D17 wins.
 
 ## Documents
 

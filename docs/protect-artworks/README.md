@@ -57,8 +57,8 @@ rather than tighten them for now.
 - `docs/artwork-provenance/PLAN.md` L11 — "Raster art is Caddy-static and
   cannot be gated — accepted." This effort revisits that acceptance.
 - `docs/remove-api-vault/` — why the vault subdomain is the only serving path.
-- `docs/vault-resharding/` — shard layout and the D16 legacy-URL guarantee
-  (must survive any change here).
+- `docs/vault-resharding/` — shard layout (the D16 legacy-URL guarantee was
+  withdrawn 2026-11-30, D17; only 2-level URLs exist).
 - `docs/mkpx-upload/` D3 and `api/app/routers/artwork.py` (`GET /d/{sqid}.mkpx`) —
   the one existing gated-file precedent.
 - `docs/outreach/01-strategy.md` §7 and `05-onsite-conversion-and-seo.md` §10 —

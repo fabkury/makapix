@@ -32,8 +32,8 @@ these. Change a decision here and re-score.
 
 ## Standing invariants that also apply (from other efforts)
 
-- Vault URLs already issued remain valid (vault-resharding D16); legacy
-  3-level paths keep serving via the Caddy remap.
+- 2-level vault URLs already issued remain valid. (Legacy 3-level URLs no
+  longer are: vault-resharding D16 was reversed by D17 on 2026-11-30.)
 - `art_url` bytes are consumed verbatim by players and (today) the app.
 - `/terms` and `TERMS_VERSION` (`api/app/constants.py`) are bumped together;
   every ToS wording change forces re-acceptance.

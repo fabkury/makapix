@@ -350,7 +350,7 @@ Makapix uses a **local vault** for image storage instead of third-party object s
 
 #### Key Features
 
-1. **Hash-Based Organization**: 2-level shard from SHA-256 of the artwork ID — low 6 bits of the first two digest bytes, hex-rendered (e.g. `21/32/`, 4,096 shards). Legacy 3-level paths remain served during the resharding dual window (see docs/vault-resharding/)
+1. **Hash-Based Organization**: 2-level shard from SHA-256 of the artwork ID — low 6 bits of the first two digest bytes, hex-rendered (e.g. `21/32/`, 4,096 shards). The older 3-level layout was retired 2026-11-30 (see docs/vault-resharding/)
 2. **No Single-Folder Overcrowding**: Hash-based distribution ensures no folder has too many files
 3. **Direct Serving**: Caddy proxy serves files directly from vault via `/api/vault/` route
 4. **Deterministic URLs**: URL path is derived from artwork ID: `/api/vault/21/32/{id}.png`

@@ -67,7 +67,7 @@ Artwork files are stored locally using hash-based sharding:
 Example: /mnt/vault-1/8c/4f/2a/a1b2c3d4-e5f6-7890.png
 ```
 
-- `{a}`/`{b}` = low 6 bits of the first two SHA-256(storage_key) bytes, hex `00`-`3f` (legacy 3-level paths still served during the resharding window)
+- `{a}`/`{b}` = low 6 bits of the first two SHA-256(storage_key) bytes, hex `00`-`3f`
 - Served via HTTPS at `/api/vault/` (through Caddy)
 - Served via HTTP at `http://vault.makapix.club/` (for IoT players)
 

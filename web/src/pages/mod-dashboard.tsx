@@ -5,7 +5,6 @@ import Layout from "../components/Layout";
 import StatsPanel from "../components/StatsPanel";
 import SiteMetricsPanel from "../components/SiteMetricsPanel";
 import DownloadStatsPanel from "../components/DownloadStatsPanel";
-import VaultShardingPanel from "../components/VaultShardingPanel";
 import { authenticatedFetch, clearTokens } from "../lib/api";
 import { reportReasonLabel } from "../lib/reportReasons";
 import { ensureCompatibleArtUrl } from "../utils/imageCompat";
@@ -1604,12 +1603,7 @@ export default function ModDashboardPage() {
 
           {activeTab === "metrics" && <SiteMetricsPanel />}
 
-          {activeTab === "downloads" && (
-            <>
-              <DownloadStatsPanel />
-              <VaultShardingPanel />
-            </>
-          )}
+          {activeTab === "downloads" && <DownloadStatsPanel />}
         </div>
       </div>
 

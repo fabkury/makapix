@@ -87,9 +87,9 @@ A reserved account (`users.reserved`, e.g. the app-store review login) works nor
 
 ## Vault Storage System
 
-Images are stored in a hash-based folder structure (2-level, 4,096 shards; see `api/app/vault.py:compute_storage_shard_v2`):
+Images are stored in a hash-based folder structure (2-level, 4,096 shards; see `api/app/vault.py:compute_storage_shard`):
 - `posts.storage_shard` stores the shard as an opaque relative path — never derive paths from the key; always pass the stored shard
-- Legacy 3-level paths (`{h1}/{h2}/{h3}`, first 6 hex chars of the hash) remain served from twin copies during the resharding dual window, and permanently via a miss-only serving-layer remap (D16: Caddy `legacy_shard_remap` snippet in `Caddyfile.global`) — **read `docs/vault-resharding/` before any vault work**
+- This is the only layout. The older 3-level layout (`{h1}/{h2}/{h3}`) was retired 2026-11-30: its files, dual-write code, Caddy URL remap and dashboard monitoring are all gone, and a 3-level URL now 404s (history: `docs/vault-resharding/`)
 - Served exclusively by Caddy on the env-specific vault subdomain (HTTPS for browsers/apps, plain HTTP for physical players) — see Environments table. The legacy `/api/vault/` FastAPI mount was removed 2026-07-22 (`docs/remove-api-vault/`); `VAULT_PUBLIC_BASE_URL` is a required setting (API fails fast without it)
 - Format/size/dimension rules: `api/app/vault.py:validate_image_dimensions` (size cap configurable via `MAKAPIX_ARTWORK_SIZE_LIMIT`)
 

@@ -8,10 +8,7 @@ animated GIF/WEBP avatars remain animated.
 
 Unlike artwork, avatars have no stored shard column — the stored
 ``users.avatar_url`` is the reference, and filesystem paths are derived from
-the UUID at call time using the *current* canonical sharding scheme
-(``vault.compute_storage_shard``). During the resharding dual-location
-window (docs/vault-resharding/), saves mirror to the twin scheme's path and
-deletes remove both, so either URL form stays consistent with disk.
+the UUID at call time (``vault.compute_storage_shard``).
 """
 
 from __future__ import annotations
@@ -26,12 +23,7 @@ from fastapi import status
 
 from .errors import AppError, ErrorCode
 from .settings import vault_public_base_url
-from .vault import (
-    compute_storage_shard,
-    derive_twin_shard,
-    should_mirror_to_twin,
-    write_file_atomic,
-)
+from .vault import compute_storage_shard, write_file_atomic
 
 logger = logging.getLogger(__name__)
 
@@ -75,28 +67,20 @@ def hash_avatar_id(avatar_id: UUID) -> str:
 
 def get_avatar_folder_path(avatar_id: UUID) -> Path:
     """
-    Get the canonical folder path for an avatar (current sharding scheme).
+    Get the folder path for an avatar.
     """
     return get_avatar_vault_location() / compute_storage_shard(avatar_id)
 
 
-def _candidate_file_paths(avatar_id: UUID, extension: str) -> list[Path]:
-    """
-    The avatar's file path under the canonical scheme followed by its twin
-    (the other sharding scheme). Both are touched by writes and deletes
-    during the dual-location window.
-    """
+def _avatar_file_path(avatar_id: UUID, extension: str) -> Path:
+    """The avatar's file path in the vault."""
     ext = extension.lower() if extension.startswith(".") else f".{extension.lower()}"
-    name = f"{avatar_id}{ext}"
-    base = get_avatar_vault_location()
-    canonical_shard = compute_storage_shard(avatar_id)
-    twin_shard = derive_twin_shard(avatar_id, canonical_shard)
-    return [base / canonical_shard / name, base / twin_shard / name]
+    return get_avatar_folder_path(avatar_id) / f"{avatar_id}{ext}"
 
 
 def save_avatar_image(avatar_id: UUID, file_content: bytes, mime_type: str) -> Path:
     """
-    Save an avatar image to the vault (canonical location + twin mirror).
+    Save an avatar image to the vault.
 
     Args:
         avatar_id: The UUID of the avatar image
@@ -126,24 +110,17 @@ def save_avatar_image(avatar_id: UUID, file_content: bytes, mime_type: str) -> P
         )
 
     extension = ALLOWED_MIME_TYPES[mime_type_lower]
-    canonical, twin = _candidate_file_paths(avatar_id, extension)
+    file_path = _avatar_file_path(avatar_id, extension)
 
-    write_file_atomic(canonical, file_content)
-    logger.info(f"Saved avatar {avatar_id} to {canonical}")
+    write_file_atomic(file_path, file_content)
+    logger.info(f"Saved avatar {avatar_id} to {file_path}")
 
-    try:
-        canonical_shard = compute_storage_shard(avatar_id)
-        if should_mirror_to_twin(avatar_id, canonical_shard, twin.parent):
-            write_file_atomic(twin, file_content)
-    except Exception as e:
-        logger.error(f"Dual-write mirror failed for avatar {avatar_id}: {e}")
-
-    return canonical
+    return file_path
 
 
 def get_avatar_url(avatar_id: UUID, extension: str) -> str:
     """
-    Get the public URL for an avatar image (canonical sharding scheme).
+    Get the public URL for an avatar image.
 
     Returns an absolute URL on the Caddy vault subdomain
     (e.g. https://vault.makapix.club/avatar/<...>); VAULT_PUBLIC_BASE_URL
@@ -160,13 +137,10 @@ def try_delete_avatar_by_public_url(avatar_url: str | None) -> bool:
     Best-effort delete of an avatar file referenced by its public URL.
 
     Accepts vault-subdomain URLs (stored avatar_url values are always
-    absolute) and both sharding depths (v1 <c1>/<c2>/<c3> and v2 <c1>/<c2>).
-    Deletes
-    the path literally encoded in the URL plus both scheme-derived candidate
-    paths, so a replacement during the dual-location window never leaves a
-    stale copy serving the old image.
+    absolute). The file path is derived from the UUID in the URL, never
+    taken from the URL's own directory components.
 
-    Returns True if at least one file was deleted.
+    Returns True if the file was deleted.
     """
     if not avatar_url:
         return False
@@ -179,9 +153,9 @@ def try_delete_avatar_by_public_url(avatar_url: str | None) -> bool:
         if not path.startswith("/avatar/"):
             return False
 
-        # Path parts: ["", "avatar", <2 or 3 shard components>, filename]
+        # Path parts: ["avatar", <shard a>, <shard b>, filename]
         parts = [p for p in path.split("/") if p]
-        if len(parts) not in (4, 5):  # avatar + 2|3 components + filename
+        if len(parts) != 4:
             return False
 
         filename = parts[-1]
@@ -191,19 +165,11 @@ def try_delete_avatar_by_public_url(avatar_url: str | None) -> bool:
         uuid_str, ext = filename.rsplit(".", 1)
         avatar_id = UUID(uuid_str)
 
-        candidates = _candidate_file_paths(avatar_id, f".{ext}")
-        url_path = get_avatar_vault_location().joinpath(*parts[1:-1]) / filename
-        if url_path not in candidates:
-            candidates.append(url_path)
-
-        deleted = False
-        for candidate in candidates:
-            try:
-                candidate.unlink()
-                deleted = True
-            except FileNotFoundError:
-                pass
-        return deleted
+        try:
+            _avatar_file_path(avatar_id, f".{ext}").unlink()
+            return True
+        except FileNotFoundError:
+            return False
     except Exception as e:
         logger.warning(f"Failed to delete avatar for url={avatar_url}: {e}")
         return False

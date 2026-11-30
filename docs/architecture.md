@@ -144,8 +144,8 @@ Hash-based file storage for artwork images.
 Hash sharding: `a` and `b` are the low 6 bits of the first two bytes of
 SHA-256(artwork_id), hex-rendered (`00`–`3f`). The stored
 `posts.storage_shard` is the source of truth for every path; treat it as
-opaque. Legacy 3-level paths (`/{h1}/{h2}/{h3}/…`, first 6 hex chars of the
-hash) remain served from twin copies during the resharding dual window
+opaque. This is the only layout: the older 3-level one
+(`/{h1}/{h2}/{h3}/…`) was retired 2026-11-30 and its URLs now 404
 (`docs/vault-resharding/`).
 
 ## Networks

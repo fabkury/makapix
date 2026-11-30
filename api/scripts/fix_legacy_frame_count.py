@@ -13,7 +13,7 @@ For each affected post this script:
   1. Re-runs the AMP inspector on the native file (sha256 must match
      Post.hash — aborts the post otherwise).
   2. Updates frame_count and the duration fields from the fresh metadata.
-  3. Deletes the stale non-native variant files (canonical + twin) plus the
+  3. Deletes the stale non-native variant files plus the
      upscaled file, and their PostFile rows.
   4. Enqueues process_ssafpp to regenerate the animated variants + upscale.
 
@@ -180,7 +180,7 @@ def fix_post(db, post_id: int, dry_run: bool) -> bool:
     post.max_frame_duration_ms = metadata.get("longest_duration_ms")
     post.total_duration_ms = metadata.get("total_duration_ms")
 
-    # Stale single-frame variants: files first (canonical + twin + upscaled),
+    # Stale single-frame variants: files first (plus upscaled),
     # then rows. delete_all_artwork_formats never touches formats not listed,
     # so the native file is safe.
     deletion = vault.delete_all_artwork_formats(

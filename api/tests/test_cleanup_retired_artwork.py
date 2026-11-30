@@ -2,8 +2,8 @@
 
 replace-artwork rotates the post's storage_key and records the old identity
 in retired_artworks with delete_after = now + 7 days; this sweep deletes the
-old key's files (all formats + upscaled, from both canonical and legacy-twin
-trees, plus any .mkpx) once the grace period has passed.
+old key's files (all formats + upscaled, plus any .mkpx) once the grace
+period has passed.
 """
 
 from __future__ import annotations
@@ -18,7 +18,6 @@ from app.models import RetiredArtwork
 from app.tasks import cleanup_retired_artwork
 from app.vault import (
     compute_storage_shard,
-    derive_twin_shard,
     get_artwork_file_path,
     get_mkpx_file_path,
     get_upscaled_file_path,
@@ -95,13 +94,6 @@ def test_sweep_deletes_files_and_row(db, vault_tmp):
         key, io.BytesIO(mkpx_bytes), len(mkpx_bytes), storage_shard=shard
     )
 
-    # Plant a legacy-twin copy by hand (a v2-born key gets no twin on save):
-    # the sweep must clear BOTH trees during the resharding dual window (D10).
-    twin_shard = derive_twin_shard(key, shard)
-    twin_path = get_artwork_file_path(key, ".png", storage_shard=twin_shard)
-    twin_path.parent.mkdir(parents=True, exist_ok=True)
-    twin_path.write_bytes(png)
-
     _retire(db, key, shard, formats=["png", "webp"], had_mkpx=True)
 
     result = _run_sweep()
@@ -113,7 +105,6 @@ def test_sweep_deletes_files_and_row(db, vault_tmp):
     assert not get_artwork_file_path(key, ".webp", storage_shard=shard).exists()
     assert not get_upscaled_file_path(key, storage_shard=shard).exists()
     assert not get_mkpx_file_path(key, shard).exists()
-    assert not twin_path.exists()
     assert db.query(RetiredArtwork).count() == 0
 
 
