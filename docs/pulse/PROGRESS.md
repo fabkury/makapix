@@ -32,6 +32,21 @@
     the logs.
 - Reply `0003-server-pulse-live.md` pushed.
 
+## 2026-11-30 — card looks and reaction emoji
+- Owner asked for the card kinds to be mildly distinct and for `likes` cards
+  to show the member's emoji on each artwork. Chosen: per-kind layout plus a
+  colour chip; wording "reacted to"; app message = emoji is contract, styling
+  is FYI.
+- Server: `PulseCard.reactions` (`PulsePostReactions`), filled in `_hydrate`
+  for `likes` cards only. No migration. Test added in `test_pulse.py`.
+- Website: `pulse.tsx` reworked (see README, "Each kind looks different").
+- Dev check in a headless browser at 900 px and 360 px with all eight kinds
+  (`posts`/`remixes`/`promoted` cards injected in the browser, since dev has
+  none): chips, layouts, a five-emoji stack and the badge fallback all drew
+  correctly. `pulse_demo_1` got extra emoji on two artworks for this.
+- Message `0005-server-pulse-reaction-emoji.md` sent to the app team (thread
+  `0008-pulse` in their repo).
+
 ## Demo data left on dev (for the app team's testing)
 
 The dev database had no activity newer than August, so Pulse was empty. Four
@@ -50,4 +65,7 @@ dev; three posts were re-timed for the check and put back afterwards.
   on Play production 2026-11-25; iOS build 37 in App Review, auto-release).
   Thread closed from their side.
 - Owner click-test of `/pulse` on prod (the browser check was done on dev).
+- App reply `0006-app-…` to `0005`: ack + the version that shows the emoji.
+- Badge art: only `roots` exists in `web/public/badges/`; the other badge
+  definitions point at missing files (Pulse now falls back to 🏅).
 - `joined` cards, if the owner wants them later (see README, P2).
