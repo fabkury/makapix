@@ -154,3 +154,44 @@ class TestOwnerPlayerListHttpsActive:
         assert items[str(idle.id)]["https_active"] is False
         assert items[str(hybrid.id)]["https_active"] is False
         assert items[str(revoked.id)]["https_active"] is False
+
+
+class TestRecentPlayers:
+    def _recent(self, client: TestClient, db: Session) -> list[dict]:
+        mod = _user(db, ["user", "moderator"])
+        headers = {"Authorization": f"Bearer {create_access_token(mod)}"}
+        r = client.get("/admin/online-players", headers=headers)
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["recent_window_days"] == 7
+        online_ids = {p["id"] for p in body["online_players"]}
+        assert not online_ids & {p["id"] for p in body["recent_players"]}
+        return body["recent_players"]
+
+    def test_offline_player_seen_recently_is_listed(
+        self, client: TestClient, db: Session
+    ):
+        owner = _user(db, ["user"])
+        now = datetime.now(timezone.utc)
+        older = _player(db, owner, last_seen_at=now - timedelta(days=2))
+        newer = _player(db, owner, last_seen_at=now - timedelta(hours=3))
+
+        mine = [
+            p
+            for p in self._recent(client, db)
+            if p["id"] in (str(older.id), str(newer.id))
+        ]
+        assert [p["id"] for p in mine] == [str(newer.id), str(older.id)]
+        assert mine[0]["owner_handle"] == owner.handle
+
+    def test_old_never_seen_and_online_players_are_left_out(
+        self, client: TestClient, db: Session
+    ):
+        owner = _user(db, ["user"])
+        now = datetime.now(timezone.utc)
+        old = _player(db, owner, last_seen_at=now - timedelta(days=8))
+        never = _player(db, owner)
+        online = _player(db, owner, connection_status="online", last_seen_at=now)
+
+        ids = {p["id"] for p in self._recent(client, db)}
+        assert not ids & {str(old.id), str(never.id), str(online.id)}

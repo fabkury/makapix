@@ -1475,11 +1475,28 @@ class OnlinePlayerInfo(BaseModel):
     transport: Literal["mqtt", "https"] = "mqtt"
 
 
+class RecentPlayerInfo(BaseModel):
+    """A player that is not online now but was seen recently."""
+
+    id: UUID
+    name: str | None = None
+    device_model: str | None = None
+    firmware_version: str | None = None
+    last_seen_at: datetime
+    owner_handle: str | None = None
+
+
 class OnlinePlayersResponse(BaseModel):
-    """Players online over MQTT plus players recently active over HTTPS."""
+    """Players online over MQTT plus players recently active over HTTPS.
+
+    ``recent_players`` lists the players that are neither, but were seen
+    within ``recent_window_days``, most recently seen first.
+    """
 
     online_players: list[OnlinePlayerInfo]
     total_online: int
+    recent_players: list[RecentPlayerInfo] = []
+    recent_window_days: int = 7
 
 
 class TLSCertBundle(BaseModel):

@@ -290,3 +290,33 @@ def test_sitewide_player_slice_stitches_on_view_watermark(db):
 
     stats = SiteStatsService(db)._compute_stats()
     assert stats.total_player_artwork_views_14d == 6  # 5 rolled + 1 raw today
+
+
+def test_active_players_counts_each_player_once_across_days(db: Session):
+    """A player active on several days is one active player, not one per day."""
+    from app.services.site_stats import SiteStatsService
+    from app.services.view_metrics import set_view_watermark
+
+    today = datetime.now(timezone.utc).date()
+    set_view_watermark(db, today - timedelta(days=1))
+    db.add(
+        models.SiteStatsDaily(
+            date=today - timedelta(days=3),
+            total_player_views=4,
+            active_players=2,
+            views_by_player={"alice / p3a": 3, "bob / p3a": 1},
+        )
+    )
+    db.add(
+        models.SiteStatsDaily(
+            date=today - timedelta(days=2),
+            total_player_views=2,
+            active_players=1,
+            views_by_player={"alice / p3a": 2},
+        )
+    )
+    db.commit()
+
+    stats = SiteStatsService(db)._compute_stats()
+    assert stats.active_players_14d == 2
+    assert stats.views_by_player == {"alice / p3a": 5, "bob / p3a": 1}
