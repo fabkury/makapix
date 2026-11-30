@@ -1135,6 +1135,13 @@ class PulseReputation(BaseModel):
     total: int  # the member's total right after the card's last event
 
 
+class PulsePostReactions(BaseModel):
+    """The emoji the card's member put on one artwork of a `likes` card."""
+
+    post_id: int  # matches `id` of one entry in the card's `posts`
+    emojis: list[str]  # in the order the member added them; 1 to 5
+
+
 class PulseCard(BaseModel):
     """One card of the public Pulse timeline: one member + one kind of
     activity + one burst (docs/pulse/messages/0002-…)."""
@@ -1161,6 +1168,8 @@ class PulseCard(BaseModel):
     player: PulsePlayer | None = None  # player
     badges: list[PulseBadge] | None = None  # badge
     reputation: PulseReputation | None = None  # reputation
+    # likes: one entry per artwork in `posts`, same order (docs/pulse/ 0005)
+    reactions: list[PulsePostReactions] | None = None
 
 
 class WidgetData(BaseModel):

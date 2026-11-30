@@ -321,6 +321,25 @@ def _hydrate(
         annotate_posts_with_counts(db, rows, viewer.id)
         posts = {p.id: schemas.Post.model_validate(p) for p in rows}
 
+    # The emoji each `likes` card's member put on each artwork it shows.
+    like_cards = [c for c in cards if c.kind == "likes"]
+    emojis: dict[tuple[int, int], list[str]] = {}
+    if like_cards:
+        rows = (
+            db.query(
+                models.Reaction.user_id, models.Reaction.post_id, models.Reaction.emoji
+            )
+            .filter(
+                models.Reaction.user_id.in_({c.actor_id for c in like_cards}),
+                models.Reaction.post_id.in_(
+                    {e.ref for c in like_cards for e in shown[c.id]}
+                ),
+            )
+            .order_by(models.Reaction.created_at, models.Reaction.id)
+        )
+        for user_id, post_id, emoji in rows:
+            emojis.setdefault((user_id, post_id), []).append(emoji)
+
     badge_codes = {e.ref for c in cards if c.kind == "badge" for e in c.events}
     badge_defs = (
         {
@@ -351,6 +370,14 @@ def _hydrate(
         events = shown[card.id]
         if card.kind in _POST_KINDS:
             item.posts = [posts[e.ref] for e in events if e.ref in posts]
+            if card.kind == "likes":
+                item.reactions = [
+                    schemas.PulsePostReactions(
+                        post_id=post.id,
+                        emojis=emojis.get((card.actor_id, post.id), []),
+                    )
+                    for post in item.posts
+                ]
         elif card.kind == "comments":
             item.comments = [
                 schemas.PulseComment(

@@ -95,6 +95,31 @@ def test_likes_burst_is_one_card(
     assert card["id"].startswith(f"likes:{fan.public_sqid}:")
     assert card["started_at"] < card["updated_at"]
     assert card["comments"] is None and card["player"] is None
+    # One reactions entry per shown artwork, in the same order
+    assert [r["post_id"] for r in card["reactions"]] == [p["id"] for p in card["posts"]]
+    assert all(len(r["emojis"]) == 1 for r in card["reactions"])
+
+
+def test_likes_card_carries_the_members_emoji(
+    client: TestClient, db: Session, viewer: User, artist: User, fan: User
+):
+    one = _make_post(db, owner=artist, title="one", created_at=_ago(days=40))
+    two = _make_post(db, owner=artist, title="two", created_at=_ago(days=40))
+    _react(db, post=one, user=fan, emoji="❤️", created_at=_ago(minutes=30))
+    _react(db, post=one, user=fan, emoji="🔥", created_at=_ago(minutes=5))
+    _react(db, post=two, user=fan, emoji="💎", created_at=_ago(minutes=20))
+    # Somebody else's emoji on the same artwork is not the card member's
+    _react(db, post=one, user=viewer, emoji="😊", created_at=_ago(days=2))
+
+    (card,) = [c for c in _cards(client, viewer) if c["actor"]["handle"] == fan.handle]
+    assert [p["title"] for p in card["posts"]] == ["two", "one"]
+    assert card["reactions"] == [
+        {"post_id": two.id, "emojis": ["💎"]},
+        {"post_id": one.id, "emojis": ["❤️", "🔥"]},
+    ]
+    # Only `likes` cards carry it
+    (other,) = [c for c in _cards(client, viewer) if c["actor"]["handle"] != fan.handle]
+    assert other["kind"] == "likes" and len(other["reactions"]) == 1
 
 
 def test_gap_starts_a_new_card_and_chain_extends(
