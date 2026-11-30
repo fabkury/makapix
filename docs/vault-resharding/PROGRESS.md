@@ -1,13 +1,8 @@
 # Progress Log — Vault Resharding
 
-**Current phase: Phase 3 EXECUTED on dev and prod (2026-06-10) — Phase 4
-(observe) has begun. The DB points at v2 everywhere; legacy v1 URLs keep
-serving from the twin copies.**
-**Next action: G3 closes after (a) `status` re-check ~48 h post-flip shows
-`v1_url_refs` still 0, and (b) a fielded player is observed fetching a
-v2 path (will appear as level-2 traffic on the dashboard as players
-receive new payloads). Then: watch the streak counter weekly (criterion:
-14 liveness-valid days at 0 non-bot legacy downloads) → Phase 5.**
+**EFFORT COMPLETE — 2026-11-30.** The legacy 3-level layout is retired on
+dev and prod: files deleted, dual-write code, Caddy remap, migration tool and
+dashboard monitoring removed (DECISIONS.md D17, PR #310). Nothing is pending.
 
 Newest entries first in the log; checklists mirror PLAN.md §9 gates.
 Update this file at the end of every working session on this effort.
@@ -19,10 +14,10 @@ Update this file at the end of every working session on this effort.
 | G0 | Groundwork deployed (PR-A refactor/instrumentation + PR-B v2 cutover) | ✅ 2026-06-10 | ✅ 2026-06-10 |
 | G1 | All v1 assets copied to v2 locations (`v1_only_files` = 0) | ✅ 2026-06-10 | ✅ 2026-06-10 |
 | G2 | Duplication verified (sha256, reconciliation, orphans recorded) | ✅ 2026-06-10 | ✅ 2026-06-10 ¹ |
-| G3 | DB references flipped; `v1_url_refs` = 0 stable; fielded-player v2 fetch confirmed | ✅ 2026-06-10 ² | ◐ flipped 2026-06-10 ² |
-| G4 | ≥14 consecutive liveness-valid days of 0 non-bot legacy downloads (evidence archived) | — | ☐ |
-| G5 | Legacy copies deleted; 7 days healthy | ☐ | ☐ |
-| G6 | Code cleanup merged; docs closed out | ☐ | ☐ |
+| G3 | DB references flipped; `v1_url_refs` = 0 stable; fielded-player v2 fetch confirmed | ✅ 2026-06-10 ² | ✅ 2026-06-10 ² |
+| G4 | ≥14 consecutive liveness-valid days of 0 non-bot legacy downloads (evidence archived) | — | ✅ 86 days at 2026-11-30 |
+| G5 | Legacy copies deleted | ✅ 2026-11-30 | ✅ 2026-11-30 |
+| G6 | Code cleanup merged; docs closed out | ✅ 2026-11-30 | ✅ 2026-11-30 (PR #310) |
 
 ¹ G2 prod carries one documented exception: a dangling reference (see
 2026-06-10 Phase 1–2 log entry), not a copy/verify defect.
@@ -32,6 +27,90 @@ fielded player fetch a v2 path (no player was due a fetch during the flip
 window; their caches serve repeats).
 
 ## Log
+
+### 2026-11-30 — Phases 5–6: legacy format retired on dev and prod; effort closed (Claude + fab)
+
+Owner decision D17: retire the 3-level format for good — files, serving
+alias, code and monitoring.
+
+**G4 evidence (prod, `vault_sharding_stats_daily`, archived here because the
+table is now dropped).** Aggregate rows, all asset classes summed:
+
+| Month (2026) | 2-level human | 2-level bot | 2-level 404s | 3-level human | 3-level bot | 3-level 404s |
+|---|---|---|---|---|---|---|
+| Jun (from 9th) | 29,868 | 102 | 7 | 5,491 | 5 | 0 |
+| Jul | 90,415 | 414 | 54 | 2,363 | 5 | 0 |
+| Aug | 48,198 | 315 | 3 | 0 | 2 | 0 |
+| Sep | 48,561 | 210 | 481 | 3 | 6 | 0 |
+| Oct | 79,187 | 243 | 5 | 0 | 0 | 0 |
+| Nov (to 29th) | 180,839 | 241 | 916 | 0 | 0 | 0 |
+
+Last legacy downloads: 2026-07-20 (565 human), 07-22 (20), 07-26 (49),
+then 3 human on 2026-09-04; the last bot hit was 2026-09-16. Zero non-bot
+legacy downloads from 2026-09-05 through 2026-11-29 = 86 consecutive days,
+with a rollup row for every day and 2-level traffic on each. Rows existed
+for 174 distinct days (2026-06-09 → 2026-11-29). No per-post straggler rows
+in the last 30 days.
+
+**Preconditions checked the same day.** `status` on both envs: 0 NULL-shard
+rows, 0 shard mismatches, 0 3-level URL refs in every D11 column, every
+`posts.storage_shard` 5 chars long, `retired_artworks` empty. Rollback copy:
+restic snapshot `39266b0c` (2026-11-30 10:30, includes `/mnt/vault-1`),
+confirmed by the owner — used in place of D12's tarball. The dev vault has
+no backup; accepted (every deleted twin had a verified 2-level copy).
+
+**Phase 5 — deletion.** New `delete-legacy` mode of
+`api/scripts/reshard_vault.py` (commit `4201487`, with tests): deletes a
+3-level file only if its 2-level twin matches in size and sha256 at that
+moment; unreferenced legacy-only files only with `--include-orphans`;
+refuses a referenced file with no twin; writes a JSONL manifest before each
+unlink; then prunes emptied 3-level dirs (and first/second-level dirs
+outside `00`–`3f`), never a live 2-level shard dir. Dry run first on each
+env; zero problems on both.
+
+| | Dev | Prod |
+|---|---|---|
+| Twins deleted | 10,762 | 11,235 |
+| Legacy-only orphans deleted | 9 | 6 |
+| Bytes freed | 873,637,511 | 996,004,483 |
+| Directories removed | 5,543 | 5,948 |
+| 3-level dirs remaining | 0 | 0 |
+| Vault usage | 1.8G → 874M | 2.2G → 1.2G |
+| Manifest (in `api/reshard-reports/`) | `delete-legacy-20261130-212537.jsonl` | `delete-legacy-20261130-213629.jsonl` |
+
+On prod the tool ran from the committed version piped into the api
+container (`git show 4201487:api/scripts/reshard_vault.py | docker exec -i
+makapix-prod-api python - delete-legacy …`) **before** the deploy, because
+the deploy removes `compute_storage_shard_v1`, which the tool imports.
+Post-run `status` on both: `v1-only=0 twinned=0 stale=0`.
+
+**Phase 6 — code cleanup (PR #310, merged + deployed 2026-11-30).**
+- `vault.py` / `avatar_vault.py` / `blog_vault.py`: twin derivation,
+  dual-write and dual-delete removed; `compute_storage_shard` is the single
+  shard function. `try_delete_avatar_by_public_url` accepts only
+  `/avatar/<a>/<b>/<file>`.
+- `Caddyfile.global`: `legacy_shard_remap` removed; shared caddy restarted
+  after `caddy validate`.
+- Monitoring: `VaultShardingPanel` (Moderator Dashboard → Downloads tab),
+  `GET /admin/vault-sharding-stats`, its schemas, `compute_legacy_streak`
+  and the rollup's per-level tallies removed; `download_stats_daily` rollup
+  unchanged in meaning (artwork, GET + 200), its URI regex now 2-level only.
+  Migration `f3c8a2d51e07` drops `vault_sharding_stats_daily`.
+- `reshard_vault.py` and its tests deleted. `api/reshard-reports/`
+  (gitignored flip/delete manifests) and the pre-flip pg_dumps in
+  `/home/fab/backups/vault-resharding/` are left on disk as records.
+- `make check-full` green (88 test files).
+
+**Verification after deploy.** Prod and dev: alembic at `f3c8a2d51e07`,
+table gone; oldest and newest prod artworks 200 over both HTTPS and plain
+HTTP; a legacy-shaped URL returns 404 on both vault subdomains;
+makapix.club and its API 200; players reporting online over MQTT after the
+api restart; `/admin/vault-sharding-stats` 404 on dev.
+
+**Known, unrelated leftovers.** Prod has 4 DB-referenced files missing on
+disk (dev: 1) — pre-existing dangling references (see the Phase 1–2 entry),
+not caused by this work — and 1 unreferenced 2-level avatar file. Dev has 43
+tiny unreferenced 2-level PNGs (test uploads).
 
 ### 2026-07-04 — replace-artwork now rotates storage keys (heads-up for `status` readers)
 
