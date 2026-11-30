@@ -854,13 +854,6 @@ class SiteStatsService:
             ds.total_player_views or 0 for ds in player_daily_stats
         )
 
-        # Active players (unique player_ids from recent events + sum from aggregates)
-        # Note: We can't deduplicate across days with aggregates, so this is approximate
-        active_player_ids = set(v.player_id for v in player_view_events if v.player_id)
-        active_players_14d = len(active_player_ids) + sum(
-            ds.active_players or 0 for ds in player_daily_stats
-        )
-
         # Daily player views trend (last 14 days)
         daily_player_views: list[DailyCount] = []
         player_views_by_day: dict[str, int] = {}
@@ -919,6 +912,13 @@ class SiteStatsService:
                 views_by_player[player_name] = (
                     views_by_player.get(player_name, 0) + count
                 )
+
+        # Active players: distinct players across the whole window. The daily
+        # rows only keep a per-day count (summing those counts a player once
+        # per day it was active), so count the distinct labels instead — every
+        # player of a rolled day is a key of that day's views_by_player. A
+        # player renamed inside the window is counted under both labels.
+        active_players_14d = len(views_by_player)
 
         # Sort by view count and keep top 10
         views_by_player = dict(

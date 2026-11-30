@@ -339,11 +339,11 @@ export default function SiteMetricsPanel() {
       {/* Player activity */}
       <ChartCard
         title="Player activity"
-        subtitle="Artwork views from physical player devices — separate from website page views."
+        subtitle="Impressions: artworks displayed on physical player devices — separate from website page views."
       >
         <div className="player-kpis">
           <KpiCard
-            label="Player artwork views (14d)"
+            label="Player impressions (14d)"
             value={(stats.total_player_artwork_views_14d ?? 0).toLocaleString()}
           />
           <KpiCard label="Active players (14d)" value={(stats.active_players_14d ?? 0).toLocaleString()} />
@@ -353,7 +353,7 @@ export default function SiteMetricsPanel() {
             <TrendChart
               data={playerTrend}
               granularity="day"
-              primaryName="Player views"
+              primaryName="Player impressions"
               primaryColor={CHART.cyan}
               height={200}
             />
