@@ -13,7 +13,7 @@
   - The dev API and worker do not reload code. A live check against the
     not-yet-rebuilt server ran the old code, and its delete-account probe
     deleted the dev copy of the review login. Rebuild first, and probe with
-    a throwaway account (dev now has `reserved-probe` for that).
+    a throwaway account.
 - **Live on prod** (PR #307). The review login was reserved with the script:
   200 reactions, 56 comments, 6 comment likes, 5 follows and 1 post hidden;
   222 notifications deleted from members' inboxes. Checked read-only: a post
@@ -23,3 +23,10 @@
   the account still works.
 - Not done: views the account made before today remain in the view counters
   (see Known limits).
+- Dev put back in order, at the owner's request: the review login was
+  recreated on dev (same handle and email, new id and profile link, the prod
+  account's password hash, so the same password works) and reserved with the
+  script. Its two old dev posts are not restored. The throwaway
+  `reserved-probe` account used for the live checks was released and deleted
+  through the normal account-deletion task. The review login is the only
+  reserved account on dev; create a new throwaway for any future probe.
