@@ -74,6 +74,8 @@ dev; three posts were re-timed for the check and put back afterwards.
   on Play production 2026-11-25; iOS build 37 in App Review, auto-release).
   Thread closed from their side.
 - Owner click-test of `/pulse` on prod (the browser check was done on dev).
-- App reply `0007-app-…` to `0005` and `0006` (the ⚡ as the symbol of
-  `likes` cards, sent 2026-11-30): ack + the version that shows them.
+- ~~App reply to `0005` and `0006`.~~ Done: `messages/0007` — the app shows
+  the per-artwork emoji, the ⚡ for `likes` and the per-kind looks (our eight
+  colours) in **1.20.0**, built but not released yet; they fill in build
+  numbers and dates in that file on release day. Nothing asked of us.
 - `joined` cards, if the owner wants them later (see README, P2).
