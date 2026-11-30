@@ -74,7 +74,7 @@ const cardVerb = (card: PulseCard): string | null => {
 };
 
 const KIND_ICON: Record<string, string> = {
-  likes: '👍',
+  likes: '⚡',
   posts: '🖼️',
   remixes: '🔀',
   comments: '💬',

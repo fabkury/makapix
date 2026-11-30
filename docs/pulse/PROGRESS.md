@@ -51,6 +51,11 @@
   card with a `reactions` entry per artwork and `null` on the other kinds;
   the page drew chips and emoji stacks in a headless browser; no API errors.
 
+- Follow-up the same day: badge art drawn for `early-adopter` (sprout),
+  `master` (crown), `moderator` (shield) and `top-contributor` (star) at
+  64/32/16 px, medallions in the manner of `roots`; the `likes` chip changed
+  from 👍 to ⚡ (the Club's symbol for reactions).
+
 ## Demo data left on dev (for the app team's testing)
 
 The dev database had no activity newer than August, so Pulse was empty. Four
@@ -70,6 +75,4 @@ dev; three posts were re-timed for the check and put back afterwards.
   Thread closed from their side.
 - Owner click-test of `/pulse` on prod (the browser check was done on dev).
 - App reply `0006-app-…` to `0005`: ack + the version that shows the emoji.
-- Badge art: only `roots` exists in `web/public/badges/`; the other badge
-  definitions point at missing files (Pulse now falls back to 🏅).
 - `joined` cards, if the owner wants them later (see README, P2).
