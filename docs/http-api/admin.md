@@ -342,6 +342,12 @@ HTTPS has no connection to observe, so "recently made a request" is the only
 liveness signal for those players. `connection_status` itself stays MQTT-only:
 clients use it to decide whether a player can receive commands.
 
+The response also carries `recent_players`: registered players that are in
+neither group but were seen in the last `recent_window_days` (7) days, most
+recently seen first. Entries have the same fields minus `transport`;
+`last_seen_at` is the last MQTT status message or HTTPS request. These are not
+counted in `total_online`.
+
 ---
 
 ## Audit Log

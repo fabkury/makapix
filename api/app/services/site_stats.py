@@ -26,6 +26,9 @@ logger = logging.getLogger(__name__)
 # Cache TTL in seconds (5 minutes)
 STATS_CACHE_TTL = 300
 
+# Upper bound on the players returned in ``views_by_player``.
+MAX_PLAYERS_LISTED = 500
+
 
 def player_display_label(player) -> str:
     """Label used to key ``views_by_player`` (the "Top players" ranking).
@@ -920,9 +923,11 @@ class SiteStatsService:
         # player renamed inside the window is counted under both labels.
         active_players_14d = len(views_by_player)
 
-        # Sort by view count and keep top 10
+        # Sort by impression count. Every active player is returned (the
+        # dashboard shows the top 10 and expands to the rest), so a low-volume
+        # player is still findable; the cap only bounds the payload.
         views_by_player = dict(
-            sorted(views_by_player.items(), key=lambda x: -x[1])[:10]
+            sorted(views_by_player.items(), key=lambda x: -x[1])[:MAX_PLAYERS_LISTED]
         )
 
         # ===== BUILD RESULT =====

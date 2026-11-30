@@ -1,6 +1,13 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { authenticatedFetch } from '../lib/api';
-import { DailyCount, HourlyCount, OnlinePlayer, SitewideStats, TrendPoint } from './metrics/types';
+import {
+  DailyCount,
+  HourlyCount,
+  OnlinePlayer,
+  RecentPlayer,
+  SitewideStats,
+  TrendPoint,
+} from './metrics/types';
 import { CHART } from './metrics/theme';
 import { countryName, getCountryFlag } from './metrics/format';
 import BarList, { BarListItem } from './metrics/BarList';
@@ -10,6 +17,7 @@ import KpiCard from './metrics/KpiCard';
 import KpiGrid from './metrics/KpiGrid';
 import ChartGrid from './metrics/ChartGrid';
 import OnlinePlayersGrid from './metrics/OnlinePlayersGrid';
+import RecentPlayersList from './metrics/RecentPlayersList';
 import TrendChart from './metrics/TrendChart';
 
 function zipDaily(views: DailyCount[], visitors?: DailyCount[]): TrendPoint[] {
@@ -41,9 +49,28 @@ function toItems(record?: Record<string, number>): BarListItem[] {
   }));
 }
 
+// Players shown in the ranking before "Show all" expands it.
+const TOP_PLAYERS_SHOWN = 10;
+
 export default function SiteMetricsPanel() {
   const [stats, setStats] = useState<SitewideStats | null>(null);
   const [onlinePlayers, setOnlinePlayers] = useState<OnlinePlayer[]>([]);
+  const [recentPlayers, setRecentPlayers] = useState<RecentPlayer[]>([]);
+  const [recentWindowDays, setRecentWindowDays] = useState(7);
+  const [showAllPlayers, setShowAllPlayers] = useState(false);
+
+  const applyPlayers = useCallback(
+    (data: {
+      online_players?: OnlinePlayer[];
+      recent_players?: RecentPlayer[];
+      recent_window_days?: number;
+    }) => {
+      setOnlinePlayers(data.online_players || []);
+      setRecentPlayers(data.recent_players || []);
+      if (data.recent_window_days) setRecentWindowDays(data.recent_window_days);
+    },
+    []
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [includeUnauthenticated, setIncludeUnauthenticated] = useState(true);
@@ -92,7 +119,7 @@ export default function SiteMetricsPanel() {
         const response = await authenticatedFetch(`${API_BASE_URL}/api/admin/online-players`);
         if (response.ok) {
           const data = await response.json();
-          setOnlinePlayers(data.online_players || []);
+          applyPlayers(data);
         }
       } catch (err) {
         console.error('Error fetching online players:', err);
@@ -101,7 +128,7 @@ export default function SiteMetricsPanel() {
 
     fetchStats();
     fetchOnlinePlayers();
-  }, [API_BASE_URL]);
+  }, [API_BASE_URL, applyPlayers]);
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
@@ -118,7 +145,7 @@ export default function SiteMetricsPanel() {
 
       if (playersResponse.ok) {
         const data = await playersResponse.json();
-        setOnlinePlayers(data.online_players || []);
+        applyPlayers(data);
       }
     } catch (err) {
       console.error('Error refreshing sitewide stats:', err);
@@ -359,8 +386,24 @@ export default function SiteMetricsPanel() {
             />
             {playerItems.length > 0 && (
               <>
-                <h4 className="subheading">Top players</h4>
-                <BarList items={playerItems} variant="player" />
+                <h4 className="subheading">
+                  {showAllPlayers ? `All players (${playerItems.length})` : 'Top players'}
+                </h4>
+                <BarList
+                  items={playerItems}
+                  maxItems={showAllPlayers ? playerItems.length : TOP_PLAYERS_SHOWN}
+                  variant="player"
+                />
+                {playerItems.length > TOP_PLAYERS_SHOWN && (
+                  <button
+                    className="refresh-link show-all"
+                    onClick={() => setShowAllPlayers((v) => !v)}
+                  >
+                    {showAllPlayers
+                      ? `Show top ${TOP_PLAYERS_SHOWN}`
+                      : `Show all ${playerItems.length} players`}
+                  </button>
+                )}
               </>
             )}
           </>
@@ -372,6 +415,14 @@ export default function SiteMetricsPanel() {
       {/* Online players */}
       <ChartCard title="Online &amp; active players">
         <OnlinePlayersGrid players={onlinePlayers} />
+      </ChartCard>
+
+      {/* Recently seen players */}
+      <ChartCard
+        title={`Recently seen players (${recentWindowDays}d)`}
+        subtitle="Not connected right now, but seen in this window — most recent first."
+      >
+        <RecentPlayersList players={recentPlayers} />
       </ChartCard>
 
       {/* Footer */}
@@ -435,6 +486,11 @@ export default function SiteMetricsPanel() {
           font-weight: 600;
           color: var(--text-secondary, #a0a0b8);
           margin: 20px 0 10px;
+        }
+
+        .show-all {
+          margin-top: 8px;
+          padding-left: 0;
         }
 
         .no-data {

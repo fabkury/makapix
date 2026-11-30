@@ -55,6 +55,16 @@ export interface OnlinePlayer {
   transport: 'mqtt' | 'https';
 }
 
+/** Not online now, but seen within the dashboard's recent window. */
+export interface RecentPlayer {
+  id: string;
+  name: string | null;
+  device_model: string | null;
+  firmware_version: string | null;
+  last_seen_at: string;
+  owner_handle: string | null;
+}
+
 export interface TrendPoint {
   x: string;
   primary: number;

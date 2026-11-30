@@ -3881,7 +3881,7 @@
         "type": "object"
       },
       "OnlinePlayersResponse": {
-        "description": "Players online over MQTT plus players recently active over HTTPS.",
+        "description": "Players online over MQTT plus players recently active over HTTPS.\n\n``recent_players`` lists the players that are neither, but were seen\nwithin ``recent_window_days``, most recently seen first.",
         "properties": {
           "online_players": {
             "items": {
@@ -3889,6 +3889,19 @@
             },
             "title": "Online Players",
             "type": "array"
+          },
+          "recent_players": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RecentPlayerInfo"
+            },
+            "title": "Recent Players",
+            "type": "array"
+          },
+          "recent_window_days": {
+            "default": 7,
+            "title": "Recent Window Days",
+            "type": "integer"
           },
           "total_online": {
             "title": "Total Online",
@@ -7411,6 +7424,71 @@
           "artwork_count_capped"
         ],
         "title": "ReactionsVerifyResponse",
+        "type": "object"
+      },
+      "RecentPlayerInfo": {
+        "description": "A player that is not online now but was seen recently.",
+        "properties": {
+          "device_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Model"
+          },
+          "firmware_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firmware Version"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_seen_at": {
+            "format": "date-time",
+            "title": "Last Seen At",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "owner_handle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Handle"
+          }
+        },
+        "required": [
+          "id",
+          "last_seen_at"
+        ],
+        "title": "RecentPlayerInfo",
         "type": "object"
       },
       "RegisterRequest": {
@@ -13436,7 +13514,7 @@
     },
     "/v1/admin/online-players": {
       "get": {
-        "description": "Get the players that are online or recently active (moderator only).\n\nTwo kinds of player are returned, told apart by ``transport``:\n\n- ``mqtt``: ``connection_status == 'online'`` (a live MQTT session).\n- ``https``: no MQTT session, but the player's API token was used within\n  ``HTTPS_ACTIVE_WINDOW``. HTTPS has no connection to observe, so recent\n  requests are the only liveness signal; ``last_seen_at`` is the time of\n  the latest one.",
+        "description": "Get the players that are online or recently active (moderator only).\n\nTwo kinds of player are returned, told apart by ``transport``:\n\n- ``mqtt``: ``connection_status == 'online'`` (a live MQTT session).\n- ``https``: no MQTT session, but the player's API token was used within\n  ``HTTPS_ACTIVE_WINDOW``. HTTPS has no connection to observe, so recent\n  requests are the only liveness signal; ``last_seen_at`` is the time of\n  the latest one.\n\n``recent_players`` additionally lists registered players that are neither,\nbut whose ``last_seen_at`` falls within ``RECENT_PLAYERS_WINDOW`` — so a\nplayer that was briefly active is still visible after it disconnects.",
         "operationId": "get_online_players_v1_admin_online_players_get",
         "responses": {
           "200": {

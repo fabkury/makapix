@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 import sqlalchemy as sa
@@ -1370,6 +1370,10 @@ def get_vault_sharding_stats(
     return response
 
 
+# How far back GET /admin/online-players looks for "recently seen" players.
+RECENT_PLAYERS_WINDOW = timedelta(days=7)
+
+
 @router.get("/online-players", response_model=schemas.OnlinePlayersResponse)
 def get_online_players(
     db: Session = Depends(get_db),
@@ -1385,6 +1389,10 @@ def get_online_players(
       ``HTTPS_ACTIVE_WINDOW``. HTTPS has no connection to observe, so recent
       requests are the only liveness signal; ``last_seen_at`` is the time of
       the latest one.
+
+    ``recent_players`` additionally lists registered players that are neither,
+    but whose ``last_seen_at`` falls within ``RECENT_PLAYERS_WINDOW`` — so a
+    player that was briefly active is still visible after it disconnects.
     """
     from ..services.player_tokens import HTTPS_ACTIVE_WINDOW
 
@@ -1435,7 +1443,34 @@ def get_online_players(
         for player, seen_at, transport in rows
     ]
 
+    listed_ids = [p.id for p, _, _ in rows]
+    recent_query = db.query(models.Player).filter(
+        models.Player.registration_status == "registered",
+        models.Player.last_seen_at
+        >= datetime.now(timezone.utc) - RECENT_PLAYERS_WINDOW,
+    )
+    if listed_ids:
+        recent_query = recent_query.filter(models.Player.id.notin_(listed_ids))
+    recent = recent_query.order_by(models.Player.last_seen_at.desc()).all()
+
+    recent_owner_ids = {p.owner_id for p in recent if p.owner_id} - set(owners)
+    if recent_owner_ids:
+        users = db.query(models.User).filter(models.User.id.in_(recent_owner_ids)).all()
+        owners.update({u.id: u.handle for u in users})
+
     return schemas.OnlinePlayersResponse(
         online_players=player_infos,
         total_online=len(player_infos),
+        recent_players=[
+            schemas.RecentPlayerInfo(
+                id=player.id,
+                name=player.name,
+                device_model=player.device_model,
+                firmware_version=player.firmware_version,
+                last_seen_at=player.last_seen_at,
+                owner_handle=owners.get(player.owner_id) if player.owner_id else None,
+            )
+            for player in recent
+        ],
+        recent_window_days=RECENT_PLAYERS_WINDOW.days,
     )
