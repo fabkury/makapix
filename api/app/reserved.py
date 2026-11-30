@@ -36,9 +36,7 @@ from typing import Iterator
 
 from fastapi import Depends, status
 from sqlalchemy import and_, event, inspect, or_, select
-from sqlalchemy.orm import Session
-from sqlalchemy.orm.util import LoaderCriteriaOption
-from sqlalchemy.sql.cache_key import anon_map
+from sqlalchemy.orm import Session, with_loader_criteria
 
 from . import models
 from .db import SEE_RESERVED_KEY as _SEE_KEY
@@ -62,28 +60,53 @@ def reserved_ids():
     return _reserved_ids
 
 
-# (model, columns naming the member the row belongs to). A row is hidden when
-# any of them is a reserved account. Reports are absent on purpose (they
-# still reach moderators), as are credentials and tokens.
-_HIDDEN: tuple[tuple[type, tuple[str, ...]], ...] = (
-    (models.Post, ("owner_id",)),
-    (models.Comment, ("author_id",)),
-    (models.Reaction, ("user_id",)),
-    (models.CommentLike, ("user_id",)),
-    (models.Follow, ("follower_id", "following_id")),
-    (models.CategoryFollow, ("user_id",)),
-    (models.Playlist, ("owner_id",)),
-    (models.UserHighlight, ("user_id",)),
-    (models.BadgeGrant, ("user_id",)),
-    (models.ReputationHistory, ("user_id",)),
-    (models.Player, ("owner_id",)),
-    (models.ViewEvent, ("viewer_user_id",)),
-    (models.PostImpressionUser, ("user_id",)),
-    (models.SiteEvent, ("user_id",)),
-    (models.BlogPost, ("owner_id",)),
-    (models.BlogPostComment, ("author_id",)),
-    (models.BlogPostReaction, ("user_id",)),
-    (models.BlogPostViewEvent, ("viewer_user_id",)),
+def _not_reserved(column):
+    # NULL-safe: anonymous rows (no member) stay visible.
+    return or_(column.is_(None), column.notin_(_reserved_ids))
+
+
+# What is hidden: reserved accounts, and each row of these tables whose member
+# is one. Reports are absent on purpose (they still reach moderators), as are
+# credentials and tokens.
+#
+# Each criteria is its own lambda, taking the entity. Two SQLAlchemy facts
+# force that shape: only the lambda form is re-pointed at an alias when the
+# entity is the target of a JOIN (a plain expression keeps naming the base
+# table and the query fails), and lambdas are cached by code object, so one
+# shared lambda parameterized by column name would serve the first column's
+# SQL for every table.
+_HIDDEN: tuple[tuple[type, object], ...] = (
+    (models.User, lambda cls: ~cls.reserved),
+    (models.Post, lambda cls: _not_reserved(cls.owner_id)),
+    (models.Comment, lambda cls: _not_reserved(cls.author_id)),
+    (models.Reaction, lambda cls: _not_reserved(cls.user_id)),
+    (models.CommentLike, lambda cls: _not_reserved(cls.user_id)),
+    (
+        models.Follow,
+        lambda cls: and_(
+            _not_reserved(cls.follower_id), _not_reserved(cls.following_id)
+        ),
+    ),
+    (models.CategoryFollow, lambda cls: _not_reserved(cls.user_id)),
+    (models.Playlist, lambda cls: _not_reserved(cls.owner_id)),
+    (models.UserHighlight, lambda cls: _not_reserved(cls.user_id)),
+    (models.BadgeGrant, lambda cls: _not_reserved(cls.user_id)),
+    (models.ReputationHistory, lambda cls: _not_reserved(cls.user_id)),
+    (models.Player, lambda cls: _not_reserved(cls.owner_id)),
+    (models.ViewEvent, lambda cls: _not_reserved(cls.viewer_user_id)),
+    (models.PostImpressionUser, lambda cls: _not_reserved(cls.user_id)),
+    (models.SiteEvent, lambda cls: _not_reserved(cls.user_id)),
+    (models.BlogPost, lambda cls: _not_reserved(cls.owner_id)),
+    (models.BlogPostComment, lambda cls: _not_reserved(cls.author_id)),
+    (models.BlogPostReaction, lambda cls: _not_reserved(cls.user_id)),
+    (models.BlogPostViewEvent, lambda cls: _not_reserved(cls.viewer_user_id)),
+)
+
+_OPTIONS = tuple(
+    with_loader_criteria(
+        model, criteria, include_aliases=True, track_closure_variables=False
+    )
+    for model, criteria in _HIDDEN
 )
 
 # Changing any of these on a reserved account is refused: identity, standing
@@ -101,44 +124,6 @@ _LOCKED_ATTRS = (
     "banned_until",
     "reserved",
 )
-
-
-def _not_reserved(column):
-    # NULL-safe: anonymous rows (no member) stay visible.
-    return or_(column.is_(None), column.notin_(_reserved_ids))
-
-
-class _StaticCriteria(LoaderCriteriaOption):
-    """``with_loader_criteria`` whose statement-cache key is a constant.
-
-    These options ride on every SELECT, and SQLAlchemy re-derives each
-    option's cache key by walking its criteria on every execution — about
-    0.3 ms per query for the whole set. The criteria never change and carry
-    no bound values (checked below), so a fixed key is equivalent.
-    """
-
-    def __init__(self, entity, criteria) -> None:
-        super().__init__(entity, criteria, include_aliases=True)
-        # Derive the real key once, on a stock option, to prove it is static.
-        extracted: list = []
-        stock = LoaderCriteriaOption(entity, criteria, include_aliases=True)
-        if stock._gen_cache_key(anon_map(), extracted) is None or extracted:
-            raise RuntimeError("reserved-account criteria must be static")
-        self._static_key = ("reserved-accounts", entity.__name__)
-
-    def _gen_cache_key(self, anon_map, bindparams):
-        return self._static_key
-
-
-def _build_options() -> tuple:
-    options = [_StaticCriteria(models.User, ~models.User.reserved)]
-    for model, columns in _HIDDEN:
-        criteria = [_not_reserved(getattr(model, name)) for name in columns]
-        options.append(_StaticCriteria(model, and_(*criteria)))
-    return tuple(options)
-
-
-_OPTIONS = _build_options()
 
 
 @event.listens_for(Session, "do_orm_execute")

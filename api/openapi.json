@@ -7025,6 +7025,28 @@
             ],
             "title": "Post Title"
           },
+          "target_handle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Handle"
+          },
+          "target_public_sqid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Public Sqid"
+          },
           "type": {
             "enum": [
               "post",
@@ -7032,7 +7054,8 @@
               "post_reaction",
               "comment_like",
               "player",
-              "profile"
+              "profile",
+              "follow"
             ],
             "title": "Type",
             "type": "string"
@@ -13778,7 +13801,7 @@
     },
     "/v1/admin/pulse": {
       "get": {
-        "description": "Chronological firehose of recent community activity (moderator only).\n\nMerges new posts, comments (including replies), post reactions, comment\nlikes, player registrations and new user profiles into a single feed,\nnewest first. Hidden\nand deleted content is included, marked via `flags`. Anonymous actors are\nidentified by a truncated IP so moderators can differentiate visitors\nwithout seeing full addresses.",
+        "description": "Chronological firehose of recent community activity (moderator only).\n\nMerges new posts, comments (including replies), post reactions, comment\nlikes, player registrations and new user profiles into a single feed,\nnewest first. Hidden\nand deleted content is included, marked via `flags`. Anonymous actors are\nidentified by a truncated IP so moderators can differentiate visitors\nwithout seeing full addresses.\n\nWith `reserved=true` the feed is instead everything reserved accounts\ndid (docs/reserved-accounts/) — the one place that activity is visible.",
         "operationId": "pulse_v1_admin_pulse_get",
         "parameters": [
           {
@@ -13835,6 +13858,18 @@
               ],
               "description": "Comma-separated subset of post, comment, post_reaction, comment_like, player, profile (default: all)",
               "title": "Types"
+            }
+          },
+          {
+            "description": "Show reserved accounts' activity instead, which is hidden from the community and from this feed otherwise; adds their follows",
+            "in": "query",
+            "name": "reserved",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Show reserved accounts' activity instead, which is hidden from the community and from this feed otherwise; adds their follows",
+              "title": "Reserved",
+              "type": "boolean"
             }
           }
         ],

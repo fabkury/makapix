@@ -273,6 +273,40 @@ class TestPulseAndViews:
         assert len(recorded) == 1
 
 
+class TestSharedCache:
+    """A reserved member's view holds rows nobody else may see, so it must
+    neither fill nor read the cache other readers share."""
+
+    @pytest.fixture
+    def store(self, monkeypatch) -> dict:
+        from app import cache
+
+        data: dict = {}
+
+        class _Redis:
+            def get(self, key):
+                return data.get(key)
+
+            def setex(self, key, ttl, value):
+                data[key] = value
+
+        monkeypatch.setattr(cache, "get_redis_client", lambda: _Redis())
+        return data
+
+    def test_reserved_request_skips_cache(self, client, store, ghost, member, artwork):
+        assert client.get("/v1/post/recent", headers=_auth(ghost)).status_code == 200
+        assert store == {}
+        assert client.get("/v1/post/recent", headers=_auth(member)).status_code == 200
+        assert len(store) == 1
+
+        # A poisoned entry is not served to the reserved member either way,
+        # and an ordinary member's entry is not replaced by theirs.
+        before = dict(store)
+        client.put(f"/v1/post/{artwork.id}/reactions/🔥", headers=_auth(ghost))
+        assert client.get("/v1/post/recent", headers=_auth(ghost)).status_code == 200
+        assert store == before
+
+
 class TestLock:
     def test_cannot_change_handle(self, client, ghost):
         r = client.patch(
@@ -398,6 +432,52 @@ class TestModeratorSurfaces:
         assert listing.status_code == 200
         (item,) = listing.json()["items"]
         assert item["reporter_handle"] == f"{ghost.handle} (reserved account)"
+
+
+class TestQueryShapes:
+    """The filter rides on every SELECT, whatever its shape."""
+
+    def test_aliased_join_target(self, db, ghost, member, artwork):
+        # Regression: a criteria that is not re-pointed at the alias names
+        # the base table inside the JOIN and the statement fails outright.
+        from sqlalchemy.orm import aliased
+
+        db.add(Reaction(post_id=artwork.id, user_id=ghost.id, emoji="🔥"))
+        db.add(Reaction(post_id=artwork.id, user_id=member.id, emoji="🔥"))
+        db.commit()
+
+        liked = aliased(Post)
+        reactor = aliased(User)
+        rows = (
+            db.query(Reaction.id, reactor.handle)
+            .join(liked, liked.id == Reaction.post_id)
+            .join(reactor, reactor.id == Reaction.user_id)
+            .filter(liked.owner_id == artwork.owner_id)
+            .all()
+        )
+        assert [handle for _, handle in rows] == [member.handle]
+
+    def test_subquery_exists_and_count(self, db, ghost, member, artwork):
+        from sqlalchemy import exists, func
+
+        db.add(Reaction(post_id=artwork.id, user_id=ghost.id, emoji="🔥"))
+        db.commit()
+
+        counts = (
+            db.query(Reaction.post_id, func.count().label("n"))
+            .group_by(Reaction.post_id)
+            .subquery()
+        )
+        assert db.query(counts.c.n).all() == []
+        has_reaction = exists().where(Reaction.post_id == Post.id)
+        assert db.query(Post.id).filter(has_reaction).all() == []
+        assert db.query(func.count(Reaction.id)).scalar() == 0
+        ghost_id = ghost.id
+        db.expunge(ghost)  # or the identity map answers without a SELECT
+        assert db.get(User, ghost_id) is None
+
+        with see_reserved(db):
+            assert db.query(func.count(Reaction.id)).scalar() == 1
 
 
 class TestOrdinaryMembersUnaffected:
