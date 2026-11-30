@@ -12,7 +12,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from sqlalchemy import func, or_, and_
+from sqlalchemy import func, or_, and_, update
 from sqlalchemy.orm import Session, selectinload
 
 from .. import models, schemas
@@ -30,6 +30,28 @@ RATE_LIMIT_KEY = "social_notif:rate:{actor_id}:{recipient_id}"
 
 # Rate limits
 MAX_NOTIFICATIONS_PER_HOUR_PER_PAIR = 720  # From same actor to same recipient
+
+
+def sync_actor_avatar(db: Session, user_id: int, avatar_url: str | None) -> int:
+    """
+    Repoint the avatar copied into this member's past notifications.
+
+    ``social_notifications.actor_avatar_url`` is a copy of the actor's
+    avatar URL taken when the notification was created. Every avatar change
+    mints a new URL and deletes the old file, so each writer of
+    ``users.avatar_url`` must call this in the same transaction (before its
+    commit) or the copies are left pointing at a file that no longer exists.
+
+    Does not commit. Returns the number of rows changed.
+    """
+    N = models.SocialNotification
+    result = db.execute(
+        update(N)
+        .where(N.actor_id == user_id, N.actor_avatar_url.is_distinct_from(avatar_url))
+        .values(actor_avatar_url=avatar_url)
+        .execution_options(synchronize_session=False)
+    )
+    return result.rowcount or 0
 
 
 class SocialNotificationService:

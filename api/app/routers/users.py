@@ -32,6 +32,7 @@ from ..avatar_vault import ALLOWED_FORMATS as AVATAR_ALLOWED_FORMATS
 from ..avatar_vault import ALLOWED_MIME_TYPES as AVATAR_ALLOWED_MIME_TYPES
 from ..avatar_vault import get_avatar_url, save_avatar_image
 from ..avatar_vault import try_delete_avatar_by_public_url
+from ..services.social_notifications import sync_actor_avatar
 from ..services.profile_banner import (
     banner_post_eligible,
     notify_artist as notify_banner_artist,
@@ -764,6 +765,7 @@ async def upload_user_avatar(
     user.avatar_url = get_avatar_url(avatar_id, extension)
     # A manually uploaded avatar has no source post.
     user.avatar_source_post_id = None
+    sync_actor_avatar(db, user.id, user.avatar_url)
     db.commit()
     db.refresh(user)
     if old_avatar_url:
@@ -796,6 +798,7 @@ def delete_user_avatar(
     old_avatar_url = user.avatar_url
     user.avatar_url = None
     user.avatar_source_post_id = None
+    sync_actor_avatar(db, user.id, None)
     db.commit()
     db.refresh(user)
 
@@ -948,6 +951,7 @@ def set_avatar_from_post(
     old_avatar_url = user.avatar_url
     user.avatar_url = get_avatar_url(avatar_id, extension)
     user.avatar_source_post_id = post.id
+    sync_actor_avatar(db, user.id, user.avatar_url)
     db.commit()
     db.refresh(user)
     if old_avatar_url:
