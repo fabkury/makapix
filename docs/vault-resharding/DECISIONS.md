@@ -203,3 +203,32 @@ Properties that drove the decision:
 What this does **not** change: D4's retirement criterion still gates Phase 5
 deletion. The alias is a safety net behind that gate, not a substitute for
 it; relaxing D4 because the alias exists is a separate owner decision.
+
+## D17 — Retire the 3-level format outright: no serving alias, no monitoring (owner, 2026-11-30)
+
+The owner closed the effort: Makapix Club holds and serves only the 2-level
+layout. This **reverses D16** (legacy URLs "stay valid permanently") and
+amends D12 and Phase 6 of the plan:
+
+- **Legacy files deleted** on dev and prod (Phase 5), including the handful
+  of unreferenced legacy-only orphans (D15 allowlist still applied).
+- **`legacy_shard_remap` removed** from `Caddyfile.global`. A 3-level URL now
+  returns 404. Basis: prod showed zero non-bot legacy downloads from
+  2026-09-05 through 2026-11-29 (86 consecutive days, no rollup gaps),
+  against D4's 14-day criterion.
+- **Monitoring removed entirely**: the Moderator Dashboard panel,
+  `GET /admin/vault-sharding-stats`, the rollup's per-level instrumentation,
+  and the `vault_sharding_stats_daily` table itself (dropped; PLAN Phase 6
+  had said to keep it as history — the final numbers are archived in
+  PROGRESS.md instead).
+- **Rollback copy = the nightly restic snapshots** (`docs/backups/`), in
+  place of D12's dedicated tarball. Every deleted twin also had a
+  byte-identical 2-level copy, sha256-checked immediately before its unlink.
+- **`api/scripts/reshard_vault.py` deleted** along with the dual-write
+  helpers and `compute_storage_shard_v1` (PLAN Phase 6 had said to keep
+  `status`). It remains in git history (last present at commit `4201487`).
+- No message to the player teams: traffic shows nothing uses the old URLs.
+
+What survives: `posts.storage_shard` stays the opaque source of truth for
+every path (D14) — builders still require it and never derive from the key.
+
