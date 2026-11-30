@@ -14,6 +14,8 @@ import {
 } from '../lib/divoom/divoomApi';
 import { PyodideDecoder } from '../lib/divoom/pyodideDecoder';
 import { Checkbox } from '../components/kit/Checkbox';
+import HashtagPreview from '../components/HashtagPreview';
+import { parseHashtags } from '../lib/hashtags';
 
 // SharedArrayBuffer requires COOP/COEP headers which are only applied on full page loads.
 // Client-side navigation (router.push) retains the previous page's security context.
@@ -99,9 +101,10 @@ function formatMiB(bytes: number): string {
 function tagsToHashtagString(tags: unknown): string {
   if (!Array.isArray(tags)) return '';
   const parts = tags
-    .map((t) => String(t).trim())
-    .filter(Boolean)
-    .map((t) => t.replace(/^#/, ''));
+    // One array item is one tag: a multi-word Divoom tag ("pixel art") is
+    // joined, since a space would otherwise split it (docs/hashtag-input/).
+    .map((t) => String(t).replace(/[\s#＃,，、]+/g, ''))
+    .filter(Boolean);
   return parts.join(', ');
 }
 
@@ -816,7 +819,7 @@ export default function DivoomImportPage() {
       formData.append('image', file);
       formData.append('title', title.trim());
       formData.append('description', description.trim());
-      formData.append('hashtags', hashtags.trim());
+      formData.append('hashtags', parseHashtags(hashtags).join(','));
       if (selectedLicenseId !== null) {
         formData.append('license_id', selectedLicenseId.toString());
       }
@@ -1736,9 +1739,12 @@ export default function DivoomImportPage() {
                       type="text"
                       value={hashtags}
                       onChange={(e) => setHashtags(e.target.value)}
-                      placeholder="pixel, retro, game (comma separated)"
+                      placeholder="pixel, retro, game"
                     />
-                    <span className="field-hint">Auto-filled from Divoom tags; edit freely.</span>
+                    <span className="field-hint">
+                      Auto-filled from Divoom tags; edit freely. With or without # — separate with commas or spaces.
+                    </span>
+                    <HashtagPreview value={hashtags} />
                   </div>
 
                   {uploadNotice && <div className="status info">{uploadNotice}</div>}

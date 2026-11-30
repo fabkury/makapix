@@ -17,7 +17,7 @@ Upload a new artwork image.
 | `image` | file | Yes | Image file (PNG, GIF, WebP, BMP) |
 | `title` | string | Yes | Title (1-200 characters) |
 | `description` | string | No | Description (max 5000 characters) |
-| `hashtags` | string | No | Comma-separated hashtags |
+| `hashtags` | string | No | Hashtags, with or without `#`, separated by commas, spaces or `#` (see `docs/hashtag-input/`) |
 | `hidden_by_user` | string | No | `"true"` or `"false"` |
 | `license_id` | integer | No | Creative Commons license ID |
 
@@ -233,7 +233,8 @@ Update post metadata. Requires ownership.
 Notes:
 
 - `hashtags` is the **artist-controlled** tag list. It is normalized
-  server-side (trim, strip one leading `#`, lowercase, dedupe, max 64) and
+  server-side (split on whitespace / `#` / commas, lowercase, dedupe, max 64
+  — `docs/hashtag-input/`) and
   moderator-owned tags (`mod_hashtags`) are re-merged automatically; artists
   cannot remove them. The response body is the source of truth.
 - `hidden_by_mod` is ignored unless the caller is a moderator.

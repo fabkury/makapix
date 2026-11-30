@@ -24,6 +24,7 @@ from ..pagination import (
     decode_cursor,
 )
 from ..services.post_stats import annotate_posts_with_counts, get_user_liked_post_ids
+from ..utils.hashtags import normalize_hashtag_lookup
 from ..utils.monitored_hashtags import (
     apply_monitored_hashtag_filter,
     filter_posts_by_monitored_hashtags,
@@ -219,7 +220,7 @@ def search_all(
 
     # Search hashtags (check if query matches any hashtag)
     if "hashtags" in types or q_normalized.startswith("#"):
-        hashtag = q_normalized.lstrip("#")
+        hashtag = normalize_hashtag_lookup(q_normalized)
         if hashtag:
             post_query = db.query(models.Post).filter(
                 models.Post.hashtags.contains([hashtag])
@@ -397,8 +398,8 @@ async def list_hashtag_posts(
     Uses cursor-based pagination for efficient infinite scroll.
     Cached for 5 minutes to reduce database load.
     """
-    # Normalize hashtag (lowercase, strip)
-    tag_normalized = tag.strip().lower()
+    # Normalize hashtag to match how they're stored
+    tag_normalized = normalize_hashtag_lookup(tag)
 
     # Create cache key
     # All users see the same results (moderator-only views are in Moderator Dashboard)
