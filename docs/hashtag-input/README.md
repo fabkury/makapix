@@ -1,6 +1,6 @@
 # Foolproof hashtag input
 
-**Status:** implemented on `develop` 2026-11-30 — see `PROGRESS.md`.
+**Status:** live on prod since 2026-11-30 (PR #308) — see `PROGRESS.md`.
 
 ## Problem
 

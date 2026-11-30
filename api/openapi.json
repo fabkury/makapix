@@ -2348,6 +2348,11 @@
               }
             ]
           },
+          "profile_banner_position_max": {
+            "default": 100,
+            "title": "Profile Banner Position Max",
+            "type": "integer"
+          },
           "upload": {
             "anyOf": [
               {
@@ -6530,6 +6535,66 @@
         "title": "PostUpdate",
         "type": "object"
       },
+      "ProfileBanner": {
+        "description": "The artwork a member chose as their profile banner (docs/profile-banner/).\n\nA live reference: the profile's `banner` is null whenever the artwork is\nnot currently showable, and comes back by itself if it becomes showable\nagain.",
+        "properties": {
+          "art_url": {
+            "title": "Art Url",
+            "type": "string"
+          },
+          "frame_count": {
+            "title": "Frame Count",
+            "type": "integer"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "owner_handle": {
+            "title": "Owner Handle",
+            "type": "string"
+          },
+          "owner_public_sqid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Public Sqid"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "post_sqid": {
+            "title": "Post Sqid",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "post_sqid",
+          "art_url",
+          "width",
+          "height",
+          "frame_count",
+          "title",
+          "position",
+          "owner_handle"
+        ],
+        "title": "ProfileBanner",
+        "type": "object"
+      },
       "PromoteModeratorResponse": {
         "description": "Promote moderator response.",
         "properties": {
@@ -8386,6 +8451,29 @@
         "title": "SearchResults",
         "type": "object"
       },
+      "SetProfileBannerRequest": {
+        "description": "Choose (or reposition) the caller's profile banner.",
+        "properties": {
+          "position": {
+            "default": 50,
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Position",
+            "type": "integer"
+          },
+          "post_sqid": {
+            "maxLength": 16,
+            "minLength": 1,
+            "title": "Post Sqid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "post_sqid"
+        ],
+        "title": "SetProfileBannerRequest",
+        "type": "object"
+      },
       "SitewideStatsResponse": {
         "description": "Comprehensive sitewide statistics (moderator only).\n\nIncludes both \"all\" (including unauthenticated) and \"authenticated-only\" statistics.",
         "properties": {
@@ -9783,6 +9871,16 @@
             },
             "title": "Badges",
             "type": "array"
+          },
+          "banner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProfileBanner"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "bio": {
             "anyOf": [
@@ -22230,6 +22328,71 @@
           }
         ],
         "summary": "Request Account Deletion",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/v1/user/me/banner": {
+      "delete": {
+        "description": "Remove the caller's profile banner (idempotent).",
+        "operationId": "remove_profile_banner_v1_user_me_banner_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Profile Banner",
+        "tags": [
+          "Users"
+        ]
+      },
+      "put": {
+        "description": "Choose the caller's profile banner, or reposition the current one.\n\nThe banner is any community artwork: one of the caller's own, or another\nmember's artwork that is approved for public release. It is a live\nreference, not a copy. `position` is the vertical focus of the cover\ncrop (0 top .. 100 bottom). Sending the current artwork again only moves\nit. The artist of someone else's artwork is notified once.",
+        "operationId": "set_profile_banner_v1_user_me_banner_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetProfileBannerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileBanner"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Profile Banner",
         "tags": [
           "Users"
         ]

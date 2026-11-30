@@ -14,6 +14,7 @@ export interface SocialNotificationItem {
     | 'comment'
     | 'comment_reply'
     | 'mention'
+    | 'profile_banner'
     | 'comment_like'
     | 'follow'
     | 'post_promoted'

@@ -57,3 +57,7 @@ class NotificationType(StrEnum):
     # The recipient was @mentioned in a comment (comment_id set) or in a post
     # description (comment_id null); actor is the writer (docs/mentions/).
     MENTION = "mention"
+    # Another member chose the recipient's artwork as their profile banner;
+    # content fields point at the artwork, actor is that member
+    # (docs/profile-banner/).
+    PROFILE_BANNER = "profile_banner"

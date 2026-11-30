@@ -22,6 +22,7 @@ import MentionText from "./MentionText";
 import { descriptionMentionSource, type MentionRef } from "../lib/mentions";
 import ReportDialog from "./ReportDialog";
 import UseAsAvatarDialog from "./UseAsAvatarDialog";
+import BannerDialog from "./profile/BannerDialog";
 import SPOCommentsOverlay from "./SPOCommentsOverlay";
 import SPOReactionUsersOverlay from "./SPOReactionUsersOverlay";
 import SPOImpressionUsersOverlay from "./SPOImpressionUsersOverlay";
@@ -1002,6 +1003,7 @@ export default function SelectedPostOverlay({
   const [moderationEnabled, setModerationEnabled] = useState(false);
   const [showReportDialog, setShowReportDialog] = useState(false);
   const [showAvatarDialog, setShowAvatarDialog] = useState(false);
+  const [showBannerDialog, setShowBannerDialog] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -1855,6 +1857,29 @@ export default function SelectedPostOverlay({
                 Use as profile photo
               </button>
             )}
+            {/* Use as profile banner (docs/profile-banner/) — any signed-in viewer */}
+            {currentUserId ? (
+              <button
+                style={menuItemStyles}
+                onClick={() => {
+                  setShowMoreMenu(false);
+                  closeSubPanelImmediate();
+                  setShowBannerDialog(true);
+                }}
+                onMouseEnter={(e) =>
+                  (e.currentTarget.style.background = "rgba(255,255,255,0.08)")
+                }
+                onMouseLeave={(e) =>
+                  (e.currentTarget.style.background = "transparent")
+                }
+              >
+                Use as profile banner
+              </button>
+            ) : (
+              <button style={menuItemDisabledStyles} disabled>
+                Use as profile banner
+              </button>
+            )}
             <div
               style={{
                 height: 1,
@@ -2162,6 +2187,17 @@ export default function SelectedPostOverlay({
           artUrl={ensureCompatibleArtUrl(post.art_url, post.frame_count)}
           open={showAvatarDialog}
           onClose={() => setShowAvatarDialog(false)}
+        />
+      )}
+
+      {post && (
+        <BannerDialog
+          open={showBannerDialog}
+          onClose={() => setShowBannerDialog(false)}
+          initial={{
+            postSqid: post.public_sqid,
+            artUrl: ensureCompatibleArtUrl(post.art_url, post.frame_count),
+          }}
         />
       )}
 

@@ -34,6 +34,20 @@ export interface UserHighlightItem {
   created_at: string;
 }
 
+/** The artwork a member chose as profile banner (docs/profile-banner/). */
+export interface ProfileBanner {
+  post_sqid: string;
+  art_url: string;
+  width: number;
+  height: number;
+  frame_count: number;
+  title: string;
+  /** Vertical focus of the cover crop: 0 top .. 100 bottom. */
+  position: number;
+  owner_handle: string;
+  owner_public_sqid?: string | null;
+}
+
 export interface UserProfileEnhanced {
   id: number;
   user_key: string;
@@ -57,6 +71,8 @@ export interface UserProfileEnhanced {
   is_own_profile: boolean;
   is_blocked_by_viewer?: boolean;
   highlights: UserHighlightItem[];
+  /** Null when none is chosen or the artwork is not showable. */
+  banner?: ProfileBanner | null;
 }
 
 export interface FollowResponse {

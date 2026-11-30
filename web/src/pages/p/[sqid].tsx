@@ -20,6 +20,7 @@ import {
   getModerationConfig,
 } from "../../lib/api";
 import ReportDialog from "../../components/ReportDialog";
+import BannerDialog from "../../components/profile/BannerDialog";
 import MentionText from "../../components/MentionText";
 import MentionTextarea, { useMentionDraft } from "../../components/MentionTextarea";
 import {
@@ -205,6 +206,7 @@ export default function PostPage() {
 
   // Kebab menu state
   const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const [showBannerDialog, setShowBannerDialog] = useState(false);
   const [activeSubMenu, setActiveSubMenu] = useState<string | null>(null);
   const [showFormatSubPanel, setShowFormatSubPanel] = useState(false);
 
@@ -1931,6 +1933,15 @@ export default function PostPage() {
         </div>
       </div>
 
+      <BannerDialog
+        open={showBannerDialog}
+        onClose={() => setShowBannerDialog(false)}
+        initial={{
+          postSqid: post.public_sqid,
+          artUrl: ensureCompatibleArtUrl(post.art_url, post.frame_count),
+        }}
+      />
+
       {/* Kebab three-dot menu */}
       {showMoreMenu && (
         <div className="more-menu-backdrop" onClick={closeMoreMenu}>
@@ -1943,6 +1954,22 @@ export default function PostPage() {
             <button className="menu-item disabled" disabled>
               Use as profile photo
             </button>
+            {/* Use as profile banner (docs/profile-banner/) — any signed-in viewer */}
+            {currentUser ? (
+              <button
+                className="menu-item"
+                onClick={() => {
+                  closeMoreMenu();
+                  setShowBannerDialog(true);
+                }}
+              >
+                Use as profile banner
+              </button>
+            ) : (
+              <button className="menu-item disabled" disabled>
+                Use as profile banner
+              </button>
+            )}
             <button className="menu-item disabled" disabled>
               Add to my favorites
             </button>

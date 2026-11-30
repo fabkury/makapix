@@ -149,6 +149,9 @@ class Config(BaseModel):
     # Presence of this key is the clients' mentions launch signal: composers
     # offer @-candidates only when it is present (docs/mentions/, D5).
     max_mentions_per_text: int = 16
+    # Presence of this key is the clients' profile-banner launch signal
+    # (docs/profile-banner/); its value is the banner_position range maximum.
+    profile_banner_position_max: int = 100
     # NOTE: populated from vault.ALLOWED_SMALL_DIMENSIONS by the /config endpoint
     # (single source of truth). The default below mirrors it for constructibility.
     allowed_dimensions: list[tuple[int, int]] = [
@@ -2697,6 +2700,35 @@ class ReorderHighlightsRequest(BaseModel):
     post_ids: list[int] = Field(..., min_length=1, max_length=128)
 
 
+class ProfileBanner(BaseModel):
+    """The artwork a member chose as their profile banner (docs/profile-banner/).
+
+    A live reference: the profile's `banner` is null whenever the artwork is
+    not currently showable, and comes back by itself if it becomes showable
+    again.
+    """
+
+    post_sqid: str  # the artwork's page: /p/{post_sqid}
+    art_url: str
+    width: int
+    height: int
+    frame_count: int  # > 1 = animated; the banner plays it
+    title: str
+    # Vertical focus of the cover crop: 0 = top edge, 50 = center, 100 = bottom
+    # edge (CSS `object-position: 50% {position}%`). Horizontal is centered.
+    position: int
+    # The artwork's author (may be the profile's own member)
+    owner_handle: str
+    owner_public_sqid: str | None = None
+
+
+class SetProfileBannerRequest(BaseModel):
+    """Choose (or reposition) the caller's profile banner."""
+
+    post_sqid: str = Field(..., min_length=1, max_length=16)
+    position: int = Field(50, ge=0, le=100)
+
+
 class UserProfileEnhanced(BaseModel):
     """Enhanced user profile with stats and tag badges for profile page."""
 
@@ -2726,6 +2758,9 @@ class UserProfileEnhanced(BaseModel):
     # always present, false when logged out
     is_blocked_by_viewer: bool = False
     highlights: list[UserHighlightItem] = []  # Featured posts
+    # Chosen profile banner; null when none is chosen or the chosen artwork
+    # is not showable to this viewer (docs/profile-banner/).
+    banner: ProfileBanner | None = None
 
     model_config = ConfigDict(from_attributes=True)
 
