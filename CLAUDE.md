@@ -93,7 +93,7 @@ Images are stored in a hash-based folder structure (2-level, 4,096 shards; see `
 - Served exclusively by Caddy on the env-specific vault subdomain (HTTPS for browsers/apps, plain HTTP for physical players) — see Environments table. The legacy `/api/vault/` FastAPI mount was removed 2026-07-22 (`docs/remove-api-vault/`); `VAULT_PUBLIC_BASE_URL` is a required setting (API fails fast without it)
 - Format/size/dimension rules: `api/app/vault.py:validate_image_dimensions` (size cap configurable via `MAKAPIX_ARTWORK_SIZE_LIMIT`)
 
-Avatars use a separate sub-vault (`avatar/`) under the same root — different size cap (5 MB hardcoded) and no dimension validation. See `api/app/avatar_vault.py`.
+Avatars use a separate sub-vault (`avatar/`) under the same root — different size cap (5 MB hardcoded) and no dimension validation. See `api/app/avatar_vault.py`. Every avatar change mints a new URL and deletes the old file, so any code that writes `users.avatar_url` must also call `sync_actor_avatar` (`api/app/services/social_notifications.py`) in the same transaction — notifications hold a copy of the actor's avatar URL.
 
 ## MQTT Topics
 

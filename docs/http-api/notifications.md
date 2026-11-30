@@ -58,7 +58,7 @@ All endpoints require a Bearer token. Base path: `/api/v1`.
 | `notification_type` | string | See table below |
 | `post_id` | int? | Related post ID (null for system notifications) |
 | `actor_handle` | string? | Handle of the acting user (`"Anonymous"` if no actor) |
-| `actor_avatar_url` | string? | Avatar URL of the actor |
+| `actor_avatar_url` | string? | Avatar URL of the actor. Follows the actor's current avatar: when they change or remove it, their past notifications are updated (null if they have none) |
 | `actor_public_sqid` | string? | Actor's public sqid for `/u/{sqid}` links (null when anonymous or deleted) |
 | `emoji` | string? | Emoji for reaction notifications |
 | `comment_preview` | string? | First 100 chars of the comment (nulled if the comment is later deleted) |

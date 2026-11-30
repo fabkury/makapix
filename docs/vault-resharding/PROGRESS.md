@@ -107,10 +107,27 @@ HTTP; a legacy-shaped URL returns 404 on both vault subdomains;
 makapix.club and its API 200; players reporting online over MQTT after the
 api restart; `/admin/vault-sharding-stats` 404 on dev.
 
-**Known, unrelated leftovers.** Prod has 4 DB-referenced files missing on
-disk (dev: 1) — pre-existing dangling references (see the Phase 1–2 entry),
-not caused by this work — and 1 unreferenced 2-level avatar file. Dev has 43
-tiny unreferenced 2-level PNGs (test uploads).
+**Known, unrelated leftovers.** Prod has 1 unreferenced 2-level avatar
+file; dev has 43 tiny unreferenced 2-level PNGs (test uploads). The
+"DB-referenced files missing on disk" this entry first reported (prod 4,
+dev 1) were investigated and fixed the same day — see the addendum below.
+
+**Addendum (same day) — the missing-file references were stale notification
+avatars, now fixed at the root.** No post file was missing. The references
+were old avatar URLs copied into `social_notifications.actor_avatar_url`
+when each notification was created; the member later changed avatar, the
+old file was deleted as designed, and the copies kept pointing at it (prod:
+4 URLs across 83 rows, 4 members; dev: 1 URL across 14 rows). Nothing to do
+with resharding — it recurs on any avatar change.
+- Data: rows repointed to each actor's current avatar on prod and dev;
+  a re-scan of every vault reference (post files, `users.avatar_url`,
+  `posts.art_url`, both notification URL columns) finds 0 missing on both.
+- Code (PR #311, prod 2026-11-30): `sync_actor_avatar`
+  (`api/app/services/social_notifications.py`) is called, in the same
+  transaction, by all four writers of `users.avatar_url` — upload, remove,
+  use-artwork-as-avatar (`routers/users.py`) and the GitHub avatar mirror
+  (`tasks.py`). Account deletion already deletes the actor's notifications.
+  A new writer of `users.avatar_url` must call it too.
 
 ### 2026-07-04 — replace-artwork now rotates storage keys (heads-up for `status` readers)
 
