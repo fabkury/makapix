@@ -73,6 +73,19 @@
 - App team told in `messages/0008` (no app change needed; card ids and
   boundaries shift once).
 
+## 2026-12-01 — like count on Pulse comments
+- Owner request: a comment (or reply) on a card shows how many likes it has,
+  as a tiny `❤️ N`; nothing when it has none. Owner chose the heart (the
+  comment widget's symbol). Placement: first under the bubble at its
+  bottom-left, changed the same day to a bordered pill that straddles the
+  bubble's bottom border at the lower-right (0009 §2 corrected in place).
+- API: `PulseComment.like_count` (additive), counted in `_hydrate` for the
+  comments the page shows; a reserved account's like is not counted (test).
+- Checked on dev in a browser at desktop and phone width. Two demo comments
+  got likes for this (`pulse_demo_2`'s newest: 2; `pulse_demo_3`'s reply: 1).
+- App team told in `messages/0009`; pushed to the app repo thread
+  `messages/0008-pulse/` together with `0008`, which had not been pushed.
+
 ## Demo data left on dev (for the app team's testing)
 
 The dev database had no activity newer than August, so Pulse was empty. Four
@@ -97,3 +110,5 @@ dev; three posts were re-timed for the check and put back afterwards.
   numbers and dates in that file on release day. Nothing asked of us.
 - `joined` cards, if the owner wants them later (see README, P2).
 - `0008` (shorter bursts) is an FYI; no reply expected.
+- App reply to `0009` (`0010-app-…`): ack + the app version that shows the
+  comment like count.

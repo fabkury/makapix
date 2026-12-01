@@ -22,6 +22,7 @@ interface PulseComment {
   preview: string;
   is_reply: boolean;
   created_at: string;
+  like_count?: number; // absent from an older API
   post: PulsePost;
 }
 
@@ -323,9 +324,19 @@ export default function PulsePage() {
                             className="pixel-art"
                             loading="lazy"
                           />
-                          <span className="pulse-comment-text">
-                            {comment.is_reply && <span className="pulse-muted">↳ </span>}
-                            {comment.preview}
+                          <span className={`pulse-comment-body${(comment.like_count ?? 0) > 0 ? ' liked' : ''}`}>
+                            <span className="pulse-comment-text">
+                              {comment.is_reply && <span className="pulse-muted">↳ </span>}
+                              {comment.preview}
+                            </span>
+                            {(comment.like_count ?? 0) > 0 && (
+                              <span
+                                className="pulse-comment-likes"
+                                aria-label={`${comment.like_count} ${plural(comment.like_count!, 'like', 'likes')}`}
+                              >
+                                <span aria-hidden="true">❤️ {comment.like_count}</span>
+                              </span>
+                            )}
                           </span>
                         </Link>
                       </li>
@@ -596,6 +607,38 @@ export default function PulsePage() {
           border-radius: 3px;
         }
 
+        /* The bubble, and across its bottom border the likes it has (if any) */
+        .pulse-comment-body {
+          position: relative;
+          min-width: 0;
+          display: flex;
+        }
+
+        .pulse-comment-body.liked {
+          margin-bottom: 7px; /* room for the half of the badge that hangs out */
+        }
+
+        .pulse-comment-body.liked .pulse-comment-text {
+          min-width: 64px; /* a one-word bubble still holds the badge */
+        }
+
+        /* A pill straddling the bubble's bottom border, by its lower-right corner */
+        .pulse-comment-likes {
+          position: absolute;
+          right: 10px;
+          bottom: 0;
+          transform: translateY(50%);
+          padding: 2px 6px;
+          border-radius: 999px;
+          background: var(--bg-secondary);
+          border: 1px solid var(--bg-tertiary);
+          color: var(--text-muted);
+          font-size: 0.7rem;
+          line-height: 1;
+          white-space: nowrap;
+          transition: border-color var(--transition-fast);
+        }
+
         /* A speech bubble, its tail corner pointing at the artwork */
         .pulse-comment-text {
           min-width: 0;
@@ -608,7 +651,9 @@ export default function PulsePage() {
         }
 
         .pulse-comments :global(a.pulse-comment:hover) .pulse-comment-text,
-        .pulse-comments :global(a.pulse-comment:focus-visible) .pulse-comment-text {
+        .pulse-comments :global(a.pulse-comment:focus-visible) .pulse-comment-text,
+        .pulse-comments :global(a.pulse-comment:hover) .pulse-comment-likes,
+        .pulse-comments :global(a.pulse-comment:focus-visible) .pulse-comment-likes {
           border-color: var(--accent-cyan);
         }
 

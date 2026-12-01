@@ -6824,6 +6824,11 @@
             "title": "Is Reply",
             "type": "boolean"
           },
+          "like_count": {
+            "default": 0,
+            "title": "Like Count",
+            "type": "integer"
+          },
           "post": {
             "$ref": "#/components/schemas/Post"
           },

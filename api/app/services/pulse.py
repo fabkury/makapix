@@ -311,6 +311,18 @@ def _hydrate(
         else {}
     )
 
+    # Likes each shown comment has right now (the comment widget's count).
+    comment_likes: dict[Any, int] = (
+        dict(
+            db.query(models.CommentLike.comment_id, func.count(models.CommentLike.id))
+            .filter(models.CommentLike.comment_id.in_(comment_ids))
+            .group_by(models.CommentLike.comment_id)
+            .all()
+        )
+        if comment_ids
+        else {}
+    )
+
     post_ids = {e.ref for c in cards if c.kind in _POST_KINDS for e in shown[c.id]}
     post_ids |= {c.post_id for c in comments.values()}
     posts: dict[int, schemas.Post] = {}
@@ -388,6 +400,7 @@ def _hydrate(
                     preview=pulse_preview(comment.body, db) or "",
                     is_reply=comment.parent_id is not None,
                     created_at=comment.created_at,
+                    like_count=comment_likes.get(comment.id, 0),
                     post=posts[comment.post_id],
                 )
                 for e in events

@@ -1121,6 +1121,7 @@ class PulseComment(BaseModel):
     preview: str  # plain text, mentions as @handle, max 140 chars
     is_reply: bool = False
     created_at: datetime
+    like_count: int = 0  # likes the comment has now (docs/pulse/ 0009)
     post: Post
 
 

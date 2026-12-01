@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.models import (
     BadgeDefinition,
     BadgeGrant,
+    CommentLike,
     PostLineage,
     ReputationHistory,
     User,
@@ -251,6 +252,24 @@ def test_comment_preview_is_truncated(
     preview = card["comments"][0]["preview"]
     assert len(preview) == 140 and preview.endswith("…")
     assert card["comments"][0]["is_reply"] is False
+
+
+def test_comment_like_count(
+    client: TestClient, db: Session, viewer: User, artist: User, fan: User
+):
+    post = _make_post(db, owner=artist, title="art", created_at=_ago(days=40))
+    plain = _comment(db, post=post, author=fan, created_at=_ago(minutes=30))
+    liked = _comment(db, post=post, author=fan, created_at=_ago(minutes=20))
+    hidden_fan = _make_user(db, handle_prefix="reviewer", roles=["user"])
+    hidden_fan.reserved = True
+    for liker in (viewer, artist, hidden_fan):
+        db.add(CommentLike(comment_id=liked.id, user_id=liker.id))
+    db.commit()
+
+    (card,) = _cards(client, viewer, kinds="comments")
+    counts = {c["id"]: c["like_count"] for c in card["comments"]}
+    # A reserved account's like is not counted (docs/reserved-accounts/).
+    assert counts == {str(plain.id): 0, str(liked.id): 2}
 
 
 def test_player_card_per_device_without_name(

@@ -15,6 +15,7 @@ endpoint with different rules and stays moderator-only.
   read it before changing anything here; the app is built against it.
   Extended by `messages/0005-server-pulse-reaction-emoji.md` (`reactions`).
   Grouping rule changed by `messages/0008-server-pulse-shorter-bursts.md`.
+  Comment like counts added by `messages/0009-server-pulse-comment-likes.md`.
 
 ## Owner decisions (2026-11-25)
 
@@ -64,6 +65,10 @@ post; `reputation.total` is the total right after the card, not today's.
 - **`likes` cards carry `reactions`** (`messages/0005`): per shown artwork,
   the emoji the card's member has on it, oldest first. The page stacks them
   down the tile's top-right corner and says "reacted to", not "liked".
+- **A comment on a `comments` card carries `like_count`** (`messages/0009`):
+  the likes it has now, the comment widget's number. When it is above zero the page shows
+  a tiny `❤️ N` pill straddling the bubble's bottom border by its lower-right
+  corner; otherwise nothing. A like never moves or creates a card.
 - Badge art missing from `web/public/badges/` falls back to a 🏅. All five
   definitions have art since 2026-11-30 (`<badge>_64/_32/_16.png`); a new
   badge definition needs its three files there.
