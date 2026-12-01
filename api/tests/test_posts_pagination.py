@@ -87,9 +87,7 @@ def test_page_two_does_not_500_and_does_not_overlap(
 ):
     """Both pages must return 200 and share no ids (the core A5 bug: page 2 500'd
     or repeated page 1)."""
-    p1 = client.get(
-        f"/post?sort={sort}&order={order}&limit=3", headers=member_headers
-    )
+    p1 = client.get(f"/post?sort={sort}&order={order}&limit=3", headers=member_headers)
     assert p1.status_code == 200, p1.text
     body1 = p1.json()
     ids1 = [i["public_sqid"] for i in body1["items"]]

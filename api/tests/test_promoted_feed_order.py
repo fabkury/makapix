@@ -272,9 +272,7 @@ def test_list_posts_promoted_filter_sorts_by_promotion_time(
     ) == [new.id]
     # Without the promoted filter, created_at still means upload time.
     # (the unscoped listing is members-only)
-    assert _ids(
-        client.get("/post?sort=created_at&limit=10", headers=_auth(owner))
-    ) == [
+    assert _ids(client.get("/post?sort=created_at&limit=10", headers=_auth(owner))) == [
         unpromoted.id,
         new.id,
         old.id,
