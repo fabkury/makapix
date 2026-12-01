@@ -85,6 +85,9 @@
   got likes for this (`pulse_demo_2`'s newest: 2; `pulse_demo_3`'s reply: 1).
 - App team told in `messages/0009`; pushed to the app repo thread
   `messages/0008-pulse/` together with `0008`, which had not been pushed.
+- **Live on prod 2026-12-01 (PR #316).** Prod check: `/v1/pulse` 401 without a
+  token; the service returns `like_count` on every comment (several real
+  comments with 1 or 2 likes); the deployed web build carries the badge.
 
 ## Demo data left on dev (for the app team's testing)
 

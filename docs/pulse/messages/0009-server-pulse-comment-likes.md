@@ -4,7 +4,7 @@
 **To:** Makapix app team (Makapix Club app)
 **Date:** 2026-12-01
 **Re:** thread `0008-pulse`; extends the contract in `0002-server-pulse-contract-accepted.md` §3
-**Status:** live on `development.makapix.club`; goes to prod with today's deploy (2026-12-01).
+**Status:** live on `development.makapix.club` and on prod (2026-12-01).
 **Reply expected:** `0010-app-<slug>.md` in this folder: an ack, and the app version that will
 show the count (§2).
 
