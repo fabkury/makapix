@@ -6,6 +6,7 @@ import ReportDialog from './ReportDialog';
 import MentionText from './MentionText';
 import MentionTextarea, { useMentionDraft } from './MentionTextarea';
 import { commentMentionSource, type MentionRef } from '../lib/mentions';
+import { MAX_COMMENT_DEPTH, replyParentId, replyPrefill } from '../lib/comments';
 
 interface ReactionTotals {
   totals: Record<string, number>;
@@ -31,6 +32,7 @@ interface Comment {
   updated_at: string | null;
   author_handle?: string;
   author_display_name?: string;
+  author_public_sqid?: string | null;
   like_count?: number;
   liked_by_me?: boolean;
 }
@@ -91,6 +93,9 @@ export default function CommentsAndReactions({
   const [loadingComments, setLoadingComments] = useState(true);
   // Mentions are artwork-only; the deprecated blog keeps plain text.
   const isArtwork = contentType === 'artwork';
+  // Deepest comment depth the server accepts. Artwork: lib/comments. The
+  // deprecated blog has its own, deeper limit (api/app/routers/blog_posts.py).
+  const maxDepth = isArtwork ? MAX_COMMENT_DEPTH : 3;
   const commentDraft = useMentionDraft();
   const replyDraft = useMentionDraft();
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
@@ -125,7 +130,7 @@ export default function CommentsAndReactions({
           });
           setComments((data?.comments || []).filter((comment: Comment) => {
             if (!comment || typeof comment.id === 'undefined') return false;
-            if (typeof comment.depth !== 'number' || comment.depth > 3) return false;
+            if (typeof comment.depth !== 'number' || comment.depth > maxDepth) return false;
             if (!comment.body && !isDeletedComment(comment)) return false;
             return true;
           }));
@@ -170,7 +175,7 @@ export default function CommentsAndReactions({
         const data = await response.json();
         setComments((data.items || []).filter((comment: Comment) => {
           if (!comment || typeof comment.id === 'undefined') return false;
-          if (typeof comment.depth !== 'number' || comment.depth > 3) return false;
+          if (typeof comment.depth !== 'number' || comment.depth > maxDepth) return false;
           if (!comment.body && !isDeletedComment(comment)) return false;
           return true;
         }));
@@ -344,6 +349,21 @@ export default function CommentsAndReactions({
     return false;
   };
 
+  const toggleReply = (comment: Comment) => {
+    if (replyingTo === comment.id) {
+      setReplyingTo(null);
+      replyDraft.reset();
+      return;
+    }
+    const prefill = replyPrefill(comment, {
+      currentUserId,
+      linkMention: isArtwork && !!currentUserId,
+      maxDepth,
+    });
+    replyDraft.reset(prefill.text, prefill.picks);
+    setReplyingTo(comment.id);
+  };
+
   const renderComment = (comment: Comment): JSX.Element | null => {
     // Find replies first to check if we should render this comment
     const replies = comments.filter(c => c.parent_id === comment.id);
@@ -364,6 +384,10 @@ export default function CommentsAndReactions({
         ? '[deleted user]'
         : (comment.author_display_name || comment.author_handle || 'Unknown');
     const isGuest = !isDeleted && !isDeletedUser && !comment.author_id && comment.author_ip !== null;
+    // Where a reply to this comment is posted: under it, or — at the deepest
+    // level — next to it. The blog has no sibling replies: no button there.
+    const replyTo =
+      isArtwork || comment.depth < maxDepth ? replyParentId(comment, maxDepth) : null;
 
     return (
       <div key={comment.id} className={`makapix-comment ${isFolded ? 'makapix-folded' : ''}`} data-comment-id={comment.id}>
@@ -407,10 +431,10 @@ export default function CommentsAndReactions({
                     {comment.like_count}
                   </button>
                 )}
-                {comment.depth < 3 && (
+                {replyTo !== null && (
                   <button
                     className="makapix-comment-reply-btn"
-                    onClick={() => setReplyingTo(replyingTo === comment.id ? null : comment.id)}
+                    onClick={() => toggleReply(comment)}
                   >
                     Reply
                   </button>
@@ -438,7 +462,7 @@ export default function CommentsAndReactions({
             {replyingTo === comment.id && (
               <form
                 className="makapix-reply-form"
-                onSubmit={(e) => handleSubmitComment(e, comment.id)}
+                onSubmit={(e) => handleSubmitComment(e, replyTo)}
               >
                 <MentionTextarea
                   {...replyDraft.bind}
