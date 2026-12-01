@@ -237,7 +237,7 @@ Gate **everything** on `GET /v1/config` → `upload.mkpx.enabled`.
 - **Disk pressure / disk-full abuse**: vault disks are ~10 GB with ~7.5 GB free; quota
   does not count soft-deleted posts, so upload→soft-delete cycling can park untracked
   bytes for up to 7 days (pre-existing hole, 10× faster at 50 MB). Bounded by: upload
-  rate limit (4/16/64 per hour), the free-space floor (clean refusal instead of ENOSPC
+  rate limit (16/64/128 per hour), the free-space floor (clean refusal instead of ENOSPC
   corruption), and the daily disk-space beat task. Quota-counting soft-deleted posts is
   deferred (§12).
 - **Memory on 50 MB uploads**: mkpx path streams from the spool (never full-buffered);

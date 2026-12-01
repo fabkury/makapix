@@ -39,7 +39,7 @@ def _check_fallback_rate_limit(
     """
     In-memory fallback rate limiter for when Redis is unavailable.
 
-    Uses a simple sliding window approach with a dictionary.
+    Fixed window from the first request, tracked in a dictionary.
     Thread-safe via lock.
     """
     now = time.time()
@@ -77,7 +77,12 @@ def check_rate_limit(
     """
     Check and increment rate limit counter.
 
-    Uses Redis INCR with EXPIRE for sliding window rate limiting.
+    Fixed window: the counter is created with a TTL of `window_seconds` on
+    the first request and that TTL is never extended, so the window always
+    ends `window_seconds` after its first request. (Refreshing the TTL on
+    every allowed request, as this once did, kept the count growing for as
+    long as a caller stayed active and blocked steady callers who never
+    exceeded the rate.)
 
     Args:
         key: Redis key for the rate limit counter (e.g., "ratelimit:player:{id}:cmd")
@@ -103,16 +108,21 @@ def check_rate_limit(
 
         # Check if limit exceeded
         if count >= limit:
+            # A counter must never outlive its window: if one is ever found
+            # without a TTL, give it one rather than block the caller forever.
+            if client.ttl(key) == -1:
+                client.expire(key, window_seconds)
             return False, 0
 
-        # Increment counter
-        # Use pipeline for atomic operation
+        # Create the counter with its TTL only if it does not exist yet, then
+        # increment. One MULTI/EXEC transaction, so a counter can never be
+        # left without an expiry; INCR leaves the existing TTL untouched.
         pipe = client.pipeline()
+        pipe.set(key, 0, ex=window_seconds, nx=True)
         pipe.incr(key)
-        pipe.expire(key, window_seconds)
         results = pipe.execute()
 
-        new_count = results[0]
+        new_count = results[1]
         remaining = max(0, limit - new_count)
 
         return True, remaining
