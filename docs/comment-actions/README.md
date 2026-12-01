@@ -4,6 +4,9 @@ Owner decision, 2026-12-01: who liked a comment is public **for logged-in
 members only**, and each comment has one dialog that holds its likers and its
 actions.
 
+**Status:** live on prod since 2026-12-01 (PR #317). Waiting for the app
+team's reply (`0003-app-…`) with the app version that ships the sheet.
+
 ## Server
 
 `GET /post/comments/{commentId}/like-users` (`api/app/routers/comment_likes.py`):
