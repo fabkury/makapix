@@ -6,6 +6,7 @@
  * The app opens the same thing with tap-and-hold on a comment.
  */
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { authenticatedFetch } from '../lib/api';
 import { IconShield } from './kit/icons';
@@ -189,7 +190,7 @@ export default function CommentActionsDialog({
           <div className="cad-likers">
             {!isLoggedIn ? (
               <div className="cad-note">
-                <a href="/auth">Log in</a> to see who liked this comment.
+                <Link href="/auth">Log in</Link> to see who liked this comment.
               </div>
             ) : likers.status === 'loading' ? (
               <div className="cad-note">Loading likes...</div>
@@ -382,7 +383,7 @@ export default function CommentActionsDialog({
           font-size: 13px;
           padding: 12px 8px;
         }
-        .cad-note a {
+        .cad-note :global(a) {
           color: #00d4ff;
         }
         .cad-liker {
