@@ -1,7 +1,8 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { authenticatedFetch, authenticatedPostJson, getModerationConfig } from '../lib/api';
-import CommentLikeUsersOverlay from './CommentLikeUsersOverlay';
+import CommentActionsDialog from './CommentActionsDialog';
+import { IconMoreHorizontal } from './kit/icons';
 import ReportDialog from './ReportDialog';
 import MentionText from './MentionText';
 import MentionTextarea, { useMentionDraft } from './MentionTextarea';
@@ -75,7 +76,8 @@ export default function SPOCommentsOverlay({
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const replyDraft = useMentionDraft();
   const [submitting, setSubmitting] = useState(false);
-  const [showCommentLikeUsers, setShowCommentLikeUsers] = useState<string | null>(null);
+  // The comment whose three-dot dialog is open (docs/comment-actions/).
+  const [actionsCommentId, setActionsCommentId] = useState<string | null>(null);
 
   // UGC-safety: per-comment report affordance, gated on the moderation config.
   const [moderationEnabled, setModerationEnabled] = useState(false);
@@ -175,17 +177,6 @@ export default function SPOCommentsOverlay({
       alert('Failed to delete comment. Please try again.');
     }
   };
-
-  const canDeleteComment = useCallback((comment: Comment): boolean => {
-    if (isDeletedComment(comment)) return false;
-    // Moderators can delete any comment
-    if (isModerator) return true;
-    // Anonymous user can delete their own guest comments
-    if (!currentUserId && !comment.author_id && comment.author_ip) return true;
-    // Authenticated user can delete their own comments
-    if (currentUserId && comment.author_id === currentUserId) return true;
-    return false;
-  }, [currentUserId, isModerator]);
 
   const handleToggleCommentLike = async (commentId: string, isLiked: boolean) => {
     if (!currentUserId) return;
@@ -297,6 +288,10 @@ export default function SPOCommentsOverlay({
               }}>
                 {authorName}
               </span>
+              {comment.hidden_by_mod && (
+                // Only moderators are sent hidden comments
+                <span style={{ fontSize: 11, color: '#8b93a7', border: '1px solid #8b93a7', borderRadius: 6, padding: '0 6px', marginRight: 8 }}>hidden</span>
+              )}
               {isGuest && !isDeleted && (
                 <span style={{ fontSize: 11, color: '#6a6a80', fontStyle: 'italic', marginRight: 8 }}>guest</span>
               )}
@@ -315,9 +310,9 @@ export default function SPOCommentsOverlay({
                 ? deletedCommentLabel(comment)
                 : <MentionText source={commentMentionSource(comment)} />}
             </div>
-            {!isDeleted && (
+            {(!isDeleted || isModerator) && (
               <div style={{ display: 'flex', alignItems: 'center' }}>
-                {currentUserId && (
+                {!isDeleted && currentUserId && (
                   <button
                     onClick={() => handleToggleCommentLike(comment.id, !!comment.liked_by_me)}
                     style={{
@@ -334,9 +329,10 @@ export default function SPOCommentsOverlay({
                     {comment.liked_by_me ? '\u2764\uFE0F' : '\uD83E\uDD0D'}
                   </button>
                 )}
-                {(comment.like_count || 0) > 0 && (
+                {!isDeleted && (comment.like_count || 0) > 0 && (
                   <button
-                    onClick={() => setShowCommentLikeUsers(comment.id)}
+                    onClick={() => setActionsCommentId(comment.id)}
+                    aria-label={`${comment.like_count} ${comment.like_count === 1 ? 'like' : 'likes'}`}
                     style={{
                       background: 'transparent',
                       border: 'none',
@@ -351,7 +347,7 @@ export default function SPOCommentsOverlay({
                     {comment.like_count}
                   </button>
                 )}
-                {canReply && (
+                {!isDeleted && canReply && (
                   <button
                     onClick={() => toggleReply(comment)}
                     style={{
@@ -368,41 +364,23 @@ export default function SPOCommentsOverlay({
                     {replyingTo === comment.id ? 'Cancel' : 'Reply'}
                   </button>
                 )}
-                {canDeleteComment(comment) && (
-                  <button
-                    onClick={() => handleDeleteComment(comment.id)}
-                    style={{
-                      background: 'transparent',
-                      border: 'none',
-                      color: '#ef4444',
-                      fontSize: 12,
-                      cursor: 'pointer',
-                      padding: '4px 0',
-                      fontWeight: 500,
-                      marginRight: 12,
-                    }}
-                  >
-                    Delete
-                  </button>
-                )}
-                {moderationEnabled &&
-                  !isDeletedUser &&
-                  !(currentUserId && comment.author_id === currentUserId) && (
-                    <button
-                      onClick={() => setReportCommentId(comment.id)}
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        color: '#8b93a7',
-                        fontSize: 12,
-                        cursor: 'pointer',
-                        padding: '4px 0',
-                        fontWeight: 500,
-                      }}
-                    >
-                      Report
-                    </button>
-                  )}
+                {/* Who liked it, Copy, Report, Delete and Mod live in the dialog. */}
+                <button
+                  onClick={() => setActionsCommentId(comment.id)}
+                  aria-label="Comment options"
+                  title="Comment options"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    background: 'transparent',
+                    border: 'none',
+                    color: '#8b93a7',
+                    cursor: 'pointer',
+                    padding: '4px 0',
+                  }}
+                >
+                  <IconMoreHorizontal size={18} />
+                </button>
               </div>
             )}
             {replyingTo === comment.id && (
@@ -486,6 +464,10 @@ export default function SPOCommentsOverlay({
   };
 
   const topLevelComments = comments.filter(c => !c.parent_id);
+  const actionsComment = comments.find(c => c.id === actionsCommentId) ?? null;
+  const isOwnComment = (comment: Comment): boolean =>
+    (!!currentUserId && comment.author_id === currentUserId) ||
+    (!currentUserId && !comment.author_id && !!comment.author_ip);
 
   if (!isOpen) return null;
   if (typeof document === 'undefined') return null;
@@ -619,10 +601,22 @@ export default function SPOCommentsOverlay({
           </div>
         </div>
       </div>
-      <CommentLikeUsersOverlay
-        commentId={showCommentLikeUsers || ''}
-        isOpen={!!showCommentLikeUsers}
-        onClose={() => setShowCommentLikeUsers(null)}
+      <CommentActionsDialog
+        comment={actionsComment}
+        apiBaseUrl={API_BASE_URL}
+        isLoggedIn={!!currentUserId}
+        isModerator={isModerator}
+        isOwn={!!actionsComment && isOwnComment(actionsComment)}
+        canReport={
+          !!actionsComment &&
+          moderationEnabled &&
+          !(!actionsComment.author_id && !actionsComment.author_ip) &&
+          !(currentUserId && actionsComment.author_id === currentUserId)
+        }
+        onClose={() => setActionsCommentId(null)}
+        onReport={setReportCommentId}
+        onDelete={handleDeleteComment}
+        onChanged={loadComments}
       />
       <ReportDialog
         targetType="comment"
