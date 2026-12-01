@@ -75,8 +75,10 @@
 
 ## 2026-12-01 — like count on Pulse comments
 - Owner request: a comment (or reply) on a card shows how many likes it has,
-  as a tiny `❤️ N` under the bubble's bottom-left; nothing when it has none.
-  Owner chose the heart (the comment widget's symbol) and "under the bubble".
+  as a tiny `❤️ N`; nothing when it has none. Owner chose the heart (the
+  comment widget's symbol). Placement: first under the bubble at its
+  bottom-left, changed the same day to a bordered pill that straddles the
+  bubble's bottom border at the lower-right (0009 §2 corrected in place).
 - API: `PulseComment.like_count` (additive), counted in `_hydrate` for the
   comments the page shows; a reserved account's like is not counted (test).
 - Checked on dev in a browser at desktop and phone width. Two demo comments

@@ -66,9 +66,9 @@ post; `reputation.total` is the total right after the card, not today's.
   the emoji the card's member has on it, oldest first. The page stacks them
   down the tile's top-right corner and says "reacted to", not "liked".
 - **A comment on a `comments` card carries `like_count`** (`messages/0009`):
-  the likes it has now, the comment widget's number. The page prints a tiny
-  muted `❤️ N` under the bubble's bottom-left corner when it is above zero and
-  nothing otherwise. A like never moves or creates a card.
+  the likes it has now, the comment widget's number. When it is above zero the page shows
+  a tiny `❤️ N` pill straddling the bubble's bottom border by its lower-right
+  corner; otherwise nothing. A like never moves or creates a card.
 - Badge art missing from `web/public/badges/` falls back to a 🏅. All five
   definitions have art since 2026-11-30 (`<badge>_64/_32/_16.png`); a new
   badge definition needs its three files there.

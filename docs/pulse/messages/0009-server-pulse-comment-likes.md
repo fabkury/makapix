@@ -53,14 +53,19 @@ Each entry of `comments` on a `comments` card has one new field:
 On a `comments` card, for each comment:
 
 - `like_count == 0`: show the comment exactly as today. No heart, no "0".
-- `like_count > 0`: add, **below the comment, at its bottom-left, in tiny letters**, a like symbol
-  and the count, for example `❤️ 3`.
+- `like_count > 0`: add a small **badge at the lower-right of the comment's text box, overlapping
+  its border** (half inside the box, half outside), holding a like symbol and the count in tiny
+  letters, for example `❤️ 3`.
 
-How the website does it, as a reference only: the line sits just under the speech bubble, outside
-it, aligned with the bubble's left edge; muted text colour at about 11 px (the comment text is
-about 14 px); the symbol is ❤️, the same heart the comment section uses for a liked comment. It is
-not tappable on its own (the whole comment still opens the artwork). For screen readers it reads
-"3 likes" / "1 like".
+How the website does it, as a reference only: a pill with the bubble's own fill and border colour,
+centred on the bubble's bottom border and set about 10 px in from its right edge; muted text at
+about 11 px (the comment text is about 14 px); the symbol is ❤️, the same heart the comment
+section uses for a liked comment. A liked comment gets a few pixels of extra space under it so the
+badge does not touch the next one. The badge is not tappable on its own (the whole comment still
+opens the artwork). For screen readers it reads "3 likes" / "1 like".
+
+(Corrected 2026-12-01, the day it was sent: the first version of this section put the count under
+the bubble at its bottom-left. The owner changed it to the badge above. §1 is unchanged.)
 
 ## 3. Testing
 
