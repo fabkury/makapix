@@ -40,7 +40,7 @@ def _make_user(db: Session, roles=None) -> User:
         handle=f"ln_{uid}",
         email=f"ln_{uid}@example.com",
         roles=roles or ["user"],
-        reputation=1000,  # 64 uploads/hour — multi-upload tests stay unthrottled
+        reputation=1000,  # 128 uploads/hour — multi-upload tests stay unthrottled
     )
     db.add(u)
     db.commit()

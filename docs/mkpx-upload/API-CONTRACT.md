@@ -66,7 +66,7 @@ Example: `{"error": {"code": "mkpx_too_large", "message": "Layers file exceeds 5
   (500–999), 1000 MB (1000+). Artwork bytes + mkpx bytes count together. A fresh account
   fits only **two** 50 MB layers files — surface quota state in your UX rather than
   discovering 413s.
-- **Upload rate limit** (by reputation): 4 / 16 / 64 per hour. One upload = one token,
+- **Upload rate limit** (by reputation): 16 / 64 / 128 per hour. One upload = one token,
   with or without mkpx. Attach/replace consumes one token. **Detach consumes none.**
   A rejected attach (bad magic/oversize) still consumes its token (check-then-increment,
   same as artwork uploads today).
