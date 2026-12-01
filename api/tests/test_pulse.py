@@ -122,11 +122,11 @@ def test_likes_card_carries_the_members_emoji(
     assert other["kind"] == "likes" and len(other["reactions"]) == 1
 
 
-def test_gap_starts_a_new_card_and_chain_extends(
+def test_gap_starts_a_new_card(
     client: TestClient, db: Session, viewer: User, artist: User, fan: User
 ):
-    # Events 5h apart chain into one card (span 10h > 6h); a 7h gap splits.
-    hours = [30, 25, 20, 13, 12]
+    # Events 2h apart chain into one card; a 4h gap (> 3h) splits.
+    hours = [30, 28, 26, 22, 21]
     for i, h in enumerate(hours):
         post = _make_post(db, owner=artist, title=f"p{i}", created_at=_ago(days=40))
         _react(db, post=post, user=fan, created_at=_ago(hours=h))
@@ -134,6 +134,22 @@ def test_gap_starts_a_new_card_and_chain_extends(
     cards = _of(_cards(client, viewer), "likes")
     assert [c["count"] for c in cards] == [2, 3]  # newest card first
     assert [p["title"] for p in cards[0]["posts"]] == ["p4", "p3"]
+
+
+def test_card_span_is_capped(
+    client: TestClient, db: Session, viewer: User, artist: User, fan: User
+):
+    # Events 2h apart never break the 3h gap, but a card spans at most 6h
+    # from its first event: 30..24 is one card, 22 starts the next.
+    hours = [30, 28, 26, 24, 22, 20]
+    for i, h in enumerate(hours):
+        post = _make_post(db, owner=artist, title=f"p{i}", created_at=_ago(days=40))
+        _react(db, post=post, user=fan, created_at=_ago(hours=h))
+
+    cards = _of(_cards(client, viewer), "likes")
+    assert [c["count"] for c in cards] == [2, 4]  # newest card first
+    assert [p["title"] for p in cards[0]["posts"]] == ["p5", "p4"]
+    assert [p["title"] for p in cards[1]["posts"]] == ["p3", "p2", "p1", "p0"]
 
 
 def test_card_id_is_stable_while_the_card_grows(

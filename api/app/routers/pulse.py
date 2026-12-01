@@ -33,9 +33,10 @@ def get_pulse(
     (signed-in members only).
 
     Activity is grouped into cards: one member + one kind + one burst, where
-    each event comes within 6 hours of the previous one. Only what the Recent
-    feed would show the caller is included (approval, hiding, deletion,
-    blocks, monitored hashtags); anonymous activity never is.
+    each event comes within 3 hours of the previous one and within 6 hours of
+    the card's first. Only what the Recent feed would show the caller is
+    included (approval, hiding, deletion, blocks, monitored hashtags);
+    anonymous activity never is.
     """
     requested = (
         {k.strip() for k in kinds.split(",") if k.strip()}

@@ -3,7 +3,8 @@
 Contract: docs/pulse/messages/0002-server-pulse-contract-accepted.md.
 
 One card = one member + one kind of activity + one burst (each event within
-`BURST_GAP` of the previous one). Cards are rebuilt from the source tables on
+`BURST_GAP` of the previous one and within `MAX_BURST_SPAN` of the card's
+first). Cards are rebuilt from the source tables on
 every request over a fixed window, then paged in memory — so a card can never
 be split across pages, and nothing has to be kept in sync on the write paths.
 That is affordable because the window is short and the Club is small (a few
@@ -42,7 +43,8 @@ PULSE_KINDS = (
 )
 
 WINDOW = timedelta(days=30)  # how far back Pulse reaches
-BURST_GAP = timedelta(hours=6)  # max silence inside one card
+BURST_GAP = timedelta(hours=3)  # max silence inside one card
+MAX_BURST_SPAN = timedelta(hours=6)  # max first-to-last span of one card
 MAX_POSTS_PER_CARD = 6
 MAX_COMMENTS_PER_CARD = 3
 PREVIEW_LEN = 140
@@ -245,6 +247,7 @@ def _group(events: list[_Event], actors: dict[int, models.User]) -> list[_Card]:
             and current.actor_id == event.actor_id
             and event.kind not in _SINGLE_EVENT_KINDS
             and event.at - current.updated_at <= BURST_GAP
+            and event.at - current.started_at <= MAX_BURST_SPAN
         )
         if not joins:
             current = _Card(event.kind, event.actor_id)
