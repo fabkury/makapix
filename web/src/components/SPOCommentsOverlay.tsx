@@ -6,6 +6,7 @@ import ReportDialog from './ReportDialog';
 import MentionText from './MentionText';
 import MentionTextarea, { useMentionDraft } from './MentionTextarea';
 import { commentMentionSource, type MentionRef } from '../lib/mentions';
+import { MAX_COMMENT_DEPTH, replyParentId, replyPrefill } from '../lib/comments';
 
 interface Comment {
   id: string;
@@ -24,6 +25,7 @@ interface Comment {
   updated_at: string | null;
   author_handle?: string;
   author_display_name?: string;
+  author_public_sqid?: string | null;
   author_avatar_url?: string | null;
   like_count?: number;
   liked_by_me?: boolean;
@@ -100,7 +102,7 @@ export default function SPOCommentsOverlay({
         const data = await response.json();
         const items = (data.items || []).filter((comment: Comment) => {
           if (!comment || typeof comment.id === 'undefined') return false;
-          if (typeof comment.depth !== 'number' || comment.depth > 2) return false;
+          if (typeof comment.depth !== 'number' || comment.depth > MAX_COMMENT_DEPTH) return false;
           if (!comment.body && !isDeletedComment(comment)) return false;
           return true;
         });
@@ -204,6 +206,17 @@ export default function SPOCommentsOverlay({
     }
   };
 
+  const toggleReply = (comment: Comment) => {
+    if (replyingTo === comment.id) {
+      setReplyingTo(null);
+      replyDraft.reset();
+      return;
+    }
+    const prefill = replyPrefill(comment, { currentUserId, linkMention: !!currentUserId });
+    replyDraft.reset(prefill.text, prefill.picks);
+    setReplyingTo(comment.id);
+  };
+
   const renderComment = (comment: Comment, depth: number = 0): JSX.Element | null => {
     // Find replies
     const replies = comments.filter(c => c.parent_id === comment.id);
@@ -222,7 +235,10 @@ export default function SPOCommentsOverlay({
         ? '[deleted user]'
         : (comment.author_display_name || comment.author_handle || 'Anonymous');
     const isGuest = !isDeleted && !isDeletedUser && !comment.author_id && comment.author_ip !== null;
-    const canReply = depth < 2; // Only allow replies up to 2 levels deep (0, 1)
+    // Where a reply to this comment is posted: under it, or — at the deepest
+    // level — next to it (lib/comments).
+    const replyTo = replyParentId(comment);
+    const canReply = replyTo !== null;
 
     return (
       <div
@@ -337,7 +353,7 @@ export default function SPOCommentsOverlay({
                 )}
                 {canReply && (
                   <button
-                    onClick={() => setReplyingTo(replyingTo === comment.id ? null : comment.id)}
+                    onClick={() => toggleReply(comment)}
                     style={{
                       background: 'transparent',
                       border: 'none',
@@ -393,7 +409,7 @@ export default function SPOCommentsOverlay({
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  void handleSubmitReply(comment.id);
+                  if (replyTo) void handleSubmitReply(replyTo);
                 }}
                 style={{ marginTop: 8 }}
               >

@@ -243,12 +243,6 @@ def create_comment(
             )
 
         depth = parent.depth + 1
-        if depth > 2:
-            raise AppError(
-                ErrorCode.comment_too_deep,
-                "Maximum comment depth (2) exceeded.",
-                status.HTTP_409_CONFLICT,
-            )
 
     # Interaction guard (docs/ugc-safety/ D11): a block in either direction
     # between the commenter and the post owner (or parent comment author)

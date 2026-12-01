@@ -147,7 +147,7 @@ For replies, include `parent_id`:
 
 **Limits:**
 
-- Maximum depth: 2 (comments, replies, replies to replies)
+- Maximum depth: 2 (comments, replies, replies to replies). A reply to a depth-2 comment is refused; to answer one, post a sibling (`parent_id` = the depth-2 comment's own `parent_id`), as the website does
 - Body: 1–2,000 characters
 - Maximum 1,000 comments per post
 
@@ -155,7 +155,7 @@ For replies, include `parent_id`:
 
 | Status | Detail |
 |--------|--------|
-| 400 | Maximum nesting depth exceeded |
+| 400 | Maximum nesting depth exceeded (`comment_too_deep`) |
 | 400 | Comment body required |
 | 404 | Post not found |
 | 404 | Parent comment not found |
