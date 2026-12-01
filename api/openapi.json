@@ -19210,7 +19210,7 @@
     },
     "/v1/post/comments/{commentId}/like-users": {
       "get": {
-        "description": "List users who liked a comment.",
+        "description": "List the members who liked a comment (docs/comment-actions/).\n\nMembers only: who liked what is not shown to logged-out visitors. A comment\nthe viewer may not see (unknown, artwork not visible, hidden by a moderator,\ndeleted) answers 404; moderators still get hidden and deleted comments.\nLikers in a block with the viewer, in either direction, are left out.",
         "operationId": "get_comment_like_users_v1_post_comments__commentId__like_users_get",
         "parameters": [
           {
@@ -19246,6 +19246,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "summary": "Get Comment Like Users",
         "tags": [
           "Comment Likes"

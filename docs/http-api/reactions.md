@@ -188,6 +188,31 @@ Delete a comment. Requires ownership.
 - If comment has replies, placeholder shown: "[deleted]"
 - If comment has no replies, removed from list
 
+### Who Liked a Comment
+
+#### GET /post/comments/{comment_id}/like-users
+
+The members who liked a comment, newest like first. **Signed-in members only**
+(401 `unauthorized` otherwise). See `docs/comment-actions/README.md`.
+
+```json
+{
+  "items": [
+    {
+      "created_at": "2026-12-01T14:02:11Z",
+      "user_handle": "alice",
+      "user_avatar_url": null,
+      "user_public_sqid": "k3Xp"
+    }
+  ],
+  "total": 1
+}
+```
+
+- 404 `comment_not_found` when the viewer may not see the comment (unknown, artwork not visible, hidden by a moderator, deleted). Moderators get the list for hidden and deleted comments.
+- Likers in a block with the viewer, in either direction, are left out, so the list can be shorter than the comment's `like_count`.
+- `items` holds at most 200; `total` counts every liker the viewer may see.
+
 ## Moderator Actions
 
 ### Hide Comment

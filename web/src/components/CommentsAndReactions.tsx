@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/router';
 import { authenticatedFetch, authenticatedPostJson, clearTokens, getModerationConfig } from '../lib/api';
-import CommentLikeUsersOverlay from './CommentLikeUsersOverlay';
+import CommentActionsDialog from './CommentActionsDialog';
+import { IconMoreHorizontal } from './kit/icons';
 import ReportDialog from './ReportDialog';
 import MentionText from './MentionText';
 import MentionTextarea, { useMentionDraft } from './MentionTextarea';
@@ -101,7 +102,8 @@ export default function CommentsAndReactions({
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [submittingComment, setSubmittingComment] = useState(false);
   const [foldedComments, setFoldedComments] = useState<Set<string>>(new Set());
-  const [showCommentLikeUsers, setShowCommentLikeUsers] = useState<string | null>(null);
+  // The comment whose three-dot dialog is open (docs/comment-actions/).
+  const [actionsCommentId, setActionsCommentId] = useState<string | null>(null);
 
   // UGC-safety: per-comment report affordance, gated on the moderation config.
   const [moderationEnabled, setModerationEnabled] = useState(false);
@@ -349,6 +351,17 @@ export default function CommentsAndReactions({
     return false;
   };
 
+  const isOwnComment = (comment: Comment): boolean =>
+    // A member's own comment, or a guest's own (anonymous) comment
+    (!!currentUserId && comment.author_id === currentUserId) ||
+    (!currentUserId && !comment.author_id && !!comment.author_ip);
+
+  const canReportComment = (comment: Comment): boolean =>
+    moderationEnabled &&
+    // not a deleted user's comment, and not one's own
+    !(!comment.author_id && !comment.author_ip) &&
+    !(currentUserId && comment.author_id === currentUserId);
+
   const toggleReply = (comment: Comment) => {
     if (replyingTo === comment.id) {
       setReplyingTo(null);
@@ -363,6 +376,8 @@ export default function CommentsAndReactions({
     replyDraft.reset(prefill.text, prefill.picks);
     setReplyingTo(comment.id);
   };
+
+  const actionsComment = comments.find(c => c.id === actionsCommentId) ?? null;
 
   const renderComment = (comment: Comment): JSX.Element | null => {
     // Find replies first to check if we should render this comment
@@ -403,6 +418,10 @@ export default function CommentsAndReactions({
             {authorName}
           </span>
           <span className="makapix-comment-date">{formatDate(comment.created_at)}</span>
+          {comment.hidden_by_mod && (
+            // Only moderators are sent hidden comments
+            <span className="makapix-comment-hidden-tag">hidden</span>
+          )}
         </div>
         {!isFolded && (
           <div className="makapix-comment-content">
@@ -413,9 +432,9 @@ export default function CommentsAndReactions({
                   ? <MentionText source={commentMentionSource(comment)} />
                   : comment.body}
             </div>
-            {!isDeleted && (
+            {(!isDeleted || (isArtwork && isModerator)) && (
               <div className="makapix-comment-actions">
-                {currentUserId && (
+                {!isDeleted && currentUserId && (
                   <button
                     className={`makapix-comment-like-btn ${comment.liked_by_me ? 'liked' : ''}`}
                     onClick={() => handleToggleCommentLike(comment.id, !!comment.liked_by_me)}
@@ -423,15 +442,16 @@ export default function CommentsAndReactions({
                     {comment.liked_by_me ? '\u2764\uFE0F' : '\uD83E\uDD0D'}
                   </button>
                 )}
-                {(comment.like_count || 0) > 0 && (
+                {!isDeleted && (comment.like_count || 0) > 0 && (
                   <button
                     className="makapix-comment-like-count"
-                    onClick={() => setShowCommentLikeUsers(comment.id)}
+                    onClick={() => isArtwork && setActionsCommentId(comment.id)}
+                    aria-label={`${comment.like_count} ${comment.like_count === 1 ? 'like' : 'likes'}`}
                   >
                     {comment.like_count}
                   </button>
                 )}
-                {replyTo !== null && (
+                {!isDeleted && replyTo !== null && (
                   <button
                     className="makapix-comment-reply-btn"
                     onClick={() => toggleReply(comment)}
@@ -439,24 +459,36 @@ export default function CommentsAndReactions({
                     Reply
                   </button>
                 )}
-                {canDeleteComment(comment) && (
+                {isArtwork ? (
+                  // Who liked it, Copy, Report, Delete and Mod live in the dialog.
                   <button
-                    className="makapix-comment-delete-btn"
-                    onClick={() => handleDeleteComment(comment.id)}
+                    className="makapix-comment-more-btn"
+                    onClick={() => setActionsCommentId(comment.id)}
+                    aria-label="Comment options"
+                    title="Comment options"
                   >
-                    Delete
+                    <IconMoreHorizontal size={18} />
                   </button>
+                ) : (
+                  <>
+                    {canDeleteComment(comment) && (
+                      <button
+                        className="makapix-comment-delete-btn"
+                        onClick={() => handleDeleteComment(comment.id)}
+                      >
+                        Delete
+                      </button>
+                    )}
+                    {canReportComment(comment) && (
+                      <button
+                        className="makapix-comment-report-btn"
+                        onClick={() => setReportCommentId(comment.id)}
+                      >
+                        Report
+                      </button>
+                    )}
+                  </>
                 )}
-                {moderationEnabled &&
-                  !isDeletedUser &&
-                  !(currentUserId && comment.author_id === currentUserId) && (
-                    <button
-                      className="makapix-comment-report-btn"
-                      onClick={() => setReportCommentId(comment.id)}
-                    >
-                      Report
-                    </button>
-                  )}
               </div>
             )}
             {replyingTo === comment.id && (
@@ -560,10 +592,17 @@ export default function CommentsAndReactions({
         )}
       </div>
 
-      <CommentLikeUsersOverlay
-        commentId={showCommentLikeUsers || ''}
-        isOpen={!!showCommentLikeUsers}
-        onClose={() => setShowCommentLikeUsers(null)}
+      <CommentActionsDialog
+        comment={actionsComment}
+        apiBaseUrl={API_BASE_URL}
+        isLoggedIn={!!currentUserId}
+        isModerator={isModerator}
+        isOwn={!!actionsComment && isOwnComment(actionsComment)}
+        canReport={!!actionsComment && canReportComment(actionsComment)}
+        onClose={() => setActionsCommentId(null)}
+        onReport={setReportCommentId}
+        onDelete={handleDeleteComment}
+        onChanged={loadComments}
       />
 
       <ReportDialog
@@ -872,6 +911,32 @@ export default function CommentsAndReactions({
         .makapix-comment-report-btn:hover {
           background: rgba(139, 147, 167, 0.12);
           color: #b0b7c8;
+        }
+
+        .makapix-comment-more-btn {
+          display: inline-flex;
+          align-items: center;
+          padding: 4px 8px;
+          background: transparent;
+          color: #8b93a7;
+          border: none;
+          cursor: pointer;
+          border-radius: 6px;
+          transition: all 0.15s ease;
+        }
+
+        .makapix-comment-more-btn:hover {
+          background: rgba(139, 147, 167, 0.12);
+          color: #e8e8f0;
+        }
+
+        .makapix-comment-hidden-tag {
+          margin-left: 8px;
+          padding: 1px 6px;
+          border: 1px solid #8b93a7;
+          border-radius: 6px;
+          color: #8b93a7;
+          font-size: 0.7rem;
         }
 
         .makapix-comment-like-btn {
