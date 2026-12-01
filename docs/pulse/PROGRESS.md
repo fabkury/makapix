@@ -61,13 +61,15 @@
 - The owner found the grouping too strong: the 6-hour rule was a gap between
   consecutive events with no cap, so a steadily active member chained into
   one card for a day or more.
-- New rule, all kinds: an event joins a card only within **3 hours** of the
-  previous event (`BURST_GAP`) and within **6 hours** of the card's first
+- New rule, all kinds: an event joins a card only within **1 hour** of the
+  previous event (`BURST_GAP`) and within **3 hours** of the card's first
   event (`MAX_BURST_SPAN`); otherwise it starts a new card. `player` still
   never groups. Nothing stored, so no migration: cards are rebuilt per request.
 - Known consequence, accepted by the owner: reputation nets over shorter
-  bursts, so a gain can show even though a loss more than 3 hours later
+  bursts, so a gain can show even though a loss more than an hour later
   cancelled it.
+- The owner first asked for a 3-hour gap and a 6-hour cap, then settled on
+  1 hour and 3 hours the same day, before anything was deployed.
 - App team told in `messages/0008` (no app change needed; card ids and
   boundaries shift once).
 

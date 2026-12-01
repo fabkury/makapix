@@ -43,8 +43,8 @@ PULSE_KINDS = (
 )
 
 WINDOW = timedelta(days=30)  # how far back Pulse reaches
-BURST_GAP = timedelta(hours=3)  # max silence inside one card
-MAX_BURST_SPAN = timedelta(hours=6)  # max first-to-last span of one card
+BURST_GAP = timedelta(hours=1)  # max silence inside one card
+MAX_BURST_SPAN = timedelta(hours=3)  # max first-to-last span of one card
 MAX_POSTS_PER_CARD = 6
 MAX_COMMENTS_PER_CARD = 3
 PREVIEW_LEN = 140
