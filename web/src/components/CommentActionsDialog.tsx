@@ -45,6 +45,27 @@ interface CommentActionsDialogProps {
   onChanged: () => void;
 }
 
+/** The exact local date and time of a like, e.g. "Nov 25, 2026, 6:02 PM". */
+export function exactLikeTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+/**
+ * When a like was given, as the list shows it: relative for the first 24
+ * hours ("just now", "5m ago", "3h ago"), the exact date and time after that.
+ */
+export function likeTimeLabel(iso: string, now: Date = new Date()): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const mins = Math.floor((now.getTime() - date.getTime()) / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins}m ago`;
+  if (mins < 24 * 60) return `${Math.floor(mins / 60)}h ago`;
+  return exactLikeTime(iso);
+}
+
 type LikersState =
   | { status: 'loading' }
   | { status: 'error' }
@@ -220,6 +241,14 @@ export default function CommentActionsDialog({
                         )}
                       </span>
                       <span className="cad-handle">{item.user_handle}</span>
+                      {/* Hover always gives the exact date and time. */}
+                      <time
+                        className="cad-liked-at"
+                        dateTime={item.created_at}
+                        title={exactLikeTime(item.created_at)}
+                      >
+                        {likeTimeLabel(item.created_at)}
+                      </time>
                     </button>
                   );
                 })}
@@ -429,6 +458,14 @@ export default function CommentActionsDialog({
           color: #00d4ff;
           overflow: hidden;
           text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .cad-liked-at {
+          flex-shrink: 0;
+          margin-left: 10px;
+          font-size: 11px;
+          font-weight: 400;
+          color: #6a6a80;
           white-space: nowrap;
         }
         .cad-error {
