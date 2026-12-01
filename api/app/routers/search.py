@@ -390,10 +390,12 @@ async def list_hashtag_posts(
     cursor: str | None = None,
     limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
-    current_user: models.User | None = Depends(get_current_user_optional),
+    current_user: models.User = Depends(get_current_user),
 ) -> schemas.Page[schemas.Post]:
     """
     List posts with a specific hashtag.
+
+    Members-only: hashtag feeds require a signed-in caller (401 otherwise).
 
     Uses cursor-based pagination for efficient infinite scroll.
     Cached for 5 minutes to reduce database load.

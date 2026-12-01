@@ -248,7 +248,26 @@ def list_posts(
     counterpart). Only authenticated reactions count, one row per post. With
     `sort=reacted_at` (valid only alongside `reacted_by`) results are ordered
     by when the user reacted.
+
+    Members-only unless scoped: the site-wide listing is the Recent feed and
+    needs a signed-in caller. Logged-out callers may only list one member's
+    posts (`owner_id`), one member's reactions channel (`reacted_by`), or the
+    Recommended set (`promoted=true`, without a hashtag — hashtag feeds are
+    members-only too).
     """
+    if current_user is None:
+        anonymous_scope = (
+            owner_id is not None
+            or reacted_by is not None
+            or (promoted is True and not hashtag)
+        )
+        if not anonymous_scope:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Authentication required",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+
     # The web/UI post endpoints currently serve artwork posts only.
     # Playlist posts are used primarily for players (MQTT) and have a different shape.
     query = (
@@ -1077,10 +1096,12 @@ def list_recent_posts(
     cursor: str | None = None,
     limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
-    current_user: models.User | None = Depends(get_current_user_optional),
+    current_user: models.User = Depends(get_current_user),
 ) -> schemas.Page[schemas.Post]:
     """
     List recent posts (visible only) with infinite scroll support.
+
+    Members-only: the Recent feed requires a signed-in caller (401 otherwise).
 
     Returns recent posts ordered by creation date (newest first).
     Uses cursor-based pagination for efficient infinite scroll.

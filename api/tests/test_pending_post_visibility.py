@@ -103,7 +103,7 @@ def test_pending_post_listed_on_profile_for_other_user(client, db):
 def test_pending_post_absent_from_global_listing(client, db):
     owner = _user(db)
     pending = _post(db, owner)
-    resp = client.get("/post")
+    resp = client.get("/post", headers=_auth(_user(db)))
     assert resp.status_code == 200, resp.text
     ids = [p["id"] for p in resp.json()["items"]]
     assert pending.id not in ids
@@ -112,7 +112,7 @@ def test_pending_post_absent_from_global_listing(client, db):
 def test_pending_post_absent_from_recent_feed(client, db):
     owner = _user(db)
     pending = _post(db, owner)
-    resp = client.get("/post/recent")
+    resp = client.get("/post/recent", headers=_auth(_user(db)))
     assert resp.status_code == 200, resp.text
     ids = [p["id"] for p in resp.json()["items"]]
     assert pending.id not in ids
