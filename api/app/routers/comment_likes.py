@@ -5,8 +5,8 @@ from __future__ import annotations
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import func
-from sqlalchemy.orm import Session
+from sqlalchemy import and_, exists, func, or_
+from sqlalchemy.orm import Session, contains_eager
 
 from .. import models, schemas
 from ..auth import get_current_user, get_current_user_or_anonymous, AnonymousUser
@@ -15,6 +15,7 @@ from ..deps import get_db
 from ..errors import AppError, ErrorCode
 from ..services.social_notifications import SocialNotificationService
 from ..services.rate_limit import check_rate_limit
+from ..utils.visibility import can_access_post
 
 router = APIRouter(prefix="/post", tags=["Comment Likes"])
 
@@ -159,6 +160,9 @@ def unlike_comment(
     return None
 
 
+LIKE_USERS_LIMIT = 200
+
+
 @router.get(
     "/comments/{commentId}/like-users",
     response_model=schemas.CommentLikeUsersResponse,
@@ -166,27 +170,70 @@ def unlike_comment(
 def get_comment_like_users(
     commentId: UUID,
     db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
 ):
-    """List users who liked a comment."""
-    likes = (
+    """
+    List the members who liked a comment (docs/comment-actions/).
+
+    Members only: who liked what is not shown to logged-out visitors. A comment
+    the viewer may not see (unknown, artwork not visible, hidden by a moderator,
+    deleted) answers 404; moderators still get hidden and deleted comments.
+    Likers in a block with the viewer, in either direction, are left out.
+    """
+    is_moderator = "moderator" in current_user.roles or "owner" in current_user.roles
+
+    comment = db.query(models.Comment).filter(models.Comment.id == commentId).first()
+    visible = comment is not None
+    if visible and not is_moderator:
+        visible = not (
+            comment.hidden_by_mod or comment.deleted_by_owner or comment.deleted_by_mod
+        )
+    if visible:
+        post = db.query(models.Post).filter(models.Post.id == comment.post_id).first()
+        visible = post is not None and can_access_post(post, current_user)
+    if not visible:
+        raise AppError(
+            ErrorCode.comment_not_found,
+            "Comment not found.",
+            status.HTTP_404_NOT_FOUND,
+        )
+
+    viewer_id = current_user.id
+    query = (
         db.query(models.CommentLike)
-        .filter(models.CommentLike.comment_id == commentId)
-        .order_by(models.CommentLike.created_at.desc())
-        .limit(200)
+        .join(models.User, models.User.id == models.CommentLike.user_id)
+        .filter(
+            models.CommentLike.comment_id == commentId,
+            ~exists().where(
+                or_(
+                    and_(
+                        models.UserBlock.blocker_id == viewer_id,
+                        models.UserBlock.blocked_id == models.CommentLike.user_id,
+                    ),
+                    and_(
+                        models.UserBlock.blocker_id == models.CommentLike.user_id,
+                        models.UserBlock.blocked_id == viewer_id,
+                    ),
+                )
+            ),
+        )
+    )
+    total = query.count()
+    likes = (
+        query.options(contains_eager(models.CommentLike.user))
+        .order_by(models.CommentLike.created_at.desc(), models.CommentLike.id.desc())
+        .limit(LIKE_USERS_LIMIT)
         .all()
     )
 
-    items = []
-    for like in likes:
-        user = like.user
-        if user:
-            items.append(
-                schemas.CommentLikeUserItem(
-                    created_at=like.created_at,
-                    user_handle=user.handle,
-                    user_avatar_url=user.avatar_url,
-                    user_public_sqid=user.public_sqid,
-                )
-            )
+    items = [
+        schemas.CommentLikeUserItem(
+            created_at=like.created_at,
+            user_handle=like.user.handle,
+            user_avatar_url=like.user.avatar_url,
+            user_public_sqid=like.user.public_sqid,
+        )
+        for like in likes
+    ]
 
-    return schemas.CommentLikeUsersResponse(items=items, total=len(items))
+    return schemas.CommentLikeUsersResponse(items=items, total=total)
