@@ -20968,7 +20968,7 @@
     },
     "/v1/pulse": {
       "get": {
-        "description": "Timeline of public member activity from the last 30 days, newest first\n(signed-in members only).\n\nActivity is grouped into cards: one member + one kind + one burst, where\neach event comes within 6 hours of the previous one. Only what the Recent\nfeed would show the caller is included (approval, hiding, deletion,\nblocks, monitored hashtags); anonymous activity never is.",
+        "description": "Timeline of public member activity from the last 30 days, newest first\n(signed-in members only).\n\nActivity is grouped into cards: one member + one kind + one burst, where\neach event comes within 1 hour of the previous one and within 3 hours of\nthe card's first. Only what the Recent feed would show the caller is\nincluded (approval, hiding, deletion, blocks, monitored hashtags);\nanonymous activity never is.",
         "operationId": "get_pulse_v1_pulse_get",
         "parameters": [
           {

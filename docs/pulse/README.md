@@ -14,12 +14,13 @@ endpoint with different rules and stays moderator-only.
 - **The wire contract: `messages/0002-server-pulse-contract-accepted.md`** —
   read it before changing anything here; the app is built against it.
   Extended by `messages/0005-server-pulse-reaction-emoji.md` (`reactions`).
+  Grouping rule changed by `messages/0008-server-pulse-shorter-bursts.md`.
 
 ## Owner decisions (2026-11-25)
 
 | # | Decision |
 |---|---|
-| P1 | **Cards, not events.** One card = one member + one kind + one burst; events join a card while each comes within **6 hours** of the previous one. |
+| P1 | **Cards, not events.** One card = one member + one kind + one burst; events join a card while each comes within **1 hour** of the previous one and within **3 hours** of the card's first event (changed 2026-12-01 from a bare 6-hour gap with no cap, which let an active member's whole day chain into one card; `messages/0008`). |
 | P2 | **Kinds in v1:** `likes`, `posts`, `remixes`, `comments`, `player`, `badge`, `reputation`, `promoted`. **`joined` is left out** (a new account on everyone's landing page is a spam incentive). The app skips unknown kinds, so it can be added without an app release. |
 | P3 | **`player` cards carry the device model only**, never the owner-typed name. One card per device. |
 | P4 | **Signed-in members only**, on the API and on the website. |

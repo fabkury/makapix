@@ -122,25 +122,41 @@ def test_likes_card_carries_the_members_emoji(
     assert other["kind"] == "likes" and len(other["reactions"]) == 1
 
 
-def test_gap_starts_a_new_card_and_chain_extends(
+def test_gap_starts_a_new_card(
     client: TestClient, db: Session, viewer: User, artist: User, fan: User
 ):
-    # Events 5h apart chain into one card (span 10h > 6h); a 7h gap splits.
-    hours = [30, 25, 20, 13, 12]
-    for i, h in enumerate(hours):
+    # Events 40 min apart chain into one card; a 90 min gap (> 1h) splits.
+    minutes = [600, 560, 520, 430, 400]
+    for i, m in enumerate(minutes):
         post = _make_post(db, owner=artist, title=f"p{i}", created_at=_ago(days=40))
-        _react(db, post=post, user=fan, created_at=_ago(hours=h))
+        _react(db, post=post, user=fan, created_at=_ago(minutes=m))
 
     cards = _of(_cards(client, viewer), "likes")
     assert [c["count"] for c in cards] == [2, 3]  # newest card first
     assert [p["title"] for p in cards[0]["posts"]] == ["p4", "p3"]
 
 
+def test_card_span_is_capped(
+    client: TestClient, db: Session, viewer: User, artist: User, fan: User
+):
+    # Events 50 min apart never break the 1h gap, but a card spans at most 3h
+    # from its first event: the fifth (200 min in) starts the next card.
+    minutes = [600, 550, 500, 450, 400, 350]
+    for i, m in enumerate(minutes):
+        post = _make_post(db, owner=artist, title=f"p{i}", created_at=_ago(days=40))
+        _react(db, post=post, user=fan, created_at=_ago(minutes=m))
+
+    cards = _of(_cards(client, viewer), "likes")
+    assert [c["count"] for c in cards] == [2, 4]  # newest card first
+    assert [p["title"] for p in cards[0]["posts"]] == ["p5", "p4"]
+    assert [p["title"] for p in cards[1]["posts"]] == ["p3", "p2", "p1", "p0"]
+
+
 def test_card_id_is_stable_while_the_card_grows(
     client: TestClient, db: Session, viewer: User, artist: User, fan: User
 ):
     first = _make_post(db, owner=artist, title="first", created_at=_ago(days=40))
-    _react(db, post=first, user=fan, created_at=_ago(hours=2))
+    _react(db, post=first, user=fan, created_at=_ago(minutes=50))
     (before,) = _cards(client, viewer)
 
     second = _make_post(db, owner=artist, title="second", created_at=_ago(days=40))
@@ -194,7 +210,9 @@ def test_comments_card(
     client: TestClient, db: Session, viewer: User, artist: User, fan: User
 ):
     post = _make_post(db, owner=artist, title="art", created_at=_ago(days=40))
-    top = _comment(db, post=post, author=fan, body="x" * 200, created_at=_ago(hours=2))
+    top = _comment(
+        db, post=post, author=fan, body="x" * 200, created_at=_ago(minutes=50)
+    )
     for i in range(3):
         _comment(
             db,
@@ -277,7 +295,7 @@ def test_reputation_positive_net_only_and_total_as_of_card(
     client: TestClient, db: Session, viewer: User, fan: User, artist: User
 ):
     # fan: +10 and +5 two days ago (one card), then +20 an hour ago.
-    for delta, when in ((10, _ago(days=2)), (5, _ago(days=2, hours=-1))):
+    for delta, when in ((10, _ago(days=2)), (5, _ago(days=2, minutes=-30))):
         db.add(ReputationHistory(user_id=fan.id, delta=delta, created_at=when))
     db.add(
         ReputationHistory(
@@ -286,7 +304,7 @@ def test_reputation_positive_net_only_and_total_as_of_card(
     )
     fan.reputation = 135
     # artist: nets to zero → no card
-    db.add(ReputationHistory(user_id=artist.id, delta=10, created_at=_ago(hours=2)))
+    db.add(ReputationHistory(user_id=artist.id, delta=10, created_at=_ago(minutes=90)))
     db.add(ReputationHistory(user_id=artist.id, delta=-10, created_at=_ago(hours=1)))
     db.commit()
 

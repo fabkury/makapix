@@ -56,6 +56,23 @@
   64/32/16 px, medallions in the manner of `roots`; the `likes` chip changed
   from 👍 to ⚡ (the Club's symbol for reactions).
 
+## 2026-12-01 — shorter bursts
+
+- The owner found the grouping too strong: the 6-hour rule was a gap between
+  consecutive events with no cap, so a steadily active member chained into
+  one card for a day or more.
+- New rule, all kinds: an event joins a card only within **1 hour** of the
+  previous event (`BURST_GAP`) and within **3 hours** of the card's first
+  event (`MAX_BURST_SPAN`); otherwise it starts a new card. `player` still
+  never groups. Nothing stored, so no migration: cards are rebuilt per request.
+- Known consequence, accepted by the owner: reputation nets over shorter
+  bursts, so a gain can show even though a loss more than an hour later
+  cancelled it.
+- The owner first asked for a 3-hour gap and a 6-hour cap, then settled on
+  1 hour and 3 hours the same day, before anything was deployed.
+- App team told in `messages/0008` (no app change needed; card ids and
+  boundaries shift once).
+
 ## Demo data left on dev (for the app team's testing)
 
 The dev database had no activity newer than August, so Pulse was empty. Four
@@ -79,3 +96,4 @@ dev; three posts were re-timed for the check and put back afterwards.
   colours) in **1.20.0**, built but not released yet; they fill in build
   numbers and dates in that file on release day. Nothing asked of us.
 - `joined` cards, if the owner wants them later (see README, P2).
+- `0008` (shorter bursts) is an FYI; no reply expected.
