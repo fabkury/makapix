@@ -357,9 +357,13 @@ def _ours(resp, ids) -> list[int]:
 def test_post_list_date_sort_uses_listed_at_both_ways(client, trio):
     tag = trio["tag"]
     for sort in ("created_at", "creation_date"):
-        desc = client.get(f"/post?hashtag={tag}&sort={sort}&order=desc")
+        desc = client.get(
+            f"/post?hashtag={tag}&sort={sort}&order=desc", headers=_auth(trio["owner"])
+        )
         assert _ours(desc, trio["ids"]) == trio["desc"]
-        asc = client.get(f"/post?hashtag={tag}&sort={sort}&order=asc")
+        asc = client.get(
+            f"/post?hashtag={tag}&sort={sort}&order=asc", headers=_auth(trio["owner"])
+        )
         assert _ours(asc, trio["ids"]) == trio["desc"][::-1]
 
 
@@ -370,7 +374,7 @@ def test_profile_feed_uses_listed_at(client, trio):
 
 
 def test_recent_feed_uses_listed_at(client, trio):
-    resp = client.get("/post/recent?limit=200")
+    resp = client.get("/post/recent?limit=200", headers=_auth(trio["owner"]))
     assert _ours(resp, trio["ids"]) == trio["desc"]
 
 
@@ -379,7 +383,7 @@ def test_recent_feed_cursor_pages_cover_every_row_once(client, trio):
     cursor = None
     for _ in range(200):
         url = "/post/recent?limit=2" + (f"&cursor={cursor}" if cursor else "")
-        resp = client.get(url)
+        resp = client.get(url, headers=_auth(trio["owner"]))
         seen.extend(_ours(resp, trio["ids"]))
         cursor = resp.json()["next_cursor"]
         if not cursor or len(seen) == 3:
@@ -392,12 +396,16 @@ def test_recent_feed_accepts_pre_deploy_created_at_cursor(client, trio):
     # A cursor minted before the deploy carries created_at; for a non-bumped
     # post that equals listed_at, so it resumes right after that post.
     legacy = encode_cursor(str(newer.id), newer.created_at.isoformat())
-    resp = client.get(f"/post/recent?limit=200&cursor={legacy}")
+    resp = client.get(
+        f"/post/recent?limit=200&cursor={legacy}", headers=_auth(trio["owner"])
+    )
     assert _ours(resp, trio["ids"]) == [older.id]
 
 
 def test_hashtag_feed_uses_listed_at(client, trio):
-    resp = client.get(f"/hashtags/{trio['tag']}/posts?limit=50")
+    resp = client.get(
+        f"/hashtags/{trio['tag']}/posts?limit=50", headers=_auth(trio["owner"])
+    )
     assert _ours(resp, trio["ids"]) == trio["desc"]
 
 
@@ -665,7 +673,7 @@ def test_bumped_post_leads_recent_feed(client, db, vault_tmp):
     _make_post(db, owner=owner, created_at=NOW(), public=True)
 
     _replace_bump(client, owner, post_id, (58, 68, 78, 255))
-    resp = client.get("/post/recent?limit=5")
+    resp = client.get("/post/recent?limit=5", headers=_auth(owner))
     assert resp.json()["items"][0]["id"] == post_id
 
 
@@ -756,7 +764,9 @@ def test_feed_promoted_fields_accepts_promoted_at(client, db):
 
 
 def test_post_schema_promoted_at_null_unless_promoted(client, trio):
-    resp = client.get(f"/post?hashtag={trio['tag']}&sort=created_at")
+    resp = client.get(
+        f"/post?hashtag={trio['tag']}&sort=created_at", headers=_auth(trio["owner"])
+    )
     assert resp.status_code == 200, resp.text
     assert all(item["promoted_at"] is None for item in resp.json()["items"])
 
@@ -769,7 +779,9 @@ def test_post_schema_promoted_at_null_unless_promoted(client, trio):
 
 def test_post_schema_carries_listed_at(client, trio):
     bumped, older, _ = trio["posts"]
-    resp = client.get(f"/post?hashtag={trio['tag']}&sort=created_at")
+    resp = client.get(
+        f"/post?hashtag={trio['tag']}&sort=created_at", headers=_auth(trio["owner"])
+    )
     assert resp.status_code == 200, resp.text
     items = {item["id"]: item for item in resp.json()["items"]}
     assert _iso(items[bumped.id]["listed_at"]) == bumped.listed_at
@@ -779,7 +791,9 @@ def test_post_schema_carries_listed_at(client, trio):
 def test_post_schema_listed_at_tolerates_stale_cache_payload(client, trio):
     from app import schemas
 
-    resp = client.get(f"/post?hashtag={trio['tag']}&sort=created_at")
+    resp = client.get(
+        f"/post?hashtag={trio['tag']}&sort=created_at", headers=_auth(trio["owner"])
+    )
     item = resp.json()["items"][0]
     item.pop("listed_at")  # a page cached before the field existed
     post = schemas.Post(**item)

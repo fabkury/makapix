@@ -416,14 +416,16 @@ class TestMonitoredIntegration:
         self, client: TestClient, db: Session, moderator: User, artist: User
     ):
         post = _make_post(db, owner=artist, title="e1", hashtags=["pixelart"])
-        # Visible to anonymous users before
-        r = client.get("/post")
+        # The site-wide listing is members-only, so "not opted in" is a member
+        plain = _make_user(db, handle_prefix="plain", roles=["user"])
+        # Visible to a member who has not opted in before
+        r = client.get("/post", headers=_auth(plain))
         assert post.id in [p["id"] for p in r.json()["items"]]
 
         _put_mod_hashtags(client, post, moderator, ["nsfw"])
 
-        # Hidden from anonymous users after
-        r = client.get("/post")
+        # Hidden from that member after
+        r = client.get("/post", headers=_auth(plain))
         assert post.id not in [p["id"] for p in r.json()["items"]]
 
         # Visible to an opted-in user

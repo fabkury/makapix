@@ -17510,7 +17510,7 @@
     },
     "/v1/hashtags/{tag}/posts": {
       "get": {
-        "description": "List posts with a specific hashtag.\n\nUses cursor-based pagination for efficient infinite scroll.\nCached for 5 minutes to reduce database load.",
+        "description": "List posts with a specific hashtag.\n\nMembers-only: hashtag feeds require a signed-in caller (401 otherwise).\n\nUses cursor-based pagination for efficient infinite scroll.\nCached for 5 minutes to reduce database load.",
         "operationId": "list_hashtag_posts_v1_hashtags__tag__posts_get",
         "parameters": [
           {
@@ -18303,7 +18303,7 @@
     },
     "/v1/post": {
       "get": {
-        "description": "List posts with filters.\n\n`reacted_by` restricts results to posts the given user (user_key) has\nreacted to — the \"reactions channel\" (docs/mqtt-api has the physical-player\ncounterpart). Only authenticated reactions count, one row per post. With\n`sort=reacted_at` (valid only alongside `reacted_by`) results are ordered\nby when the user reacted.",
+        "description": "List posts with filters.\n\n`reacted_by` restricts results to posts the given user (user_key) has\nreacted to — the \"reactions channel\" (docs/mqtt-api has the physical-player\ncounterpart). Only authenticated reactions count, one row per post. With\n`sort=reacted_at` (valid only alongside `reacted_by`) results are ordered\nby when the user reacted.\n\nMembers-only unless scoped: the site-wide listing is the Recent feed and\nneeds a signed-in caller. Logged-out callers may only list one member's\nposts (`owner_id`), one member's reactions channel (`reacted_by`), or the\nRecommended set (`promoted=true`, without a hashtag — hashtag feeds are\nmembers-only too).",
         "operationId": "list_posts_v1_post_get",
         "parameters": [
           {
@@ -19342,7 +19342,7 @@
     },
     "/v1/post/recent": {
       "get": {
-        "description": "List recent posts (visible only) with infinite scroll support.\n\nReturns recent posts ordered by creation date (newest first).\nUses cursor-based pagination for efficient infinite scroll.\nCached for 2 minutes due to high churn rate.",
+        "description": "List recent posts (visible only) with infinite scroll support.\n\nMembers-only: the Recent feed requires a signed-in caller (401 otherwise).\n\nReturns recent posts ordered by creation date (newest first).\nUses cursor-based pagination for efficient infinite scroll.\nCached for 2 minutes due to high churn rate.",
         "operationId": "list_recent_posts_v1_post_recent_get",
         "parameters": [
           {

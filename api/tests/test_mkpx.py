@@ -515,7 +515,7 @@ def test_feed_payload_has_mkpx_field(client, db, vault_tmp):
     post = _make_post(db, owner)
     _attach(client, db, owner, post)
 
-    r = client.get("/v1/post/recent")
+    r = client.get("/v1/post/recent", headers=_headers(owner))
     assert r.status_code == 200
     items = r.json()["items"]
     match = [p for p in items if p["id"] == post.id]

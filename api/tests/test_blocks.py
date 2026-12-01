@@ -194,11 +194,11 @@ class TestVisibilityFiltering:
         ids = [p["id"] for p in r.json()["items"]]
         assert post.id not in ids  # D10
 
-        # One-way: bob still sees his own post; logged-out unaffected
+        # One-way: bob still sees his own post; the site-wide listing is
+        # members-only, so there is no logged-out view of it
         r2 = client.get("/v1/post", headers=_auth(bob))
         assert post.id in [p["id"] for p in r2.json()["items"]]
-        r3 = client.get("/v1/post")
-        assert post.id in [p["id"] for p in r3.json()["items"]]
+        assert client.get("/v1/post").status_code == 401
 
     def test_user_browse_hides_blocked(self, client, db, alice, bob):
         _block(client, alice, bob)

@@ -76,7 +76,14 @@ Upload a new artwork image.
 
 ### GET /post
 
-List posts with filters. Requires authentication.
+List posts with filters.
+
+**Authentication:** required, except for three scoped listings that also
+answer logged-out callers: `owner_id=` (one member's posts — public
+profiles), `reacted_by=` (one member's reactions channel) and `promoted=true`
+without `hashtag`. Everything else — the site-wide listing, which is the
+Recent feed, and any `hashtag=` listing — returns `401` without a token
+(`docs/members-only-feeds/`).
 
 **Query Parameters:**
 
@@ -131,11 +138,12 @@ List posts with filters. Requires authentication.
 }
 ```
 
-## Recent Posts (Public)
+## Recent Posts
 
 ### GET /post/recent
 
-List recent public posts. No authentication required.
+List recent posts. **Requires authentication** — the Recent feed is
+members-only; a logged-out caller gets `401` (`docs/members-only-feeds/`).
 
 **Query Parameters:**
 

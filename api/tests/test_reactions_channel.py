@@ -531,7 +531,10 @@ class TestListPostsReactedBy:
     ):
         _make_post(db, owner=artist, title="plain")
 
-        response = client.get("/post?sort=reacted_at")
+        response = client.get(
+            "/post?sort=reacted_at",
+            headers={"Authorization": f"Bearer {create_access_token(artist)}"},
+        )
 
         assert response.status_code == 200
 

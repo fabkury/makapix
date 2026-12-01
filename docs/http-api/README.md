@@ -42,7 +42,6 @@ For the browser login flow, the refresh token is an HttpOnly cookie; cross-origi
 
 These endpoints work without authentication:
 
-- `GET /post/recent` - Recent artwork
 - `GET /p/{public_sqid}` - Single artwork by sqid
 - `GET /user/browse` - Browse users
 - `GET /user/u/{public_sqid}` - User profile
@@ -209,7 +208,8 @@ App-facing routes use `/api/v1`. Legacy unversioned aliases remain in the curren
 
 ```bash
 curl -X GET "https://makapix.club/api/v1/post/recent?limit=10" \
-  -H "Accept: application/json"
+  -H "Accept: application/json" \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
 ```
 
 Response:
