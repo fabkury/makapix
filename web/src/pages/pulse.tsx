@@ -22,6 +22,7 @@ interface PulseComment {
   preview: string;
   is_reply: boolean;
   created_at: string;
+  like_count?: number; // absent from an older API
   post: PulsePost;
 }
 
@@ -323,9 +324,19 @@ export default function PulsePage() {
                             className="pixel-art"
                             loading="lazy"
                           />
-                          <span className="pulse-comment-text">
-                            {comment.is_reply && <span className="pulse-muted">↳ </span>}
-                            {comment.preview}
+                          <span className="pulse-comment-body">
+                            <span className="pulse-comment-text">
+                              {comment.is_reply && <span className="pulse-muted">↳ </span>}
+                              {comment.preview}
+                            </span>
+                            {(comment.like_count ?? 0) > 0 && (
+                              <span
+                                className="pulse-comment-likes"
+                                aria-label={`${comment.like_count} ${plural(comment.like_count!, 'like', 'likes')}`}
+                              >
+                                <span aria-hidden="true">❤️ {comment.like_count}</span>
+                              </span>
+                            )}
                           </span>
                         </Link>
                       </li>
@@ -594,6 +605,22 @@ export default function PulsePage() {
           object-fit: contain;
           background: var(--bg-primary);
           border-radius: 3px;
+        }
+
+        /* The bubble, and under it the likes the comment has (if any) */
+        .pulse-comment-body {
+          min-width: 0;
+          display: flex;
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 3px;
+        }
+
+        .pulse-comment-likes {
+          padding-left: 4px;
+          color: var(--text-muted);
+          font-size: 0.7rem;
+          line-height: 1;
         }
 
         /* A speech bubble, its tail corner pointing at the artwork */
