@@ -8,7 +8,7 @@ other members' artworks, and how many members they follow.
 **Convention, everywhere:** an arrow pointing **up (▲)** means *given*
 ("upload"); pointing **down (▼)** means *received* ("download").
 
-**Status:** being built (2026-12-02).
+**Status:** live on prod since 2026-12-02 (PR #320). Awaiting the app team's ack (0003) and app version.
 
 ## Decisions
 
@@ -65,6 +65,26 @@ else changes:
 | `total_views_given` | int \| null | `null` = hidden by the member (S7) |
 | `total_impressions_given` | int \| null | `null` = hidden by the member (S7) |
 
+## Code
+
+- `api/app/services/given_stats.py`: `bump_given` (ingestion),
+  `settle_given` + `reconcile_given` (nightly rollup), `get_given` (read).
+- Hooks: `write_view_event` and `rollup_view_events` in `api/app/tasks.py`.
+- Read side: `api/app/services/user_profile_stats.py`; the privacy mask is in
+  the profile endpoint (`api/app/routers/users.py`), after the cache.
+- Migration `a6d3f0b92c14` (table + zero-start baseline).
+- Tests: `api/tests/test_given_stats.py`.
+- Website: `web/src/components/profile/ProfileStats.tsx` (the row and chip;
+  keyed by profile so it always opens on ▼), `FollowersOverlay` (`mode`),
+  settings copy in `web/src/pages/u/[sqid]/settings.tsx`.
+
+## Not done
+
+- No per-day history of what a member gave, so no "my activity" chart.
+- A drifted counter is corrected only by the nightly run, and only as far as
+  the un-rolled raw events reach; a wrong settled total cannot be rebuilt
+  (the events behind it are gone after 7 days).
+
 ## App
 
 Thread: `messages/` here, `messages/0015-given-stats/` in the app repo.
@@ -73,3 +93,8 @@ Thread: `messages/` here, `messages/0015-given-stats/` in the app repo.
 
 - 2026-12-02: decisions taken; contract sent to the app team (0001) before
   building.
+- 2026-12-02: server and website built, verified on dev (a real view and
+  impressions landed on the member's counters; row checked at 1100 px and
+  360 px), `make check-full` passed, merged (PR #320) and deployed to prod.
+  On prod the migration wrote 7 baseline rows; counters started at 0 and
+  were counting within a minute. Message 0002 sent.

@@ -1,13 +1,14 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { authenticatedFetch, authenticatedPostJson, clearTokens, getModerationConfig } from '../lib/api';
 import CommentActionsDialog from './CommentActionsDialog';
-import { IconMoreHorizontal } from './kit/icons';
+import { IconMoreHorizontal, IconSend, IconX } from './kit/icons';
 import ReportDialog from './ReportDialog';
 import MentionText from './MentionText';
 import MentionTextarea, { useMentionDraft } from './MentionTextarea';
 import { commentMentionSource, type MentionRef } from '../lib/mentions';
-import { MAX_COMMENT_DEPTH, replyParentId, replyPrefill } from '../lib/comments';
+import { MAX_COMMENT_DEPTH, isGuestAuthor, replyParentId, replyPrefill } from '../lib/comments';
 
 interface ReactionTotals {
   totals: Record<string, number>;
@@ -32,6 +33,7 @@ interface Comment {
   created_at: string;
   updated_at: string | null;
   author_handle?: string;
+  author_avatar_url?: string | null;
   author_display_name?: string;
   author_public_sqid?: string | null;
   like_count?: number;
@@ -115,6 +117,26 @@ export default function CommentsAndReactions({
   useEffect(() => {
     loadWidgetData();
   }, [contentType, contentId]);
+
+  // The comment and reply fields start one line tall and grow with their text.
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    rootRef.current
+      ?.querySelectorAll<HTMLTextAreaElement>('textarea.makapix-comment-input')
+      .forEach((el) => {
+        el.style.height = 'auto';
+        // +2: the 1px borders, which scrollHeight leaves out (border-box)
+        el.style.height = `${el.scrollHeight + 2}px`;
+      });
+  }, [commentDraft.text, replyDraft.text, replyingTo]);
+
+  // Enter adds a line; Ctrl/Cmd+Enter posts.
+  const submitOnModEnter = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      e.currentTarget.form?.requestSubmit();
+    }
+  };
 
   const loadWidgetData = async () => {
     // Try combined endpoint for artwork posts
@@ -359,7 +381,7 @@ export default function CommentsAndReactions({
   const canReportComment = (comment: Comment): boolean =>
     moderationEnabled &&
     // not a deleted user's comment, and not one's own
-    !(!comment.author_id && !comment.author_ip) &&
+    !(!comment.author_id && !isGuestAuthor(comment)) &&
     !(currentUserId && comment.author_id === currentUserId);
 
   const toggleReply = (comment: Comment) => {
@@ -379,6 +401,21 @@ export default function CommentsAndReactions({
 
   const actionsComment = comments.find(c => c.id === actionsCommentId) ?? null;
 
+  const renderAvatar = (comment: Comment, kind: 'deleted' | 'guest' | 'member'): JSX.Element => (
+    <span className="makapix-comment-avatar" aria-hidden="true">
+      {kind === 'member' && comment.author_avatar_url ? (
+        <img src={comment.author_avatar_url} alt="" />
+      ) : kind === 'guest' ? (
+        '👤'
+      ) : (
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+          <circle cx="12" cy="7" r="4" />
+        </svg>
+      )}
+    </span>
+  );
+
   const renderComment = (comment: Comment): JSX.Element | null => {
     // Find replies first to check if we should render this comment
     const replies = comments.filter(c => c.parent_id === comment.id);
@@ -392,13 +429,19 @@ export default function CommentsAndReactions({
 
     const isFolded = foldedComments.has(comment.id);
     const isDeleted = isDeletedComment(comment);
-    const isDeletedUser = !comment.author_id && !comment.author_ip;
+    const isDeletedUser = !comment.author_id && !isGuestAuthor(comment);
     const authorName = isDeleted
       ? deletedCommentLabel(comment)
       : isDeletedUser
         ? '[deleted user]'
         : (comment.author_display_name || comment.author_handle || 'Unknown');
-    const isGuest = !isDeleted && !isDeletedUser && !comment.author_id && comment.author_ip !== null;
+    const isGuest = !isDeleted && isGuestAuthor(comment);
+    const profileHref =
+      !isDeleted && !isDeletedUser && !isGuest && comment.author_public_sqid
+        ? `/u/${comment.author_public_sqid}`
+        : null;
+    const avatar = renderAvatar(comment, isDeleted || isDeletedUser ? 'deleted' : isGuest ? 'guest' : 'member');
+    const authorClass = `makapix-comment-author ${isGuest ? 'makapix-guest' : ''} ${isDeleted ? 'deleted' : ''}`;
     // Where a reply to this comment is posted: under it, or — at the deepest
     // level — next to it. The blog has no sibling replies: no button there.
     const replyTo =
@@ -406,119 +449,149 @@ export default function CommentsAndReactions({
 
     return (
       <div key={comment.id} className={`makapix-comment ${isFolded ? 'makapix-folded' : ''}`} data-comment-id={comment.id}>
-        <div className="makapix-comment-header">
-          <button
-            className="makapix-comment-fold-btn"
-            onClick={() => toggleFold(comment.id)}
-            aria-label={isFolded ? 'Unfold comment' : 'Fold comment'}
-          >
-            {isFolded ? '▶' : '▼'}
-          </button>
-          <span className={`makapix-comment-author ${isGuest ? 'makapix-guest' : ''} ${isDeleted ? 'deleted' : ''}`}>
-            {authorName}
-          </span>
-          <span className="makapix-comment-date">{formatDate(comment.created_at)}</span>
-          {comment.hidden_by_mod && (
-            // Only moderators are sent hidden comments
-            <span className="makapix-comment-hidden-tag">hidden</span>
-          )}
-        </div>
-        {!isFolded && (
-          <div className="makapix-comment-content">
-            <div className="makapix-comment-body">
-              {isDeleted
-                ? deletedCommentLabel(comment)
-                : isArtwork
-                  ? <MentionText source={commentMentionSource(comment)} />
-                  : comment.body}
-            </div>
-            {(!isDeleted || (isArtwork && isModerator)) && (
-              <div className="makapix-comment-actions">
-                {!isDeleted && currentUserId && (
-                  <button
-                    className={`makapix-comment-like-btn ${comment.liked_by_me ? 'liked' : ''}`}
-                    onClick={() => handleToggleCommentLike(comment.id, !!comment.liked_by_me)}
-                  >
-                    {comment.liked_by_me ? '\u2764\uFE0F' : '\uD83E\uDD0D'}
-                  </button>
-                )}
-                {!isDeleted && (comment.like_count || 0) > 0 && (
-                  <button
-                    className="makapix-comment-like-count"
-                    onClick={() => isArtwork && setActionsCommentId(comment.id)}
-                    aria-label={`${comment.like_count} ${comment.like_count === 1 ? 'like' : 'likes'}`}
-                  >
-                    {comment.like_count}
-                  </button>
-                )}
-                {!isDeleted && replyTo !== null && (
-                  <button
-                    className="makapix-comment-reply-btn"
-                    onClick={() => toggleReply(comment)}
-                  >
-                    Reply
-                  </button>
-                )}
-                {isArtwork ? (
-                  // Who liked it, Copy, Report, Delete and Mod live in the dialog.
-                  <button
-                    className="makapix-comment-more-btn"
-                    onClick={() => setActionsCommentId(comment.id)}
-                    aria-label="Comment options"
-                    title="Comment options"
-                  >
-                    <IconMoreHorizontal size={18} />
-                  </button>
-                ) : (
-                  <>
-                    {canDeleteComment(comment) && (
-                      <button
-                        className="makapix-comment-delete-btn"
-                        onClick={() => handleDeleteComment(comment.id)}
-                      >
-                        Delete
-                      </button>
-                    )}
-                    {canReportComment(comment) && (
-                      <button
-                        className="makapix-comment-report-btn"
-                        onClick={() => setReportCommentId(comment.id)}
-                      >
-                        Report
-                      </button>
-                    )}
-                  </>
-                )}
-              </div>
-            )}
-            {replyingTo === comment.id && (
-              <form
-                className="makapix-reply-form"
-                onSubmit={(e) => handleSubmitComment(e, replyTo)}
+        <div className="makapix-comment-row">
+          {profileHref ? (
+            <Link href={profileHref} className="makapix-comment-avatar-link" tabIndex={-1} aria-hidden="true">
+              {avatar}
+            </Link>
+          ) : avatar}
+          <div className="makapix-comment-main">
+            <div className="makapix-comment-header">
+              {profileHref ? (
+                <Link href={profileHref} className={authorClass}>{authorName}</Link>
+              ) : (
+                <span className={authorClass}>{authorName}</span>
+              )}
+              <span className="makapix-comment-date" title={new Date(comment.created_at).toLocaleString()}>
+                {formatDate(comment.created_at)}
+              </span>
+              {comment.hidden_by_mod && (
+                // Only moderators are sent hidden comments
+                <span className="makapix-comment-hidden-tag">hidden</span>
+              )}
+              <button
+                className="makapix-comment-fold-btn"
+                onClick={() => toggleFold(comment.id)}
+                aria-label={isFolded ? 'Unfold comment' : 'Fold comment'}
+                aria-expanded={!isFolded}
               >
-                <MentionTextarea
-                  {...replyDraft.bind}
-                  mentions={isArtwork}
-                  postId={isArtwork ? Number(contentId) : null}
-                  className="makapix-comment-input"
-                  placeholder="Write a reply..."
-                  maxLength={2000}
-                />
-                <div className="makapix-reply-actions">
-                  <button type="submit" className="makapix-comment-submit" disabled={!replyDraft.text.trim() || submittingComment}>
-                    {submittingComment ? 'Posting...' : 'Post Reply'}
-                  </button>
-                  <button type="button" className="makapix-reply-cancel" onClick={() => { setReplyingTo(null); replyDraft.reset(); }}>
-                    Cancel
-                  </button>
+                {isFolded ? '▶' : '▼'}
+              </button>
+            </div>
+            {!isFolded && (
+              <>
+                <div className="makapix-comment-body">
+                  {isDeleted
+                    ? deletedCommentLabel(comment)
+                    : isArtwork
+                      ? <MentionText source={commentMentionSource(comment)} />
+                      : comment.body}
                 </div>
-              </form>
+                {(!isDeleted || (isArtwork && isModerator)) && (
+                  <div className="makapix-comment-actions">
+                    {!isDeleted && currentUserId && (
+                      <button
+                        className={`makapix-comment-like-btn ${comment.liked_by_me ? 'liked' : ''}`}
+                        onClick={() => handleToggleCommentLike(comment.id, !!comment.liked_by_me)}
+                        aria-label={comment.liked_by_me ? 'Unlike comment' : 'Like comment'}
+                        aria-pressed={!!comment.liked_by_me}
+                      >
+                        {comment.liked_by_me ? '❤️' : '🤍'}
+                      </button>
+                    )}
+                    {!isDeleted && (comment.like_count || 0) > 0 && (
+                      <button
+                        className="makapix-comment-like-count"
+                        onClick={() => isArtwork && setActionsCommentId(comment.id)}
+                        aria-label={`${comment.like_count} ${comment.like_count === 1 ? 'like' : 'likes'}`}
+                      >
+                        {currentUserId ? comment.like_count : `❤️ ${comment.like_count}`}
+                      </button>
+                    )}
+                    {!isDeleted && replyTo !== null && (
+                      <button
+                        className="makapix-comment-reply-btn"
+                        onClick={() => toggleReply(comment)}
+                      >
+                        Reply
+                      </button>
+                    )}
+                    {isArtwork ? (
+                      // Who liked it, Copy, Report, Delete and Mod live in the dialog.
+                      <button
+                        className="makapix-comment-more-btn"
+                        onClick={() => setActionsCommentId(comment.id)}
+                        aria-label="Comment options"
+                        title="Comment options"
+                      >
+                        <IconMoreHorizontal size={16} />
+                      </button>
+                    ) : (
+                      <>
+                        {canDeleteComment(comment) && (
+                          <button
+                            className="makapix-comment-delete-btn"
+                            onClick={() => handleDeleteComment(comment.id)}
+                          >
+                            Delete
+                          </button>
+                        )}
+                        {canReportComment(comment) && (
+                          <button
+                            className="makapix-comment-report-btn"
+                            onClick={() => setReportCommentId(comment.id)}
+                          >
+                            Report
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
+                {replyingTo === comment.id && (
+                  <form
+                    className="makapix-comment-form makapix-reply-form"
+                    onSubmit={(e) => handleSubmitComment(e, replyTo)}
+                  >
+                    <MentionTextarea
+                      {...replyDraft.bind}
+                      mentions={isArtwork}
+                      postId={isArtwork ? Number(contentId) : null}
+                      className="makapix-comment-input"
+                      placeholder="Write a reply…"
+                      aria-label="Write a reply"
+                      rows={1}
+                      autoFocus
+                      onKeyDown={submitOnModEnter}
+                      maxLength={2000}
+                    />
+                    <button
+                      type="submit"
+                      className="makapix-comment-submit"
+                      disabled={!replyDraft.text.trim() || submittingComment}
+                      aria-label="Post reply"
+                      title="Post reply"
+                    >
+                      <IconSend size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      className="makapix-reply-cancel"
+                      onClick={() => { setReplyingTo(null); replyDraft.reset(); }}
+                      aria-label="Cancel reply"
+                      title="Cancel"
+                    >
+                      <IconX size={16} />
+                    </button>
+                  </form>
+                )}
+              </>
             )}
-            {hasReplies && (
-              <div className="makapix-comment-replies">
-                {replies.map(reply => renderComment(reply)).filter(Boolean)}
-              </div>
-            )}
+          </div>
+        </div>
+        {!isFolded && hasReplies && (
+          <div className="makapix-comment-replies">
+            {replies.map(reply => renderComment(reply)).filter(Boolean)}
           </div>
         )}
       </div>
@@ -529,68 +602,62 @@ export default function CommentsAndReactions({
   const isAuthenticated = !!currentUserId;
 
   return (
-    <div className="makapix-widget">
-      {/* Reactions Section */}
-      <div className="makapix-reactions-section">
-        <h3>Reactions</h3>
-        {loadingReactions && !reactions ? (
-          <div className="makapix-loading">Loading reactions...</div>
-        ) : (
-          <div className="makapix-reaction-picker">
-            {EMOJI_OPTIONS.map(emoji => {
-              const count = reactions?.totals[emoji] || 0;
-              const isActive = reactions?.mine.includes(emoji) || false;
-              return (
-                <button
-                  key={emoji}
-                  className={`makapix-reaction-btn ${isActive ? 'makapix-reaction-btn-active' : ''}`}
-                  onClick={() => toggleReaction(emoji)}
-                  aria-label={`${isActive ? 'Remove' : 'Add'} ${emoji} reaction`}
-                  disabled={loadingReactions}
-                >
-                  {emoji}
-                  {count > 0 && <span className="makapix-reaction-btn-count">{count}</span>}
-                </button>
-              );
-            })}
-          </div>
-        )}
+    <div className="makapix-widget" ref={rootRef}>
+      {/* Reactions */}
+      <div className="makapix-reaction-picker" role="group" aria-label="Reactions">
+        {EMOJI_OPTIONS.map(emoji => {
+          const count = reactions?.totals[emoji] || 0;
+          const isActive = reactions?.mine.includes(emoji) || false;
+          return (
+            <button
+              key={emoji}
+              className={`makapix-reaction-btn ${isActive ? 'makapix-reaction-btn-active' : ''}`}
+              onClick={() => toggleReaction(emoji)}
+              aria-label={`${isActive ? 'Remove' : 'Add'} ${emoji} reaction`}
+              aria-pressed={isActive}
+              disabled={loadingReactions}
+            >
+              {emoji}
+              {count > 0 && <span className="makapix-reaction-btn-count">{count}</span>}
+            </button>
+          );
+        })}
       </div>
 
-      {/* Comments Section */}
-      <div className="makapix-comments-section">
-        <h3>Comments</h3>
-        
-        {/* Comment Form */}
-        <form className="makapix-comment-form" onSubmit={(e) => handleSubmitComment(e, null)}>
-          <MentionTextarea
-            {...commentDraft.bind}
-            mentions={isArtwork}
-            postId={isArtwork ? Number(contentId) : null}
-            className="makapix-comment-input"
-            placeholder={`Add a comment... ${isAuthenticated ? '' : '(posting as guest)'}`}
-            maxLength={2000}
-          />
-          <button
-            type="submit"
-            className="makapix-comment-submit"
-            disabled={!commentDraft.text.trim() || submittingComment}
-          >
-            {submittingComment ? 'Posting...' : 'Post Comment'}
-          </button>
-        </form>
+      {/* Comment form */}
+      <form className="makapix-comment-form" onSubmit={(e) => handleSubmitComment(e, null)}>
+        <MentionTextarea
+          {...commentDraft.bind}
+          mentions={isArtwork}
+          postId={isArtwork ? Number(contentId) : null}
+          className="makapix-comment-input"
+          placeholder={isAuthenticated ? 'Add a comment…' : 'Add a comment as guest…'}
+          aria-label="Add a comment"
+          rows={1}
+          onKeyDown={submitOnModEnter}
+          maxLength={2000}
+        />
+        <button
+          type="submit"
+          className="makapix-comment-submit"
+          disabled={!commentDraft.text.trim() || submittingComment}
+          aria-label="Post comment"
+          title="Post comment"
+        >
+          <IconSend size={16} />
+        </button>
+      </form>
 
-        {/* Comments List */}
-        {loadingComments ? (
-          <div className="makapix-loading">Loading comments...</div>
-        ) : topLevelComments.length === 0 ? (
-          <div className="makapix-no-comments">No comments yet. Be the first to comment!</div>
-        ) : (
-          <div className="makapix-comments-list">
-            {topLevelComments.map(comment => renderComment(comment))}
-          </div>
-        )}
-      </div>
+      {/* Comments list */}
+      {loadingComments ? (
+        <div className="makapix-loading">Loading comments…</div>
+      ) : topLevelComments.length === 0 ? (
+        <div className="makapix-no-comments">No comments yet. Be the first to comment!</div>
+      ) : (
+        <div className="makapix-comments-list">
+          {topLevelComments.map(comment => renderComment(comment))}
+        </div>
+      )}
 
       <CommentActionsDialog
         comment={actionsComment}
@@ -612,65 +679,42 @@ export default function CommentsAndReactions({
         onClose={() => setReportCommentId(null)}
       />
 
+      {/* Compact, boxless layout: the post page renders this inside its info
+          panel, so nothing here draws a card of its own. */}
       <style jsx global>{`
         .makapix-widget {
-          font-family: 'Noto Sans', 'Open Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
           display: flex;
           flex-direction: column;
+          font-size: 0.9rem;
         }
 
-        .makapix-widget > * + * {
-          margin-top: 24px;
-        }
-        
-        .makapix-reactions-section,
-        .makapix-comments-section {
-          background: transparent;
-        }
-        
-        .makapix-widget h3 {
-          font-size: 1rem;
-          font-weight: 600;
-          margin: 0 0 16px 0;
-          color: #e8e8f0;
-          letter-spacing: 0.02em;
-        }
-        
         .makapix-reaction-picker {
           display: flex;
           flex-wrap: wrap;
-          margin: -4px;
+          margin: -3px;
         }
 
-        .makapix-reaction-picker > * {
-          margin: 4px;
-        }
-        
         .makapix-reaction-btn {
-          position: relative;
-          padding: 10px 14px;
-          font-size: 1.25rem;
-          background: #1a1a24;
-          border: 2px solid #252530;
-          border-radius: 10px;
+          display: inline-flex;
+          align-items: center;
+          margin: 3px;
+          padding: 4px 10px;
+          font-size: 1.05rem;
+          line-height: 1.3;
+          background: var(--bg-tertiary);
+          border: 1px solid transparent;
+          border-radius: 999px;
           cursor: pointer;
-          transition: all 0.15s ease;
+          transition: border-color 0.15s ease, background 0.15s ease;
         }
-        
-        .makapix-reaction-btn:hover {
-          border-color: #00d4ff;
-          transform: scale(1.1);
+
+        .makapix-reaction-btn:hover:not(:disabled) {
+          border-color: var(--accent-cyan);
         }
-        
+
         .makapix-reaction-btn-active {
           background: rgba(0, 212, 255, 0.15);
-          border-color: #00d4ff;
-          box-shadow: 0 0 12px rgba(0, 212, 255, 0.3);
-        }
-        
-        .makapix-reaction-btn-active:hover {
-          border-color: #00d4ff;
-          box-shadow: 0 0 16px rgba(0, 212, 255, 0.5);
+          border-color: var(--accent-cyan);
         }
 
         .makapix-reaction-btn:disabled {
@@ -678,322 +722,279 @@ export default function CommentsAndReactions({
           cursor: not-allowed;
         }
 
-        .makapix-reaction-btn:disabled:hover {
-          transform: none;
-          border-color: #252530;
-          box-shadow: none;
-        }
-        
         .makapix-reaction-btn-count {
-          position: absolute;
-          bottom: -4px;
-          right: -4px;
-          background: #00d4ff;
-          color: #1a1a24;
-          font-size: 0.7rem;
-          font-weight: 700;
-          padding: 2px 6px;
-          border-radius: 10px;
-          min-width: 18px;
-          text-align: center;
-          line-height: 1.2;
-          box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+          margin-left: 6px;
+          font-size: 0.8rem;
+          font-weight: 600;
+          color: var(--text-secondary);
         }
-        
-        .makapix-comment-form,
-        .makapix-reply-form {
-          margin-bottom: 20px;
+
+        .makapix-reaction-btn-active .makapix-reaction-btn-count {
+          color: var(--accent-cyan);
         }
-        
+
+        .makapix-comment-form {
+          display: flex;
+          align-items: flex-end;
+          margin-top: 12px;
+        }
+
+        .makapix-comment-form .mention-composer {
+          flex: 1;
+          min-width: 0;
+        }
+
         .makapix-comment-input {
+          display: block;
+          flex: 1;
+          min-width: 0;
           width: 100%;
-          padding: 14px 16px;
-          background: #1a1a24;
-          border: 1px solid #252530;
-          border-radius: 10px;
+          height: 36px;
+          min-height: 36px;
+          max-height: 160px;
+          padding: 7px 12px;
+          background: var(--bg-tertiary);
+          border: 1px solid transparent;
+          border-radius: 8px;
           font-family: inherit;
-          font-size: 0.95rem;
-          color: #e8e8f0;
-          resize: vertical;
-          min-height: 80px;
+          font-size: 0.9rem;
+          line-height: 20px;
+          color: var(--text-primary);
+          resize: none;
           box-sizing: border-box;
-          transition: border-color 0.15s ease, box-shadow 0.15s ease;
+          transition: border-color 0.15s ease;
         }
-        
+
         .makapix-comment-input::placeholder {
-          color: #6a6a80;
+          color: var(--text-muted);
         }
-        
+
         .makapix-comment-input:focus {
           outline: none;
-          border-color: #00d4ff;
-          box-shadow: 0 0 0 3px rgba(0, 212, 255, 0.15);
+          border-color: var(--accent-cyan);
         }
-        
-        .makapix-comment-submit {
-          margin-top: 10px;
-          padding: 12px 24px;
-          background: #00d4ff;
-          color: #fff;
+
+        .makapix-comment-submit,
+        .makapix-reply-cancel {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+          width: 36px;
+          height: 36px;
+          margin-left: 6px;
+          padding: 0;
           border: none;
-          border-radius: 10px;
-          font-size: 0.95rem;
-          font-weight: 600;
+          border-radius: 8px;
           cursor: pointer;
-          transition: all 0.15s ease;
+          transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease;
         }
-        
-        .makapix-comment-submit:hover:not(:disabled) {
-          transform: translateY(-1px);
+
+        .makapix-comment-submit {
+          background: var(--accent-cyan);
+          color: #0e0f13;
         }
 
         .makapix-comment-submit:disabled {
-          opacity: 0.5;
+          background: var(--bg-tertiary);
+          color: var(--text-muted);
           cursor: not-allowed;
         }
-        
+
         .makapix-reply-cancel {
-          margin-top: 10px;
-          padding: 12px 24px;
-          background: #1a1a24;
-          color: #a0a0b8;
-          border: 1px solid #252530;
-          border-radius: 10px;
-          font-size: 0.95rem;
-          font-weight: 600;
-          cursor: pointer;
-          transition: all 0.15s ease;
-          margin-left: 8px;
-        }
-        
-        .makapix-reply-cancel:hover {
-          background: #252530;
-          color: #e8e8f0;
-        }
-        
-        .makapix-reply-actions {
-          display: flex;
+          background: transparent;
+          color: var(--text-muted);
         }
 
-        .makapix-reply-actions > * + * {
-          margin-left: 8px;
+        .makapix-reply-cancel:hover {
+          background: var(--bg-tertiary);
+          color: var(--text-primary);
         }
-        
+
+        .makapix-reply-form {
+          margin-top: 6px;
+        }
+
+        .makapix-comments-list {
+          margin-top: 6px;
+        }
+
         .makapix-comment {
-          padding: 16px;
-          border: 1px solid rgba(255, 255, 255, 0.05);
-          border-radius: 12px;
-          margin-bottom: 12px;
-          background: #16161f;
+          margin-top: 10px;
         }
-        
+
+        .makapix-comment-row {
+          display: flex;
+          align-items: flex-start;
+        }
+
+        .makapix-comment-avatar-link {
+          flex-shrink: 0;
+        }
+
+        .makapix-comment-avatar {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+          width: 24px;
+          height: 24px;
+          margin-right: 8px;
+          border-radius: 4px;
+          overflow: hidden;
+          background: var(--bg-tertiary);
+          color: var(--text-muted);
+          font-size: 13px;
+          line-height: 1;
+        }
+
+        .makapix-comment-avatar img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          image-rendering: pixelated;
+        }
+
+        .makapix-comment-main {
+          flex: 1;
+          min-width: 0;
+        }
+
         .makapix-comment-header {
           display: flex;
-          align-items: center;
-          margin-bottom: 10px;
+          align-items: baseline;
+          min-height: 24px;
+          line-height: 24px;
         }
 
-        .makapix-comment-header > * + * {
-          margin-left: 10px;
-        }
-        
-        .makapix-comment-fold-btn {
-          padding: 4px 8px;
-          background: transparent;
-          border: none;
-          color: #6a6a80;
-          font-size: 0.75rem;
-          cursor: pointer;
-          line-height: 1;
-          min-width: 24px;
-          text-align: center;
-          transition: color 0.15s ease;
-          border-radius: 4px;
-        }
-        
-        .makapix-comment-fold-btn:hover {
-          color: #00d4ff;
-          background: rgba(0, 212, 255, 0.1);
-        }
-        
-        .makapix-comment-content {
-          /* Content wrapper - hidden when comment is folded */
-        }
-        
-        .makapix-comment.makapix-folded .makapix-comment-content {
-          display: none;
-        }
-        
         .makapix-comment-author {
-          font-weight: 600;
-          color: #00d4ff;
-        }
-        
-        .makapix-comment-author.makapix-guest {
-          color: #6a6a80;
-          font-style: italic;
-        }
-
-        .makapix-comment-author.deleted {
-          color: #6a6a80;
-          font-style: italic;
-        }
-        
-        .makapix-comment-date {
-          font-size: 0.8rem;
-          color: #6a6a80;
-          margin-left: auto;
-        }
-        
-        .makapix-comment-body {
-          color: #a0a0b8;
-          line-height: 1.6;
-          margin-bottom: 10px;
-          white-space: pre-wrap;
-          word-wrap: break-word;
-        }
-        
-        .makapix-comment-reply-btn {
-          padding: 6px 14px;
-          background: transparent;
-          color: #00d4ff;
-          border: none;
+          min-width: 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
           font-size: 0.85rem;
           font-weight: 600;
-          cursor: pointer;
-          border-radius: 6px;
-          transition: all 0.15s ease;
-        }
-        
-        .makapix-comment-reply-btn:hover {
-          background: rgba(0, 212, 255, 0.1);
-          color: #c77aff;
-        }
-        
-        .makapix-comment-actions {
-          display: flex;
-          margin-top: 10px;
+          color: var(--accent-cyan);
+          text-decoration: none;
         }
 
-        .makapix-comment-actions > * + * {
-          margin-left: 8px;
-        }
-        
-        .makapix-comment-delete-btn {
-          padding: 6px 14px;
-          background: transparent;
-          color: #ef4444;
-          border: none;
-          font-size: 0.85rem;
-          font-weight: 600;
-          cursor: pointer;
-          border-radius: 6px;
-          transition: all 0.15s ease;
-        }
-        
-        .makapix-comment-delete-btn:hover {
-          background: rgba(239, 68, 68, 0.1);
-          color: #f87171;
-        }
-
-        .makapix-comment-report-btn {
-          padding: 6px 14px;
-          background: transparent;
-          color: #8b93a7;
-          border: none;
-          font-size: 0.85rem;
-          font-weight: 600;
-          cursor: pointer;
-          border-radius: 6px;
-          transition: all 0.15s ease;
-        }
-
-        .makapix-comment-report-btn:hover {
-          background: rgba(139, 147, 167, 0.12);
-          color: #b0b7c8;
-        }
-
-        .makapix-comment-more-btn {
-          display: inline-flex;
-          align-items: center;
-          padding: 4px 8px;
-          background: transparent;
-          color: #8b93a7;
-          border: none;
-          cursor: pointer;
-          border-radius: 6px;
-          transition: all 0.15s ease;
-        }
-
-        .makapix-comment-more-btn:hover {
-          background: rgba(139, 147, 167, 0.12);
-          color: #e8e8f0;
-        }
-
-        .makapix-comment-hidden-tag {
-          margin-left: 8px;
-          padding: 1px 6px;
-          border: 1px solid #8b93a7;
-          border-radius: 6px;
-          color: #8b93a7;
-          font-size: 0.7rem;
-        }
-
-        .makapix-comment-like-btn {
-          padding: 4px 8px;
-          background: transparent;
-          border: none;
-          font-size: 1rem;
-          cursor: pointer;
-          border-radius: 6px;
-          transition: all 0.15s ease;
-          line-height: 1;
-        }
-
-        .makapix-comment-like-btn:hover {
-          background: rgba(0, 212, 255, 0.1);
-          transform: scale(1.15);
-        }
-
-        .makapix-comment-like-btn.liked {
-          transform: scale(1.1);
-        }
-
-        .makapix-comment-like-count {
-          padding: 4px 6px;
-          background: transparent;
-          border: none;
-          color: #00d4ff;
-          font-size: 0.8rem;
-          font-weight: 600;
-          cursor: pointer;
-          border-radius: 6px;
-          transition: all 0.15s ease;
-        }
-
-        .makapix-comment-like-count:hover {
-          background: rgba(0, 212, 255, 0.1);
+        a.makapix-comment-author:hover {
           text-decoration: underline;
         }
 
-        .makapix-comment-replies {
-          margin-left: 24px;
-          margin-top: 12px;
-          padding-left: 16px;
-          border-left: 2px solid rgba(0, 212, 255, 0.2);
+        .makapix-comment-author.makapix-guest,
+        .makapix-comment-author.deleted {
+          color: var(--text-muted);
+          font-style: italic;
         }
-        
+
+        .makapix-comment-date {
+          flex-shrink: 0;
+          margin-left: 6px;
+          font-size: 0.75rem;
+          color: var(--text-muted);
+        }
+
+        .makapix-comment-date::before {
+          content: '·';
+          margin-right: 6px;
+        }
+
+        .makapix-comment-hidden-tag {
+          flex-shrink: 0;
+          margin-left: 6px;
+          padding: 0 5px;
+          border: 1px solid var(--text-muted);
+          border-radius: 4px;
+          color: var(--text-muted);
+          font-size: 0.7rem;
+          line-height: 1.4;
+        }
+
+        .makapix-comment-fold-btn {
+          flex-shrink: 0;
+          margin-left: auto;
+          padding: 0 6px;
+          background: transparent;
+          border: none;
+          color: var(--text-muted);
+          font-size: 0.6rem;
+          line-height: 24px;
+          cursor: pointer;
+          border-radius: 4px;
+          opacity: 0.6;
+          transition: color 0.15s ease, opacity 0.15s ease;
+        }
+
+        .makapix-comment-fold-btn:hover,
+        .makapix-folded .makapix-comment-fold-btn {
+          color: var(--accent-cyan);
+          opacity: 1;
+        }
+
+        .makapix-comment-body {
+          color: var(--text-secondary);
+          line-height: 1.45;
+          white-space: pre-wrap;
+          overflow-wrap: anywhere;
+        }
+
+        .makapix-comment-actions {
+          display: flex;
+          align-items: center;
+          margin: 2px 0 0 -6px;
+        }
+
+        .makapix-comment-actions button {
+          display: inline-flex;
+          align-items: center;
+          height: 24px;
+          padding: 0 6px;
+          background: transparent;
+          border: none;
+          border-radius: 4px;
+          font-size: 0.78rem;
+          font-weight: 600;
+          line-height: 1;
+          color: var(--text-muted);
+          cursor: pointer;
+          transition: background 0.15s ease, color 0.15s ease;
+        }
+
+        .makapix-comment-actions button:hover {
+          background: var(--bg-tertiary);
+          color: var(--text-primary);
+        }
+
+        .makapix-comment-actions .makapix-comment-like-btn {
+          font-size: 0.85rem;
+        }
+
+        .makapix-comment-actions .makapix-comment-like-count {
+          margin-left: -4px;
+          padding-left: 2px;
+          color: var(--accent-cyan);
+        }
+
+        .makapix-comment-actions .makapix-comment-delete-btn {
+          color: #ef4444;
+        }
+
+        /* Each reply level costs 14px of width: a thin thread line, no box. */
+        .makapix-comment-replies {
+          margin-left: 4px;
+          padding-left: 8px;
+          border-left: 2px solid rgba(255, 255, 255, 0.08);
+        }
+
         .makapix-no-comments,
         .makapix-loading {
-          color: #6a6a80;
+          margin-top: 10px;
+          color: var(--text-muted);
+          font-size: 0.85rem;
           font-style: italic;
-          text-align: center;
-          padding: 24px;
-          background: #16161f;
-          border-radius: 12px;
         }
       `}</style>
     </div>
   );
 }
-

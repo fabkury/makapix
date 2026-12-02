@@ -1919,16 +1919,18 @@ export default function PostPage() {
                 </div>
               </div>
             )}
-          </div>
 
-          <div className="widget-section">
-            <CommentsAndReactions
-              contentType="artwork"
-              contentId={post.id}
-              API_BASE_URL={API_BASE_URL}
-              currentUserId={currentUser?.id || null}
-              isModerator={isModerator}
-            />
+            {/* Reactions and comments: part of the same panel, set off by a
+                hairline only */}
+            <div className="post-discussion">
+              <CommentsAndReactions
+                contentType="artwork"
+                contentId={post.id}
+                API_BASE_URL={API_BASE_URL}
+                currentUserId={currentUser?.id || null}
+                isModerator={isModerator}
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -2811,15 +2813,10 @@ export default function PostPage() {
           color: #3b82f6;
         }
 
-        .widget-section {
-          background: var(--bg-secondary);
-          border-radius: 12px;
-          padding: 24px;
-        }
-
-        /* Ensure widget inherits dark theme properly */
-        .widget-section :global(.makapix-widget) {
-          background: transparent;
+        .post-discussion {
+          margin-top: 16px;
+          padding-top: 16px;
+          border-top: 1px solid rgba(255, 255, 255, 0.05);
         }
 
         @media (max-width: 640px) {
@@ -2829,8 +2826,8 @@ export default function PostPage() {
         }
 
         /* Below the .post-container max-width, pull the PBS out to the
-           viewport edges and square its corners. Artwork above and the
-           comments widget below intentionally keep their side padding. */
+           viewport edges and square its corners (reactions and comments are
+           inside it). The artwork above intentionally keeps its side padding. */
         @media (max-width: 512px) {
           .post-info {
             margin-left: -16px;
