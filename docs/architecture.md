@@ -203,12 +203,11 @@ Key tables:
 | Table | Purpose |
 |-------|---------|
 | `user` | User accounts |
-| `post` | Artwork and playlists |
+| `post` | Artwork posts |
 | `reaction` | Emoji reactions |
 | `comment` | Comments on posts |
 | `follow` | User follows |
 | `player` | Physical devices |
-| `playlist` | Curated collections |
 | `playset` | Device configurations |
 
 ### Vault Structure

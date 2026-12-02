@@ -241,7 +241,7 @@ Fetch posts with filtering and pagination.
 }
 ```
 
-`posts[]` is a discriminated union on `kind`:
+Each item of `posts[]` carries a `kind`:
 
 **Artwork payload:** mandatory: `post_id`, `kind="artwork"`, `created_at`,
 `storage_key`, `art_url`, `storage_shard`, `native_format`. Optional (only when
@@ -249,8 +249,8 @@ named in `include_fields`): `owner_handle`, `metadata_modified_at`,
 `artwork_modified_at`, `width`, `height`, `frame_count`, `dwell_time_ms`,
 `transparency_actual`, `alpha_actual`.
 
-**Playlist payload:** `post_id`, `kind="playlist"`, `owner_handle`,
-`created_at`, `metadata_modified_at`, `total_artworks`, `dwell_time_ms`.
+`"artwork"` is the only kind sent today. `"playlist"` is reserved for possible
+future use; skip any post whose `kind` you do not recognize.
 
 **Errors**
 

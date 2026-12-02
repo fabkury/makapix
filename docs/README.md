@@ -51,7 +51,6 @@ REST endpoints for web and mobile clients.
 | [Posts](http-api/posts.md) | Artwork upload, listing, and management |
 | [Users](http-api/users.md) | Profiles, follows, and highlights |
 | [Reactions](http-api/reactions.md) | Emoji reactions and comments |
-| [Playlists](http-api/playlists.md) | Curated artwork collections |
 | [Player RPC](http-api/player-rpc.md) | Artwork queries, reactions, and view reporting over HTTPS |
 | [Notifications](http-api/notifications.md) | HTTP notification history and live Server-Sent Events |
 | [Player](http-api/player.md) | Device management and commands |

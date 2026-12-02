@@ -164,7 +164,6 @@ Content-Type: application/json
 | [Posts](posts.md) | Artwork upload, listing, management |
 | [Users](users.md) | Profiles, follows, highlights |
 | [Reactions](reactions.md) | Emoji reactions and comments |
-| [Playlists](playlists.md) | Curated artwork collections |
 | [Notifications](notifications.md) | Social notification inbox and SSE stream |
 | [Player](player.md) | Device management and commands |
 | [Player RPC](player-rpc.md) | HTTPS query/reaction/view protocol for player devices |

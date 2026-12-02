@@ -277,7 +277,7 @@ artwork posts.
 **Response (200):** Updated post object (including `mod_hashtags`)
 
 **Errors** (`/v1` envelope, branch on `error.code`): 401 `unauthorized`,
-403 `forbidden`, 404 `not_found` (missing, playlist, or soft-deleted post),
+403 `forbidden`, 404 `not_found` (missing or soft-deleted post),
 422 `validation_error` (>16 tags after normalization or a tag >64 chars).
 
 Changes are audit-logged (`update_mod_hashtags`) and notify the artist

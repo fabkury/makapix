@@ -60,7 +60,7 @@ export default function DeleteAccountPage() {
 
           <p>
             Account deletion removes your artwork and its files (including layers files),
-            comments, reactions, playlists, follows, notifications, registered player
+            comments, reactions, follows, notifications, registered player
             devices, sign-in identities (including GitHub links), avatar, email address,
             and the account itself.
           </p>
