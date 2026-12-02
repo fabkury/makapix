@@ -640,50 +640,6 @@ class AutoApprovalResponse(BaseModel):
 
 
 # ============================================================================
-# PLAYLIST SCHEMAS
-# ============================================================================
-
-
-class Playlist(BaseModel):
-    """Playlist of posts."""
-
-    id: UUID
-    owner_id: int
-    title: str
-    description: str | None = None
-    post_ids: list[int] = []  # Changed from UUID to int
-    visible: bool
-    hidden_by_user: bool
-    hidden_by_mod: bool
-    created_at: datetime
-    updated_at: datetime | None = None
-
-    model_config = ConfigDict(from_attributes=True)
-
-
-class PlaylistCreate(BaseModel):
-    """Create playlist request."""
-
-    # 128 to match the Post.title column a playlist is stored in (a >128 title
-    # previously passed schema validation then failed at the DB).
-    title: str = Field(..., min_length=1, max_length=128)
-    description: str | None = Field(None, max_length=1000)
-    post_ids: list[int] = Field(
-        default_factory=list, max_length=100
-    )  # Changed from UUID to int
-
-
-class PlaylistUpdate(BaseModel):
-    """Update playlist request."""
-
-    title: str | None = Field(None, min_length=1, max_length=128)
-    description: str | None = Field(None, max_length=1000)
-    post_ids: list[int] | None = Field(None, max_length=100)  # Changed from UUID to int
-    hidden_by_user: bool | None = None
-    hidden_by_mod: bool | None = None
-
-
-# ============================================================================
 # COMMENT SCHEMAS
 # ============================================================================
 
@@ -2087,17 +2043,10 @@ class SearchResultPost(BaseModel):
     post: Post
 
 
-class SearchResultPlaylist(BaseModel):
-    """Search result: playlist."""
-
-    type: Literal["playlists"] = "playlists"
-    playlist: Playlist
-
-
 class SearchResults(BaseModel):
     """Mixed search results."""
 
-    items: list[SearchResultUser | SearchResultPost | SearchResultPlaylist]
+    items: list[SearchResultUser | SearchResultPost]
     next_cursor: str | None = None
 
 
@@ -2783,7 +2732,7 @@ class ReactedPostItem(BaseModel):
     public_visibility: bool
     hidden_by_user: bool
     hidden_by_mod: bool
-    kind: str  # "artwork" | "playlist"
+    kind: str  # always "artwork" today
 
 
 class ReactedPostsResponse(BaseModel):

@@ -74,8 +74,8 @@ def test_writer_census():
                 hits.append((py.relative_to(app_dir).as_posix(), lineno, stripped))
 
     def is_allowed(path, line):
-        # The SQLAlchemy column definition and no-artwork rows (playlists).
-        if "Column(" in line or "art_url=None" in line:
+        # The SQLAlchemy column definition.
+        if "Column(" in line:
             return True
         if path == "routers/posts.py":
             return (

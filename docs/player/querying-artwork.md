@@ -234,7 +234,7 @@ This returns only posts where the original upload was PNG. Posts with a PNG conv
 | `alpha_actual` | boolean | Image has semi-transparent pixels |
 | `file_format` | string | `"png"`, `"gif"`, `"webp"`, `"bmp"` (any variant) |
 | `native_file_format` | string | `"png"`, `"gif"`, `"webp"`, `"bmp"` (native only) |
-| `kind` | string | `"artwork"` or `"playlist"` |
+| `kind` | string | `"artwork"` (`"playlist"` is reserved and matches nothing today) |
 
 ### Operators
 

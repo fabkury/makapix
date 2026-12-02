@@ -288,9 +288,9 @@ def test_attach_requires_auth_and_ownership(client, db, vault_tmp):
     assert r.status_code == 403
 
 
-def test_attach_playlist_post_404(client, db, vault_tmp):
+def test_attach_non_artwork_post_404(client, db, vault_tmp):
     owner = _make_user(db)
-    post = _make_post(db, owner, kind="playlist")
+    post = _make_post(db, owner, kind="other")
     r = client.post(
         f"/v1/post/{post.id}/mkpx",
         files={"mkpx": ("f.mkpx", make_mkpx_bytes())},

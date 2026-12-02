@@ -224,14 +224,14 @@ class TestModHashtagsPut:
         assert body["hashtags"] == ["art"]
         assert body["mod_hashtags"] == []
 
-    def test_playlist_and_deleted_are_404(
+    def test_non_artwork_and_deleted_are_404(
         self, client: TestClient, db: Session, moderator: User, artist: User
     ):
-        playlist = _make_post(db, owner=artist, title="pl", kind="playlist")
-        r = _put_mod_hashtags(client, playlist, moderator, ["x"])
+        other = _make_post(db, owner=artist, title="other", kind="other")
+        r = _put_mod_hashtags(client, other, moderator, ["x"])
         assert r.status_code == 404
-        db.refresh(playlist)
-        assert playlist.mod_hashtags == []
+        db.refresh(other)
+        assert other.mod_hashtags == []
 
         deleted = _make_post(db, owner=artist, title="del", deleted_by_user=True)
         r = _put_mod_hashtags(client, deleted, moderator, ["x"])

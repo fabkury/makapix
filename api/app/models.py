@@ -220,7 +220,6 @@ class User(Base):
         back_populates="author",
         foreign_keys="BlogPostComment.author_id",
     )
-    playlists = relationship("Playlist", back_populates="owner")
     players = relationship(
         "Player", back_populates="owner", cascade="all, delete-orphan"
     )
@@ -419,8 +418,9 @@ class Post(Base):
     public_sqid = Column(
         String(16), unique=True, nullable=True, index=True
     )  # Sqids-encoded public ID (set after insert)
-    # "artwork" posts contain an artwork asset; "playlist" posts contain ordered references
-    # to other posts via playlist_items.
+    # Always "artwork" today. The column and the `kind == "artwork"` filters across
+    # the code are kept as the hook for a future second kind of post; "playlist"
+    # was one and was removed 2026-12 (docs/remove-playlists/).
     kind = Column(String(20), nullable=False, default="artwork")
     owner_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
 
@@ -433,7 +433,7 @@ class Post(Base):
     mod_hashtags = Column(ARRAY(String), nullable=False, default=list)
 
     # Art metadata
-    # NOTE: These are nullable to allow kind="playlist" rows in this table.
+    # NOTE: These are nullable for a possible future non-artwork kind of post.
     # DEPRECATED: art_url will be retired in favor of storage_shard. New code should use
     # vault.get_artwork_url(storage_key, extension, storage_shard=storage_shard)
     art_url = Column(String(1000), nullable=True)
@@ -723,52 +723,6 @@ class PostFile(Base):
     )
 
 
-class PlaylistPost(Base):
-    """Playlist post marker table (1:1 with posts rows where kind='playlist')."""
-
-    __tablename__ = "playlist_posts"
-
-    post_id = Column(
-        Integer, ForeignKey("posts.id", ondelete="CASCADE"), primary_key=True
-    )
-    legacy_playlist_id = Column(
-        UUID(as_uuid=True), unique=True, nullable=True, index=True
-    )
-
-    # Relationships
-    post = relationship("Post", backref="playlist_post", foreign_keys=[post_id])
-
-
-class PlaylistItem(Base):
-    """Ordered playlist items referencing artwork posts (and optionally dwell overrides)."""
-
-    __tablename__ = "playlist_items"
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    playlist_post_id = Column(
-        Integer, ForeignKey("posts.id", ondelete="CASCADE"), nullable=False, index=True
-    )
-    artwork_post_id = Column(
-        Integer, ForeignKey("posts.id", ondelete="CASCADE"), nullable=False, index=True
-    )
-    position = Column(Integer, nullable=False)
-    dwell_time_ms = Column(Integer, nullable=False, default=30000)
-    created_at = Column(
-        DateTime(timezone=True), nullable=False, server_default=func.now(), index=True
-    )
-
-    # Relationships
-    playlist_post = relationship("Post", foreign_keys=[playlist_post_id])
-    artwork_post = relationship("Post", foreign_keys=[artwork_post_id])
-
-    __table_args__ = (
-        UniqueConstraint(
-            "playlist_post_id", "position", name="uq_playlist_items_playlist_position"
-        ),
-        Index("ix_playlist_items_playlist_position", playlist_post_id, position),
-    )
-
-
 class Comment(Base):
     """Comment on a post, supporting two-level nesting."""
 
@@ -811,38 +765,6 @@ class Comment(Base):
     )
 
     __table_args__ = (Index("ix_comments_post_created", post_id, created_at.desc()),)
-
-
-class Playlist(Base):
-    """Curated collection of posts."""
-
-    __tablename__ = "playlists"
-
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
-    owner_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
-
-    title = Column(String(200), nullable=False)
-    description = Column(Text, nullable=True)
-    post_ids = Column(ARRAY(Integer), nullable=False, default=list)
-
-    # Visibility
-    visible = Column(Boolean, nullable=False, default=True, index=True)
-    hidden_by_user = Column(Boolean, nullable=False, default=False)
-    hidden_by_mod = Column(Boolean, nullable=False, default=False, index=True)
-
-    # Timestamps
-    created_at = Column(
-        DateTime(timezone=True), nullable=False, server_default=func.now(), index=True
-    )
-    updated_at = Column(DateTime(timezone=True), nullable=True, onupdate=func.now())
-
-    # Relationships
-    owner = relationship("User", back_populates="playlists")
-
-
-# ============================================================================
-# SOCIAL FEATURES
-# ============================================================================
 
 
 class Reaction(Base):
@@ -2104,10 +2026,6 @@ class BatchDownloadRequest(Base):
 
     Tracks user requests to download multiple artworks as a ZIP file.
     ZIP files are stored in /vault/bdr/{user_sqid}/{id}.zip
-
-    NOTE: Playlist posts are excluded from PMD at this time. This feature
-    is deferred to a future release. The server-side query filters out
-    posts with kind='playlist'.
     """
 
     __tablename__ = "batch_download_requests"

@@ -43,7 +43,7 @@ export default function PrivacyPage() {
 
           <p>
             <strong>Content you create.</strong> Artwork you post (including optional layers
-            files), comments, reactions, playlists, follows, and reports you submit are
+            files), comments, reactions, follows, and reports you submit are
             stored on our servers so we can show them to you and, depending on your
             settings, to other users.
           </p>
@@ -164,7 +164,7 @@ export default function PrivacyPage() {
             <Link href="/delete-account">Delete Your Account</Link> for step-by-step
             instructions and an email fallback if you can no longer log in. Account
             deletion removes your
-            artwork and its files (including layers files), your reactions, playlists,
+            artwork and its files (including layers files), your reactions,
             follows, notifications, sign-in identities, and avatar, and then the account
             itself. One exception: if a comment of yours has replies from other people, the
             comment&apos;s text is replaced with &quot;[deleted comment]&quot; and unlinked

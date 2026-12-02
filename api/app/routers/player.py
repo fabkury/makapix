@@ -677,7 +677,7 @@ def _artwork_preview(post: models.Post) -> dict[str, Any]:
 def _apply_public_visibility_filters(query):
     """Apply the player-public post visibility predicate used by validation endpoints."""
     return query.filter(
-        models.Post.kind.in_(["artwork", "playlist"]),
+        models.Post.kind == "artwork",
         models.Post.public_sqid.isnot(None),
         models.Post.public_sqid != "",
         models.Post.visible,

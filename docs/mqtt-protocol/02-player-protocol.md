@@ -156,28 +156,6 @@ feeds. The `created_at` field in payloads stays the original posting date.
 }
 ```
 
-**Response (playlist post):**
-
-```json
-{
-  "request_id": "req-001",
-  "success": true,
-  "posts": [
-    {
-      "post_id": 456,
-      "kind": "playlist",
-      "owner_handle": "artist123",
-      "created_at": "2025-12-09T01:30:00Z",
-      "metadata_modified_at": "2025-12-10T12:00:00Z",
-      "total_artworks": 12,
-      "dwell_time_ms": 30000
-    }
-  ],
-  "next_cursor": null,
-  "has_more": false
-}
-```
-
 **Artwork post mandatory fields (always included):**
 
 | Field | Type | Description |
@@ -206,19 +184,7 @@ feeds. The `created_at` field in payloads stays the original posting date.
 | `transparency_actual` | bool | Whether image has actual transparent pixels |
 | `alpha_actual` | bool | Whether image has actual alpha channel |
 
-**Playlist post fields (always included):**
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `post_id` | int | Post ID |
-| `kind` | string | `"playlist"` |
-| `owner_handle` | string | Playlist owner's handle |
-| `created_at` | string | ISO 8601 timestamp |
-| `metadata_modified_at` | string | ISO 8601 timestamp |
-| `listed_at` | string | ISO 8601 listing time (same meaning as on artwork posts) |
-| `promoted_at` | string | Only on promoted playlists (same meaning as on artwork posts) |
-| `total_artworks` | int | Number of artworks in the playlist |
-| `dwell_time_ms` | int | Display time per artwork in milliseconds |
+**Post kinds:** every post is an artwork, so `kind` is always `"artwork"`. The value `"playlist"` is reserved for possible future use: the server never sends a post of that kind today. A player should skip any post whose `kind` it does not recognize.
 
 **Payload size limit:** Responses are capped at 128 KiB. If the post list exceeds this, posts are trimmed from the end and `has_more` remains true.
 
@@ -256,7 +222,7 @@ The `criteria` field accepts an array of filter objects that are AND-ed together
 | `kind` | string enum | No | eq, neq, in, not_in |
 
 Valid `file_format` / `native_file_format` values: `"png"`, `"gif"`, `"webp"`, `"bmp"`.
-Valid `kind` values: `"artwork"`, `"playlist"`.
+Valid `kind` values: `"artwork"`, `"playlist"`. `"playlist"` is reserved: it is accepted, and matches no post today.
 
 The `in` and `not_in` operators accept arrays of 1-128 values. The `is_null` and `is_not_null` operators accept no value.
 

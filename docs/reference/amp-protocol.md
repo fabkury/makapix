@@ -55,7 +55,7 @@ Multiple criteria are combined with AND logic.
 |-------|------|--------|-------------|
 | `file_format` | string | `png`, `gif`, `webp`, `bmp` | Matches any file variant (native or converted) |
 | `native_file_format` | string | `png`, `gif`, `webp`, `bmp` | Matches native (original upload) format only |
-| `kind` | string | `artwork`, `playlist` | Post type |
+| `kind` | string | `artwork`, `playlist` | Post type. Every post is `artwork`; `playlist` is reserved and matches nothing today |
 
 ## Operators
 
