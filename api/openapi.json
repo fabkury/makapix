@@ -7300,6 +7300,25 @@
         "title": "ReactedPostsResponse",
         "type": "object"
       },
+      "ReactionGuestCount": {
+        "description": "How many guest (signed-out) reactions carry one emoji.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "emoji": {
+            "title": "Emoji",
+            "type": "string"
+          }
+        },
+        "required": [
+          "emoji",
+          "count"
+        ],
+        "title": "ReactionGuestCount",
+        "type": "object"
+      },
       "ReactionTotals": {
         "description": "Reaction totals for a post.",
         "properties": {
@@ -7389,8 +7408,21 @@
         "type": "object"
       },
       "ReactionUsersResponse": {
-        "description": "List of users who reacted to a post.",
+        "description": "Who reacted to a post: the members, then the guests as counts.\n\nGuests have no identity to list, so they appear as one count per emoji\n(docs/guest-reactions/). `total` counts `items`; `guest_total` sums\n`guests`.",
         "properties": {
+          "guest_total": {
+            "default": 0,
+            "title": "Guest Total",
+            "type": "integer"
+          },
+          "guests": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReactionGuestCount"
+            },
+            "title": "Guests",
+            "type": "array"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/ReactionUserItem"
@@ -20513,7 +20545,7 @@
     },
     "/v1/post/{id}/reaction-users": {
       "get": {
-        "description": "Get list of users who reacted to a post (public endpoint).\n\nReturns user details and emoji for each authenticated reaction.\nAnonymous reactions are excluded.",
+        "description": "Get list of users who reacted to a post (public endpoint).\n\nReturns user details and emoji for each authenticated reaction, then\nthe guest (signed-out) reactions as one count per emoji — guests have no\nidentity to list (docs/guest-reactions/).",
         "operationId": "get_reaction_users_v1_post__id__reaction_users_get",
         "parameters": [
           {
