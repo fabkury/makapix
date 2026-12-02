@@ -272,24 +272,26 @@ def create_comment(
     db.add(comment)
     db.commit()
 
-    # Create notification for post owner (only for authenticated users)
+    # Notify the post owner. A guest's comment notifies too, as "A guest",
+    # rate-limited by IP (docs/guest-reactions/).
     post = target_post
-    if isinstance(current_user, models.User):
-        if post:
-            SocialNotificationService.create_notification(
-                db=db,
-                user_id=post.owner_id,
-                notification_type=NotificationType.COMMENT,
-                post=post,
-                actor=current_user,
-                comment=comment,
-            )
+    guest_ip = current_user.ip if isinstance(current_user, AnonymousUser) else None
+    if post:
+        SocialNotificationService.create_notification(
+            db=db,
+            user_id=post.owner_id,
+            notification_type=NotificationType.COMMENT,
+            post=post,
+            actor=current_user if isinstance(current_user, models.User) else None,
+            comment=comment,
+            guest_ip=guest_ip,
+        )
 
     # Notify parent comment author if this is a reply (both auth and anonymous repliers)
     if parent is not None and parent.author_id is not None:
         post = post or db.query(models.Post).filter(models.Post.id == id).first()
         if post and parent.author_id != post.owner_id:
-            # Get actor (None for anonymous, which shows as "Anonymous")
+            # Get actor (None for a guest, which shows as "A guest")
             actor = current_user if isinstance(current_user, models.User) else None
 
             # Skip self-reply notification
@@ -301,6 +303,7 @@ def create_comment(
                     post=post,
                     actor=actor,
                     comment=comment,
+                    guest_ip=guest_ip,
                 )
 
     # Mention notifications last: recipients who just got `comment` or

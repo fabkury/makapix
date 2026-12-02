@@ -1033,11 +1033,25 @@ class ReactionUserItem(BaseModel):
     user_public_sqid: str | None = None
 
 
+class ReactionGuestCount(BaseModel):
+    """How many guest (signed-out) reactions carry one emoji."""
+
+    emoji: str
+    count: int
+
+
 class ReactionUsersResponse(BaseModel):
-    """List of users who reacted to a post."""
+    """Who reacted to a post: the members, then the guests as counts.
+
+    Guests have no identity to list, so they appear as one count per emoji
+    (docs/guest-reactions/). `total` counts `items`; `guest_total` sums
+    `guests`.
+    """
 
     items: list[ReactionUserItem]
     total: int
+    guests: list[ReactionGuestCount] = []
+    guest_total: int = 0
 
 
 class ImpressionUserItem(BaseModel):

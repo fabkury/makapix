@@ -7,6 +7,7 @@ for reactions and comments on artwork.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 from datetime import datetime
 from typing import TYPE_CHECKING
@@ -17,6 +18,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from .. import models, schemas
 from ..cache import rate_limit_check
+from ..constants import NotificationType
 from ..reserved import is_reserved
 from ..services.event_bus import notification_bus
 
@@ -30,6 +32,19 @@ RATE_LIMIT_KEY = "social_notif:rate:{actor_id}:{recipient_id}"
 
 # Rate limits
 MAX_NOTIFICATIONS_PER_HOUR_PER_PAIR = 720  # From same actor to same recipient
+
+# Guests (signed-out visitors, known only by IP) — docs/guest-reactions/.
+# The handle is what clients print as the actor of a guest's notification.
+GUEST_ACTOR_HANDLE = "A guest"
+GUEST_RATE_LIMIT_KEY = "social_notif:guest_rate:{ip}:{recipient_id}"
+GUEST_REACTION_ONCE_KEY = "social_notif:guest_once:{ip}:{post_id}:{emoji}"
+MAX_GUEST_NOTIFICATIONS_PER_HOUR_PER_PAIR = 30  # From one IP to one recipient
+GUEST_REACTION_ONCE_WINDOW_SECONDS = 86400  # One per IP, post and emoji a day
+
+
+def _ip_key(ip: str) -> str:
+    """A short digest of an IP, so raw addresses stay out of Redis keys."""
+    return hashlib.sha256(ip.encode()).hexdigest()[:16]
 
 
 def sync_actor_avatar(db: Session, user_id: int, avatar_url: str | None) -> int:
@@ -67,6 +82,7 @@ class SocialNotificationService:
         emoji: str | None = None,
         comment: models.Comment | None = None,
         extra_preview: str | None = None,
+        guest_ip: str | None = None,
     ) -> models.SocialNotification | None:
         """
         Create a social notification and dispatch it live over the SSE bus.
@@ -81,6 +97,8 @@ class SocialNotificationService:
             comment: The comment object for comment notifications
             extra_preview: Free-text stored in comment_preview when no
                            comment is provided (e.g. promotion category name)
+            guest_ip: The IP of an anonymous actor; rate-limits what one
+                      guest can send (docs/guest-reactions/)
 
         Returns:
             Created notification, or None if skipped (self-action or rate limited)
@@ -103,6 +121,25 @@ class SocialNotificationService:
                 )
                 return None
 
+        # Rate limiting for guests. A reaction can be removed and added again
+        # at will, so the same guest, post and emoji notify once a day.
+        if actor is None and guest_ip:
+            ip = _ip_key(guest_ip)
+            if notification_type == NotificationType.REACTION and not rate_limit_check(
+                GUEST_REACTION_ONCE_KEY.format(ip=ip, post_id=post.id, emoji=emoji),
+                1,
+                GUEST_REACTION_ONCE_WINDOW_SECONDS,
+            ):
+                return None
+            if not rate_limit_check(
+                GUEST_RATE_LIMIT_KEY.format(ip=ip, recipient_id=user_id),
+                MAX_GUEST_NOTIFICATIONS_PER_HOUR_PER_PAIR,
+            ):
+                logger.warning(
+                    f"Rate limit exceeded for guest notifications to user {user_id}"
+                )
+                return None
+
         # Prepare comment preview — the plain rendering, so stored mention
         # markup never reaches an inbox (docs/mentions/ S12)
         from ..utils.mentions import preview
@@ -121,7 +158,7 @@ class SocialNotificationService:
             notification_type=notification_type,
             post_id=post.id,
             actor_id=actor.id if actor else None,
-            actor_handle=actor.handle if actor else "Anonymous",
+            actor_handle=actor.handle if actor else GUEST_ACTOR_HANDLE,
             actor_avatar_url=actor.avatar_url if actor else None,
             emoji=emoji,
             comment_id=comment_id,

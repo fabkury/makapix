@@ -134,8 +134,9 @@ def get_reaction_users(
     """
     Get list of users who reacted to a post (public endpoint).
 
-    Returns user details and emoji for each authenticated reaction.
-    Anonymous reactions are excluded.
+    Returns user details and emoji for each authenticated reaction, then
+    the guest (signed-out) reactions as one count per emoji — guests have no
+    identity to list (docs/guest-reactions/).
     """
     get_accessible_post_or_404(db, id, current_user)
 
@@ -172,7 +173,23 @@ def get_reaction_users(
             )
         )
 
-    return schemas.ReactionUsersResponse(items=items, total=len(items))
+    guest_rows = (
+        db.query(models.Reaction.emoji, func.count(models.Reaction.id).label("n"))
+        .filter(models.Reaction.post_id == id, models.Reaction.user_id.is_(None))
+        .group_by(models.Reaction.emoji)
+        .all()
+    )
+    guests = [
+        schemas.ReactionGuestCount(emoji=emoji, count=n)
+        for emoji, n in sorted(guest_rows, key=lambda r: (-r.n, r.emoji))
+    ]
+
+    return schemas.ReactionUsersResponse(
+        items=items,
+        total=len(items),
+        guests=guests,
+        guest_total=sum(g.count for g in guests),
+    )
 
 
 @router.get(

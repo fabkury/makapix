@@ -65,9 +65,9 @@ def add_reaction(
     """Add a reaction to a post on behalf of ``user`` (or anonymous ``ip``).
 
     Idempotent: returns False when the reaction already existed, True when it
-    was created. A created reaction by an authenticated user notifies the
-    post owner (self-reactions and rate limiting are handled by the
-    notification service).
+    was created. A created reaction notifies the post owner, whether it
+    came from a member or a guest (self-reactions and rate limiting are
+    handled by the notification service).
 
     Raises:
         ReactionError: invalid emoji, post missing / deleted / not visible to
@@ -133,23 +133,22 @@ def add_reaction(
     )
     db.commit()
 
-    # Notify the post owner (authenticated reactors only). The reaction is
-    # already committed: a notification failure must not fail the request.
-    if user is not None:
-        try:
-            SocialNotificationService.create_notification(
-                db=db,
-                user_id=post.owner_id,
-                notification_type=NotificationType.REACTION,
-                post=post,
-                actor=user,
-                emoji=emoji,
-            )
-        except Exception:  # noqa: BLE001
-            logger.exception(
-                "Failed to create reaction notification for post %s", post_id
-            )
-            db.rollback()
+    # Notify the post owner. A guest (no account) notifies too, as "A guest",
+    # rate-limited by IP (docs/guest-reactions/). The reaction is already
+    # committed: a notification failure must not fail the request.
+    try:
+        SocialNotificationService.create_notification(
+            db=db,
+            user_id=post.owner_id,
+            notification_type=NotificationType.REACTION,
+            post=post,
+            actor=user,
+            emoji=emoji,
+            guest_ip=ip if user is None else None,
+        )
+    except Exception:  # noqa: BLE001
+        logger.exception("Failed to create reaction notification for post %s", post_id)
+        db.rollback()
 
     return True
 
