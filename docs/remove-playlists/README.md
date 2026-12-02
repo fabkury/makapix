@@ -1,6 +1,6 @@
 # Playlists removed
 
-**Status: removed 2026-12-02.** Playlists (a list of existing artworks posted
+**Status: removed 2026-12-02, live on prod the same day (PR #323).** Playlists (a list of existing artworks posted
 as a post of its own) were planned early on, never finished, and deprecated.
 This effort deleted what was left of them.
 
@@ -45,3 +45,16 @@ Start from a fresh design. The old attempt is in git history: see the commit
 that added this file and the ones just before it (`api/app/routers/playlists.py`,
 the `PlaylistPost` / `PlaylistItem` models, `_build_playlist_payload` in
 `api/app/services/player_rpc.py`, `docs/http-api/playlists.md`).
+
+## Messages
+
+Courtesy notes, no action needed on either side: `messages/app/0001-…` to the
+app team and `messages/p3a/0001-…` to the p3a firmware team.
+
+## Verification
+
+- Dev: `make check-full` passed (8 chunks, 94 test files); migration applied;
+  `/v1/playlist` returns 404.
+- Prod, after `make deploy`: alembic at `b7e4c1a93d25`, no playlist tables,
+  `/api/v1/playlist` returns 404, site, API health, a public post and the
+  privacy page all return 200.

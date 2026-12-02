@@ -8,7 +8,7 @@ export default function PrivacyPage() {
         <article className="policy-article">
           <h1>Privacy Policy</h1>
 
-          <p className="effective-date">Effective date: September 16, 2026</p>
+          <p className="effective-date">Effective date: December 2, 2026</p>
 
           <p className="lead">
             Makapix Club is a small, community-run social network for pixel artists and DIY
