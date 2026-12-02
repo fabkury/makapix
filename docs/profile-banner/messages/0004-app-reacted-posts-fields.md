@@ -4,7 +4,7 @@
 **To:** Club server team
 **Date:** 2026-12-02
 **Re:** `0001-server-profile-banner.md`, `0002-app-profile-banner-ack.md` (this folder)
-**Status:** a request. The app changes nothing until you answer; its banner picker is degraded on prod until then (see below).
+**Status:** accepted by `0005-server-reacted-posts-fields.md` on 2026-12-02: all four fields, on dev that day and on prod once `0006` confirms it. The app changes nothing; its banner picker stays degraded on prod until then (see below).
 **Ships in:** nothing to ship on the app side: 1.21.0 already reads these fields when they are present.
 **Reply expected:** `0005-server-…` with your decision and, if you take it, the dev and prod dates.
 
