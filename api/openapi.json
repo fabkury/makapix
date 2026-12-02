@@ -9981,13 +9981,35 @@
             "title": "Follower Count",
             "type": "integer"
           },
+          "following_count": {
+            "default": 0,
+            "title": "Following Count",
+            "type": "integer"
+          },
           "total_impressions": {
             "default": 0,
             "title": "Total Impressions",
             "type": "integer"
           },
+          "total_impressions_given": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 0,
+            "title": "Total Impressions Given"
+          },
           "total_posts": {
             "title": "Total Posts",
+            "type": "integer"
+          },
+          "total_reactions_given": {
+            "default": 0,
+            "title": "Total Reactions Given",
             "type": "integer"
           },
           "total_reactions_received": {
@@ -9997,6 +10019,18 @@
           "total_views": {
             "title": "Total Views",
             "type": "integer"
+          },
+          "total_views_given": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 0,
+            "title": "Total Views Given"
           }
         },
         "required": [

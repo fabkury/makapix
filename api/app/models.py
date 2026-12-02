@@ -1471,6 +1471,33 @@ class PostImpressionUser(Base):
     )
 
 
+class UserGivenStats(Base):
+    """What one member gave to other artists (docs/given-stats/).
+
+    One narrow row per member who ever gave an Artwork View or an Impression.
+    ``*_given`` is what profiles show: bumped by ``write_view_event`` in the
+    transaction that stores the event. ``*_settled`` is the exact total for
+    the UTC days the nightly rollup has consumed; only the rollup writes it,
+    and it then rewrites ``*_given`` as settled + raw events after the
+    watermark, so drift heals within a day (S11). Settled values may start
+    negative: the migration's zero-start baseline (S3).
+    """
+
+    __tablename__ = "user_given_stats"
+
+    user_id = Column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    views_given = Column(BigInteger, nullable=False, default=0, server_default="0")
+    impressions_given = Column(
+        BigInteger, nullable=False, default=0, server_default="0"
+    )
+    views_settled = Column(BigInteger, nullable=False, default=0, server_default="0")
+    impressions_settled = Column(
+        BigInteger, nullable=False, default=0, server_default="0"
+    )
+
+
 class PostStatsDaily(Base):
     """Daily aggregated statistics for a post (permanent storage)."""
 

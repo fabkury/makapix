@@ -2610,6 +2610,12 @@ class UserProfileStats(BaseModel):
     total_views: int  # Total views across all posts
     total_impressions: int = 0  # Total Impressions across all posts (D17)
     follower_count: int  # Number of followers
+    # Given side (docs/given-stats/): what this member gave to other artists.
+    following_count: int = 0  # Members this member follows
+    total_reactions_given: int = 0  # Reactions on others' visible artworks
+    # None = hidden by the member's "Displayed on" switch (never for themselves)
+    total_views_given: int | None = 0
+    total_impressions_given: int | None = 0
 
 
 class UserHighlightItem(BaseModel):

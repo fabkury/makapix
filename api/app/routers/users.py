@@ -1415,7 +1415,16 @@ def get_user_profile_enhanced(
             total_views=stats.total_views,
             total_impressions=stats.total_impressions,
             follower_count=stats.follower_count,
+            following_count=stats.following_count,
+            total_reactions_given=stats.total_reactions_given,
+            total_views_given=stats.total_views_given,
+            total_impressions_given=stats.total_impressions_given,
         )
+    # The "Displayed on" switch also hides what the member gave in Views and
+    # Impressions from everyone else (docs/given-stats/ S7).
+    if not user.show_in_impression_lists and not is_own_profile:
+        stats_schema.total_views_given = None
+        stats_schema.total_impressions_given = None
 
     # Check if current user follows this user
     is_following = False

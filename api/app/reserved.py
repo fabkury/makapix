@@ -95,6 +95,7 @@ _HIDDEN: tuple[tuple[type, object], ...] = (
     (models.Player, lambda cls: _not_reserved(cls.owner_id)),
     (models.ViewEvent, lambda cls: _not_reserved(cls.viewer_user_id)),
     (models.PostImpressionUser, lambda cls: _not_reserved(cls.user_id)),
+    (models.UserGivenStats, lambda cls: _not_reserved(cls.user_id)),
     (models.SiteEvent, lambda cls: _not_reserved(cls.user_id)),
     (models.BlogPost, lambda cls: _not_reserved(cls.owner_id)),
     (models.BlogPostComment, lambda cls: _not_reserved(cls.author_id)),
