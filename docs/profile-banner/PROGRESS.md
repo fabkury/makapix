@@ -20,14 +20,17 @@
   No banner was set on prod during the check. App team told in message 0003,
   which also confirms the `banner` key is always present.
 
-## Open
-
-- App release 1.21.0 (build numbers to be added to their 0002).
-- Contract note: the profile payload must keep sending `banner: null`; the
-  app's transition logic keys on the presence of the key.
-
 - **2026-12-02** — App message 0004: the banner picker's Reacted tab on
   1.21.0 drops every artwork that is not the member's own, because
   `reacted-posts` items lack `public_visibility`, `hidden_by_user`,
   `hidden_by_mod` and `kind`. Accepted as asked in message 0005 (dev and
   prod promised for the same day; no app release needed).
+- **2026-12-02** — **Fields live on prod** (PR #322, `make deploy`, no
+  migration). Checked on prod: `reacted-posts` items carry all four
+  fields. App team told in message 0006.
+
+## Open
+
+- App release 1.21.0 (build numbers to be added to their 0002).
+- Contract note: the profile payload must keep sending `banner: null`; the
+  app's transition logic keys on the presence of the key.
