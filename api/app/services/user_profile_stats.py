@@ -29,6 +29,12 @@ class UserProfileStats:
     total_views: int
     follower_count: int
     total_impressions: int = 0  # D17; defaulted so pre-upgrade cache entries load
+    # Given side (docs/given-stats/). Unmasked here: the profile endpoint
+    # applies the member's privacy switch per viewer (S7).
+    following_count: int = 0
+    total_reactions_given: int = 0
+    total_views_given: int = 0
+    total_impressions_given: int = 0
 
     def to_dict(self) -> dict:
         """Convert to dictionary for JSON serialization."""
@@ -173,12 +179,46 @@ class UserProfileStatsService:
             or 0
         )
 
+        # ----- Given side (docs/given-stats/) -----
+        following_count = (
+            self.db.query(func.count(models.Follow.id))
+            .filter(models.Follow.follower_id == user_id)
+            .scalar()
+            or 0
+        )
+
+        # Reactions on other members' currently visible artworks (S8): the
+        # mirror of total_reactions_received, minus the member's own posts.
+        total_reactions_given = (
+            self.db.query(func.count(models.Reaction.id))
+            .join(models.Post, models.Post.id == models.Reaction.post_id)
+            .filter(
+                models.Reaction.user_id == user_id,
+                models.Post.owner_id != user_id,
+                models.Post.deleted_by_user == False,
+                models.Post.hidden_by_user == False,
+                models.Post.hidden_by_mod == False,
+                models.Post.non_conformant == False,
+            )
+            .scalar()
+            or 0
+        )
+
+        # Views and Impressions given: denormalized, reconciled nightly (S11).
+        from .given_stats import get_given
+
+        total_views_given, total_impressions_given = get_given(self.db, user_id)
+
         return UserProfileStats(
             total_posts=total_posts,
             total_reactions_received=total_reactions_received,
             total_views=total_views,
             total_impressions=total_impressions,
             follower_count=follower_count,
+            following_count=following_count,
+            total_reactions_given=total_reactions_given,
+            total_views_given=total_views_given,
+            total_impressions_given=total_impressions_given,
         )
 
     def _dict_to_stats(self, data: dict) -> UserProfileStats:
@@ -189,6 +229,10 @@ class UserProfileStatsService:
             total_views=data["total_views"],
             total_impressions=data.get("total_impressions", 0),
             follower_count=data["follower_count"],
+            following_count=data.get("following_count", 0),
+            total_reactions_given=data.get("total_reactions_given", 0),
+            total_views_given=data.get("total_views_given", 0),
+            total_impressions_given=data.get("total_impressions_given", 0),
         )
 
 

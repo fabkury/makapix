@@ -90,6 +90,7 @@ export default function UserProfilePage() {
   // Badge overlay state
   const [showBadgesOverlay, setShowBadgesOverlay] = useState(false);
   const [showFollowersOverlay, setShowFollowersOverlay] = useState(false);
+  const [followListMode, setFollowListMode] = useState<'followers' | 'following'>('followers');
 
   // Edit mode state
   const [isEditing, setIsEditing] = useState(false);
@@ -1294,9 +1295,18 @@ export default function UserProfilePage() {
 
             {/* Stats Row (with overflow actions menu at the right) */}
             <ProfileStats
+              key={profile.public_sqid || profile.user_key}
               stats={profile.stats}
               reputation={profile.reputation}
-              onFollowerClick={() => setShowFollowersOverlay(true)}
+              onFollowerClick={() => {
+                setFollowListMode('followers');
+                setShowFollowersOverlay(true);
+              }}
+              onFollowingClick={() => {
+                setFollowListMode('following');
+                setShowFollowersOverlay(true);
+              }}
+              onReactionsGivenClick={() => setActiveTab('favourites')}
               onPostsClick={canManagePosts ? () => router.push(`/u/${sqidForLinks}/posts`) : undefined}
               onViewsClick={canViewDashboard ? () => router.push(`/u/${sqidForLinks}/dashboard`) : undefined}
               actions={showMenu ? <ProfileMenu items={menuItems} /> : undefined}
@@ -1462,6 +1472,7 @@ export default function UserProfilePage() {
         isOpen={showFollowersOverlay}
         onClose={() => setShowFollowersOverlay(false)}
         userSqid={profile.public_sqid || ''}
+        mode={followListMode}
       />
 
       <style jsx>{`

@@ -616,6 +616,18 @@ def write_view_event(self, event_data: dict) -> None:
                 counter_updates, synchronize_session=False
             )
 
+        # ...and the member behind the event gave what the artwork received
+        # (docs/given-stats/); the nightly rollup reconciles these too.
+        if viewer_user_id is not None:
+            from .services.given_stats import bump_given
+
+            bump_given(
+                db,
+                viewer_user_id,
+                views=1 if (event_data["view_type"] == "view" or also_view) else 0,
+                impressions=1 if event_data["view_type"] == "impression" else 0,
+            )
+
         # An Impression with a member behind it also counts toward that
         # member's row in the artwork's "Displayed on" list
         # (docs/impression-list/).
@@ -840,6 +852,7 @@ def rollup_view_events(self) -> dict[str, Any]:
     from sqlalchemy import text as sa_text
     from . import models
     from .db import SessionLocal
+    from .services.given_stats import reconcile_given, settle_given
     from .services.view_metrics import (
         VIEW,
         canonical_view_type,
@@ -892,6 +905,11 @@ def rollup_view_events(self) -> dict[str, Any]:
 
             # ----- Aggregate one UTC day (batched to bound memory) -----
             post_aggs: dict[int, dict] = {}
+            # Given side (docs/given-stats/): per member, the artworks they
+            # gave a View to this day (a set: once per artwork per day) and
+            # how many Impressions they gave.
+            given_view_posts: dict[int, set[int]] = {}
+            given_impressions: dict[int, int] = {}
             player_total = 0
             player_ids: set[str] = set()
             views_by_player_id: dict[str, int] = {}
@@ -931,6 +949,10 @@ def rollup_view_events(self) -> dict[str, Any]:
                         visitor = visitor_key(
                             event.viewer_user_id, event.viewer_ip_hash
                         )
+                        if event.viewer_user_id is not None:
+                            given_view_posts.setdefault(
+                                event.viewer_user_id, set()
+                            ).add(event.post_id)
                         if visitor not in agg["view_visitors"]:
                             agg["view_visitors"].add(visitor)
                             # Views-only breakdowns, one per Visitor per day
@@ -963,6 +985,9 @@ def rollup_view_events(self) -> dict[str, Any]:
                         agg["impressions"] += 1
                         if event.viewer_user_id is not None:
                             agg["impressions_auth"] += 1
+                            given_impressions[event.viewer_user_id] = (
+                                given_impressions.get(event.viewer_user_id, 0) + 1
+                            )
 
                     # Site-level player slice: every showing is one "play".
                     # Since D18 a registered Player's explicit showing writes
@@ -1065,6 +1090,18 @@ def rollup_view_events(self) -> dict[str, Any]:
                 rolled_up += 1
                 affected_post_ids.add(post_id)
 
+            # ----- Settle this day's given totals per member -----
+            settle_given(
+                db,
+                {
+                    uid: (
+                        len(given_view_posts.get(uid, ())),
+                        given_impressions.get(uid, 0),
+                    )
+                    for uid in given_view_posts.keys() | given_impressions.keys()
+                },
+            )
+
             # ----- Upsert the site-level player slice for this day -----
             if player_total:
                 from uuid import UUID as _UUID
@@ -1119,6 +1156,9 @@ def rollup_view_events(self) -> dict[str, Any]:
         if affected_post_ids:
             recompute_post_view_counts(db, post_ids=sorted(affected_post_ids))
             recompute_post_impression_counts(db, post_ids=sorted(affected_post_ids))
+
+        # Members' shown given counters = settled + raw after the watermark.
+        reconcile_given(db)
 
         deleted_count = db.execute(
             sa_text(

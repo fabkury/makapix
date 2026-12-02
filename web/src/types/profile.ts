@@ -20,6 +20,14 @@ export interface UserProfileStats {
   /** Lifetime Impressions across visible posts (📺). Optional for older payloads. */
   total_impressions?: number;
   follower_count: number;
+  /**
+   * Given side (docs/given-stats/). Optional for older payloads; null on the
+   * views/impressions pair means the member hides them.
+   */
+  following_count?: number;
+  total_reactions_given?: number;
+  total_views_given?: number | null;
+  total_impressions_given?: number | null;
 }
 
 export interface UserHighlightItem {

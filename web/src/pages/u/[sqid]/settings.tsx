@@ -488,6 +488,8 @@ export default function ContentSettingsPage() {
                   <span className="tag-desc">
                     When your player or the Web Player shows an artwork, other
                     members can see you in that artwork&apos;s Displayed on list.
+                    Turning this off also hides the 👁️ views and 📺 impressions
+                    you gave (▲) from your profile; you still see them yourself.
                   </span>
                 </span>
                 <span className="tag-state">{showInLists ? 'Shown' : 'Hidden'}</span>
