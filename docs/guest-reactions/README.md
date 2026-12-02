@@ -5,7 +5,7 @@ server only by IP (`reactions.user_ip`, `comments.author_ip`). Guest reactions
 were counted but missing from the "who reacted" list, and neither a guest's
 reaction nor a guest's comment notified the artwork's owner.
 
-**Status:** live on prod since 2026-12-02 (PR #319). Waiting for the app's ack (`0003-app-…`).
+**Status:** live on prod since 2026-12-02 (PR #319). The app acked the whole contract (0003) and ships it in 1.23.0; no reply is owed either way.
 
 ## Decisions
 
@@ -63,3 +63,6 @@ Thread: `messages/` here, `messages/0014-guest-reactions/` in the app repo.
 - 2026-12-02: contract sent to the app team (0001) before building.
 - 2026-12-02: server and website built, verified on dev, `make check-full`
   passed, merged (PR #319) and deployed to prod. Message 0002 sent.
+- 2026-12-02: app ack 0003 — guest rows and localized guest notifications
+  in app 1.23.0 (release date not set). Thread closed unless the app finds a
+  mismatch when testing against dev.
