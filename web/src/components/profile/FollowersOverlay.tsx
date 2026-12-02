@@ -1,5 +1,6 @@
 /**
- * FollowersOverlay component - modal showing a user's followers.
+ * FollowersOverlay component - modal showing a user's followers, or (mode
+ * "following") the members they follow.
  */
 
 import { useEffect, useState } from 'react';
@@ -16,9 +17,15 @@ interface FollowersOverlayProps {
   isOpen: boolean;
   onClose: () => void;
   userSqid: string;
+  mode?: 'followers' | 'following';
 }
 
-export default function FollowersOverlay({ isOpen, onClose, userSqid }: FollowersOverlayProps) {
+export default function FollowersOverlay({
+  isOpen,
+  onClose,
+  userSqid,
+  mode = 'followers',
+}: FollowersOverlayProps) {
   const router = useRouter();
   const [followers, setFollowers] = useState<Follower[]>([]);
   const [loading, setLoading] = useState(false);
@@ -34,7 +41,7 @@ export default function FollowersOverlay({ isOpen, onClose, userSqid }: Follower
       ? (process.env.NEXT_PUBLIC_API_BASE_URL || window.location.origin)
       : '';
 
-    authenticatedFetch(`${API_BASE_URL}/api/user/u/${userSqid}/followers?limit=200`)
+    authenticatedFetch(`${API_BASE_URL}/api/user/u/${userSqid}/${mode}?limit=200`)
       .then((res) => res.json())
       .then((data) => {
         setFollowers(data.items || []);
@@ -42,7 +49,7 @@ export default function FollowersOverlay({ isOpen, onClose, userSqid }: Follower
       })
       .catch(console.error)
       .finally(() => setLoading(false));
-  }, [isOpen, userSqid]);
+  }, [isOpen, userSqid, mode]);
 
   if (!isOpen) return null;
 
@@ -50,15 +57,17 @@ export default function FollowersOverlay({ isOpen, onClose, userSqid }: Follower
     <div className="followers-overlay" onClick={onClose}>
       <div className="followers-modal" onClick={(e) => e.stopPropagation()}>
         <div className="followers-header">
-          <h2>👤 Followers{!loading && ` (${total})`}</h2>
+          <h2>👤 {mode === 'following' ? 'Following' : 'Followers'}{!loading && ` (${total})`}</h2>
           <button className="close-btn" onClick={onClose}>×</button>
         </div>
 
         <div className="followers-content">
-          {loading && <p className="loading">Loading followers...</p>}
+          {loading && <p className="loading">Loading...</p>}
 
           {!loading && followers.length === 0 && (
-            <p className="empty">No followers yet</p>
+            <p className="empty">
+              {mode === 'following' ? 'Not following anyone yet' : 'No followers yet'}
+            </p>
           )}
 
           {!loading && followers.map((follower) => (
