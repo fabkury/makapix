@@ -298,6 +298,90 @@ class TestReactedPostsCounts:
 
 
 # ---------------------------------------------------------------------------
+# /u/{sqid}/reacted-posts — banner eligibility fields
+# (app team request: docs/profile-banner/messages/0004)
+# ---------------------------------------------------------------------------
+
+ELIGIBILITY_FIELDS = ("public_visibility", "hidden_by_user", "hidden_by_mod", "kind")
+
+
+class TestReactedPostsEligibilityFields:
+    def test_public_artwork_carries_all_four(
+        self, client: TestClient, db: Session, reactor: User, artist: User
+    ):
+        post = _make_post(db, owner=artist, title="plain")
+        _react(db, user=reactor, post=post)
+
+        response = client.get(f"/user/u/{reactor.public_sqid}/reacted-posts")
+
+        assert response.status_code == 200
+        (item,) = response.json()["items"]
+        assert {f: item[f] for f in ELIGIBILITY_FIELDS} == {
+            "public_visibility": True,
+            "hidden_by_user": False,
+            "hidden_by_mod": False,
+            "kind": "artwork",
+        }
+
+    def test_moderator_viewer_gets_the_real_flags(
+        self,
+        client: TestClient,
+        db: Session,
+        reactor: User,
+        moderator: User,
+        artist: User,
+    ):
+        """A moderator gets everything, so the flags are what tells the
+        posts apart."""
+        unapproved = _make_post(
+            db, owner=artist, title="unapproved", public_visibility=False
+        )
+        user_hidden = _make_post(
+            db, owner=artist, title="user-hidden", hidden_by_user=True
+        )
+        mod_hidden = _make_post(
+            db, owner=artist, title="mod-hidden", hidden_by_mod=True
+        )
+        for post in (unapproved, user_hidden, mod_hidden):
+            _react(db, user=reactor, post=post)
+
+        token = create_access_token(moderator)
+        response = client.get(
+            f"/user/u/{reactor.public_sqid}/reacted-posts",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+        flags = {
+            i["id"]: (i["public_visibility"], i["hidden_by_user"], i["hidden_by_mod"])
+            for i in response.json()["items"]
+        }
+        assert flags == {
+            unapproved.id: (False, False, False),
+            user_hidden.id: (True, True, False),
+            mod_hidden.id: (True, False, True),
+        }
+
+    def test_own_unapproved_post_reads_not_public(
+        self, client: TestClient, db: Session, reactor: User, viewer: User
+    ):
+        """The viewer's own posts pass the filter whatever their state."""
+        own = _make_post(db, owner=viewer, title="mine", public_visibility=False)
+        _react(db, user=reactor, post=own)
+
+        token = create_access_token(viewer)
+        response = client.get(
+            f"/user/u/{reactor.public_sqid}/reacted-posts",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+        assert response.status_code == 200
+        (item,) = response.json()["items"]
+        assert item["public_visibility"] is False
+        assert item["kind"] == "artwork"
+
+
+# ---------------------------------------------------------------------------
 # /u/{sqid}/player/{id}/command — play_channel for reactions
 # ---------------------------------------------------------------------------
 

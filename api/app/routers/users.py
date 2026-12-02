@@ -2322,6 +2322,10 @@ def get_user_reacted_posts(
                 reaction_count=post.reaction_count,
                 comment_count=post.comment_count,
                 user_has_liked=post.user_has_liked,
+                public_visibility=bool(post.public_visibility),
+                hidden_by_user=bool(post.hidden_by_user),
+                hidden_by_mod=bool(post.hidden_by_mod),
+                kind=post.kind,
             )
         )
 

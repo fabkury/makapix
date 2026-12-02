@@ -7206,9 +7206,21 @@
             "title": "Height",
             "type": "integer"
           },
+          "hidden_by_mod": {
+            "title": "Hidden By Mod",
+            "type": "boolean"
+          },
+          "hidden_by_user": {
+            "title": "Hidden By User",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
           },
           "owner": {
             "anyOf": [
@@ -7231,6 +7243,10 @@
           "public_sqid": {
             "title": "Public Sqid",
             "type": "string"
+          },
+          "public_visibility": {
+            "title": "Public Visibility",
+            "type": "boolean"
           },
           "reacted_at": {
             "format": "date-time",
@@ -7267,7 +7283,11 @@
           "owner_handle",
           "reacted_at",
           "emoji",
-          "created_at"
+          "created_at",
+          "public_visibility",
+          "hidden_by_user",
+          "hidden_by_mod",
+          "kind"
         ],
         "title": "ReactedPostItem",
         "type": "object"

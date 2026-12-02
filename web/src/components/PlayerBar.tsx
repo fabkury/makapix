@@ -66,6 +66,16 @@ export default function PlayerBar() {
     return () => document.removeEventListener('mousedown', onDoc);
   }, [menuOpen]);
 
+  // The bar is fixed over the bottom of the viewport. While it shows, the page
+  // gets that much extra room at its end, so the bar never covers the last of
+  // the content (globals.css: body.has-player-bar).
+  const visible = !!context && !context.isLoading && context.hasOnlinePlayer;
+  useEffect(() => {
+    if (!visible) return;
+    document.body.classList.add('has-player-bar');
+    return () => document.body.classList.remove('has-player-bar');
+  }, [visible]);
+
   if (!context || context.isLoading || !context.hasOnlinePlayer) {
     return null;
   }

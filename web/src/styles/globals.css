@@ -64,6 +64,13 @@ body {
   -webkit-overflow-scrolling: touch;
 }
 
+/* The player bar (components/PlayerBar.tsx) is fixed over the bottom of the
+   viewport; while it shows, end the page that much lower so it covers none of
+   the content. Keep in step with PLAYER_BAR_HEIGHT. */
+body.has-player-bar {
+  padding-bottom: 64px;
+}
+
 /* Next.js root - allow natural document flow */
 #__next {
   min-height: 100%;
