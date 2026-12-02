@@ -23,6 +23,29 @@ Returns counts and the current visitor's selected emojis:
 
 `totals` combines signed-in and anonymous reactions. `mine` contains the current account's reactions, or the anonymous visitor's reactions associated with their IP.
 
+### Who Reacted
+
+#### GET /post/{post_id}/reaction-users
+
+Public. The members who reacted, newest first, then the guests (signed-out
+visitors) as one count per emoji. Guests have no identity to list. See
+[`docs/guest-reactions/`](../guest-reactions/README.md).
+
+```json
+{
+  "items": [
+    {"emoji": "❤️", "created_at": "2026-12-02T14:02:11Z",
+     "user_handle": "alice", "user_avatar_url": null, "user_public_sqid": "k3Xp"}
+  ],
+  "total": 1,
+  "guests": [{"emoji": "❤️", "count": 2}, {"emoji": "👍", "count": 1}],
+  "guest_total": 3
+}
+```
+
+- `items` holds at most 200 members; members the viewer has blocked are left out. `total` counts `items`.
+- `guests` is ordered by `count` descending, then emoji; `[]` when there are none. `guest_total` is the sum.
+
 ### Add Reaction
 
 #### PUT /post/{post_id}/reactions/{emoji}
