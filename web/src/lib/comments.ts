@@ -72,3 +72,21 @@ export function replyPrefill(
     picks: opts.linkMention ? [{ handle, sqid }] : [],
   };
 }
+
+/**
+ * True when `comment` was written by a guest (no account).
+ *
+ * The server never sends `author_ip` (it would leak the address), so a guest
+ * is recognized by the generated `Guest_xxxxxx` handle. A comment with no
+ * author that is not a guest's belongs to a deleted account.
+ */
+export function isGuestAuthor(comment: {
+  author_id?: string | number | null;
+  author_ip?: string | null;
+  author_handle?: string;
+}): boolean {
+  return (
+    !comment.author_id &&
+    (!!comment.author_ip || (comment.author_handle ?? '').startsWith('Guest_'))
+  );
+}

@@ -7,7 +7,7 @@ import ReportDialog from './ReportDialog';
 import MentionText from './MentionText';
 import MentionTextarea, { useMentionDraft } from './MentionTextarea';
 import { commentMentionSource, type MentionRef } from '../lib/mentions';
-import { MAX_COMMENT_DEPTH, replyParentId, replyPrefill } from '../lib/comments';
+import { MAX_COMMENT_DEPTH, isGuestAuthor, replyParentId, replyPrefill } from '../lib/comments';
 
 interface Comment {
   id: string;
@@ -219,13 +219,13 @@ export default function SPOCommentsOverlay({
     }
 
     const isDeleted = isDeletedComment(comment);
-    const isDeletedUser = !comment.author_id && !comment.author_ip;
+    const isDeletedUser = !comment.author_id && !isGuestAuthor(comment);
     const authorName = isDeleted
       ? deletedCommentLabel(comment)
       : isDeletedUser
         ? '[deleted user]'
         : (comment.author_display_name || comment.author_handle || 'Anonymous');
-    const isGuest = !isDeleted && !isDeletedUser && !comment.author_id && comment.author_ip !== null;
+    const isGuest = !isDeleted && isGuestAuthor(comment);
     // Where a reply to this comment is posted: under it, or — at the deepest
     // level — next to it (lib/comments).
     const replyTo = replyParentId(comment);
@@ -610,7 +610,7 @@ export default function SPOCommentsOverlay({
         canReport={
           !!actionsComment &&
           moderationEnabled &&
-          !(!actionsComment.author_id && !actionsComment.author_ip) &&
+          !(!actionsComment.author_id && !isGuestAuthor(actionsComment)) &&
           !(currentUserId && actionsComment.author_id === currentUserId)
         }
         onClose={() => setActionsCommentId(null)}

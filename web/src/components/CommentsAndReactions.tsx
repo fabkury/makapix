@@ -8,7 +8,7 @@ import ReportDialog from './ReportDialog';
 import MentionText from './MentionText';
 import MentionTextarea, { useMentionDraft } from './MentionTextarea';
 import { commentMentionSource, type MentionRef } from '../lib/mentions';
-import { MAX_COMMENT_DEPTH, replyParentId, replyPrefill } from '../lib/comments';
+import { MAX_COMMENT_DEPTH, isGuestAuthor, replyParentId, replyPrefill } from '../lib/comments';
 
 interface ReactionTotals {
   totals: Record<string, number>;
@@ -42,12 +42,6 @@ interface Comment {
 
 const isDeletedComment = (comment: Comment): boolean =>
   comment.deleted_by_owner || comment.deleted_by_mod;
-
-// The server never sends author_ip (it would leak the address), so a guest is
-// recognized by the generated `Guest_xxxxxx` handle.
-const isGuestAuthor = (comment: Comment): boolean =>
-  !comment.author_id &&
-  (!!comment.author_ip || (comment.author_handle ?? '').startsWith('Guest_'));
 
 const deletedCommentLabel = (comment: Comment): string =>
   comment.deleted_by_mod ? '[deleted by moderator]' : '[deleted]';
