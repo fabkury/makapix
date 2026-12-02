@@ -997,7 +997,7 @@ class TestReactionsChannel:
         assert payload.get("next_cursor") is None
 
     @patch("app.mqtt.player_requests.publish")
-    def test_playlist_reaction_returned(
+    def test_non_artwork_reaction_not_returned(
         self,
         mock_publish: MagicMock,
         test_player: Player,
@@ -1005,14 +1005,12 @@ class TestReactionsChannel:
         reactor: User,
         db: Session,
     ):
-        """Reactions on playlist posts come back as PlaylistPostPayload."""
-        playlist = self._make_post(
-            db, owner=other_user, title="my-playlist", kind="playlist"
-        )
-        self._react(db, user=reactor, post=playlist, emoji="❤️")
+        """Players are only ever sent artwork posts."""
+        other = self._make_post(db, owner=other_user, title="other", kind="other")
+        self._react(db, user=reactor, post=other, emoji="❤️")
 
         request = QueryPostsRequest(
-            request_id="rx-playlist",
+            request_id="rx-non-artwork",
             player_key=test_player.player_key,
             channel="reactions",
             user_handle=reactor.handle,
@@ -1020,6 +1018,24 @@ class TestReactionsChannel:
         _handle_query_posts(test_player, request, db)
 
         payload = mock_publish.call_args[1]["payload"]
-        assert len(payload["posts"]) == 1
-        assert payload["posts"][0]["kind"] == "playlist"
-        assert payload["posts"][0]["post_id"] == playlist.id
+        assert payload["posts"] == []
+
+    @patch("app.mqtt.player_requests.publish")
+    def test_reserved_playlist_kind_filter_matches_nothing(
+        self,
+        mock_publish: MagicMock,
+        test_player: Player,
+        test_posts: list[Post],
+        db: Session,
+    ):
+        """`kind: playlist` is a reserved filter value: accepted, empty result."""
+        request = QueryPostsRequest(
+            request_id="kind-playlist",
+            player_key=test_player.player_key,
+            channel="all",
+            criteria=[{"field": "kind", "op": "eq", "value": "playlist"}],
+        )
+        _handle_query_posts(test_player, request, db)
+
+        payload = mock_publish.call_args[1]["payload"]
+        assert payload["posts"] == []

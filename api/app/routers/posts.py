@@ -268,8 +268,7 @@ def list_posts(
                 headers={"WWW-Authenticate": "Bearer"},
             )
 
-    # The web/UI post endpoints currently serve artwork posts only.
-    # Playlist posts are used primarily for players (MQTT) and have a different shape.
+    # The post endpoints serve artwork posts only.
     query = (
         db.query(models.Post)
         .options(joinedload(models.Post.owner), joinedload(models.Post.license))
@@ -1463,7 +1462,7 @@ def update_mod_hashtags(
     """
     # FOR UPDATE: see update_post (D17).
     post = db.query(models.Post).filter(models.Post.id == id).with_for_update().first()
-    # Playlist rows can't serialize as schemas.Post, and a soft-deleted post
+    # A non-artwork row can't serialize as schemas.Post, and a soft-deleted post
     # would notify the artist with a dead link (D18).
     if not post or post.kind != "artwork" or post.deleted_by_user:
         raise AppError(
@@ -1539,7 +1538,7 @@ def update_mod_hashtags(
 def _get_mkpx_target_post(db: Session, id: int) -> models.Post:
     """Fetch a post for mkpx attach/detach: artwork kind, not soft-deleted.
 
-    Soft-deleted posts are 404 even for the author; playlist posts can never
+    Soft-deleted posts are 404 even for the author; only artwork posts can
     carry a layers file (docs/mkpx-upload/API-CONTRACT.md §7).
     """
     post = db.query(models.Post).filter(models.Post.id == id).first()

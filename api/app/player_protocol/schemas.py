@@ -63,10 +63,15 @@ class FileFormatValue(str, Enum):
 
 
 class KindValue(str, Enum):
-    """Valid kind values for kind field."""
+    """Valid kind values for kind field.
+
+    Every post is an artwork today. "playlist" is reserved: it stays a valid
+    filter value, so a player that sends it gets an empty result rather than
+    an error, but no post of that kind exists (docs/remove-playlists/).
+    """
 
     ARTWORK = "artwork"
-    PLAYLIST = "playlist"
+    PLAYLIST = "playlist"  # reserved, matches nothing
 
 
 # Field type categorizations
@@ -318,25 +323,9 @@ class ArtworkPostPayload(BaseModel):
     alpha_actual: bool | None = None
 
 
-class PlaylistPostPayload(BaseModel):
-    """Playlist post payload for players (firmware protocol)."""
-
-    post_id: int
-    kind: Literal["playlist"]
-    owner_handle: str
-    created_at: datetime
-    metadata_modified_at: datetime
-    # Same sort keys as artwork payloads (docs/feed-bump/ D21, D22)
-    listed_at: datetime
-    promoted_at: datetime | None = None
-
-    total_artworks: int
-    dwell_time_ms: int
-
-
-PlayerPostPayload = Annotated[
-    ArtworkPostPayload | PlaylistPostPayload, Field(discriminator="kind")
-]
+# One kind of post today. The name is kept so a second kind can come back as
+# a discriminated union on `kind` without touching the response models.
+PlayerPostPayload = ArtworkPostPayload
 
 
 class QueryPostsResponse(BaseModel):
@@ -582,7 +571,6 @@ __all__ = [
     "PlayerRequestBase",
     "QueryPostsRequest",
     "ArtworkPostPayload",
-    "PlaylistPostPayload",
     "PlayerPostPayload",
     "QueryPostsResponse",
     "GetPostRequest",

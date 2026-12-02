@@ -731,21 +731,6 @@ def test_player_promoted_channel_carries_promoted_at(
     assert _iso(got[legacy.id]["promoted_at"]) == legacy.created_at
 
 
-def test_playlist_payload_carries_sort_keys(db):
-    from app.services.player_rpc import _build_playlist_payload
-
-    owner = _make_user(db)
-    playlist = _make_post(db, owner=owner, created_at=BASE, public=True)
-    playlist.kind = "playlist"
-    playlist.listed_at = BASE + timedelta(days=2)
-    playlist.promoted, playlist.promoted_at = True, BASE + timedelta(days=1)
-    db.commit()
-
-    payload = _build_playlist_payload(playlist, db)
-    assert payload.listed_at == BASE + timedelta(days=2)
-    assert payload.promoted_at == BASE + timedelta(days=1)
-
-
 def test_feed_promoted_fields_accepts_promoted_at(client, db):
     owner = _make_user(db)
     post = _make_post(db, owner=owner, created_at=BASE, public=True)

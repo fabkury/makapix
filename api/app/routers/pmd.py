@@ -103,7 +103,7 @@ def list_pmd_posts(
     """
     List user's posts for Post Management Dashboard.
 
-    NOTE: Playlist posts (kind='playlist') are excluded from PMD.
+    Only artwork posts (kind='artwork') are listed.
     This feature is deferred to a future release.
 
     Moderators can view other users' PMD by providing target_sqid.
@@ -111,13 +111,13 @@ def list_pmd_posts(
     # Resolve target user (current user or target if moderator)
     target_user = get_target_user(db, target_sqid, current_user)
 
-    # Build base query - EXCLUDE playlists
+    # Build base query - artwork posts only
     query = (
         db.query(models.Post)
         .options(joinedload(models.Post.license))
         .filter(
             models.Post.owner_id == target_user.id,
-            models.Post.kind == "artwork",  # Exclude playlists
+            models.Post.kind == "artwork",
             models.Post.deleted_by_user == False,
         )
         .order_by(models.Post.created_at.desc())
@@ -227,7 +227,7 @@ def execute_batch_action(
     # Resolve target user (current user or target if moderator)
     target_user = get_target_user(db, target_sqid, current_user)
 
-    # Verify all posts belong to target user and are artwork (not playlists)
+    # Verify all posts belong to target user and are artwork
     posts = (
         db.query(models.Post)
         .filter(
@@ -339,7 +339,7 @@ def batch_change_license(
         if not license_exists:
             raise HTTPException(status_code=400, detail="Invalid license ID")
 
-    # Verify all posts belong to target user and are artwork (not playlists)
+    # Verify all posts belong to target user and are artwork
     posts = (
         db.query(models.Post)
         .filter(

@@ -45,7 +45,7 @@ router = APIRouter(prefix="", tags=["Search", "Feed", "Hashtags"])
 @router.get("/search", response_model=schemas.SearchResults, tags=["Search"])
 def search_all(
     q: str | None = None,
-    types: list[str] = Query(["users", "posts", "playlists"]),
+    types: list[str] = Query(["users", "posts"]),
     badge: str | None = None,
     cursor: str | None = None,
     limit: int = Query(50, ge=1, le=200),
@@ -62,11 +62,7 @@ def search_all(
         return schemas.SearchResults(items=[], next_cursor=None)
 
     q_normalized = q.strip().lower()
-    results: list[
-        schemas.SearchResultUser
-        | schemas.SearchResultPost
-        | schemas.SearchResultPlaylist
-    ] = []
+    results: list[schemas.SearchResultUser | schemas.SearchResultPost] = []
 
     # Search users with trigram similarity (search by handle only)
     # Note: Moderator-only views are in the Moderator Dashboard, not here

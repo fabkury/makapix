@@ -227,7 +227,7 @@ def test_bad_sqid_404(client, db, user, vault_tmp):
     assert resp.status_code == 404, resp.text
 
 
-def test_playlist_post_400(client, db, user, vault_tmp):
+def test_non_artwork_post_400(client, db, user, vault_tmp):
     from app.models import Post
     from app.sqids_config import encode_id
     from app.vault import compute_storage_shard
@@ -238,8 +238,8 @@ def test_playlist_post_400(client, db, user, vault_tmp):
         storage_key=storage_key,
         storage_shard=compute_storage_shard(storage_key),
         owner_id=user.id,
-        kind="playlist",
-        title="A playlist",
+        kind="other",
+        title="Not an artwork",
         metadata_modified_at=now,
         promoted=True,
     )

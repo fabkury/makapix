@@ -88,7 +88,6 @@ _HIDDEN: tuple[tuple[type, object], ...] = (
         ),
     ),
     (models.CategoryFollow, lambda cls: _not_reserved(cls.user_id)),
-    (models.Playlist, lambda cls: _not_reserved(cls.owner_id)),
     (models.UserHighlight, lambda cls: _not_reserved(cls.user_id)),
     (models.BadgeGrant, lambda cls: _not_reserved(cls.user_id)),
     (models.ReputationHistory, lambda cls: _not_reserved(cls.user_id)),

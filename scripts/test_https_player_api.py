@@ -229,7 +229,7 @@ def query_posts(creds: dict, channel: str, limit: int, extra: dict) -> dict:
 
 
 def download_artworks(base_url: str, posts: list[dict], count: int, out_dir: Path):
-    """Download up to `count` artwork posts (playlists have no image)."""
+    """Download up to `count` artwork posts."""
     artworks = [p for p in posts if p.get("kind") == "artwork"][:count]
     if not artworks:
         print("  (no artworks to download in this result)")

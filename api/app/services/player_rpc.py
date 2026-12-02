@@ -34,7 +34,6 @@ from ..player_protocol.schemas import (
     GetPostRequest,
     GetPostResponse,
     PlayerPostPayload,
-    PlaylistPostPayload,
     PlaysetChannelPayload,
     QueryPostsRequest,
     QueryPostsResponse,
@@ -134,34 +133,6 @@ def _build_artwork_payload(
             bool(getattr(post, "alpha_actual", False))
             if "alpha_actual" in include
             else None
-        ),
-    )
-
-
-def _build_playlist_payload(
-    playlist_post: models.Post,
-    db: Session,
-) -> PlaylistPostPayload:
-    # Total artworks is the full playlist size.
-    total_artworks = (
-        db.query(func.count(models.PlaylistItem.id))
-        .filter(models.PlaylistItem.playlist_post_id == playlist_post.id)
-        .scalar()
-        or 0
-    )
-
-    return PlaylistPostPayload(
-        post_id=playlist_post.id,
-        kind="playlist",
-        owner_handle=playlist_post.owner.handle,
-        created_at=playlist_post.created_at,
-        metadata_modified_at=playlist_post.metadata_modified_at,
-        listed_at=playlist_post.listed_at,
-        promoted_at=playlist_post.promoted_sort_at,
-        total_artworks=int(total_artworks),
-        dwell_time_ms=int(
-            getattr(playlist_post, "dwell_time_ms", DEFAULT_DWELL_MS)
-            or DEFAULT_DWELL_MS
         ),
     )
 
@@ -324,12 +295,13 @@ def query_posts(
     """Handle a query_posts request."""
     is_reactions_channel = request.channel == "reactions"
 
-    # Build base query (include both artwork and playlist posts)
+    # Build base query (artwork posts only; a `kind` criterion for the reserved
+    # "playlist" value therefore matches nothing)
     query = (
         db.query(models.Post)
         .options(joinedload(models.Post.owner))
         .filter(
-            models.Post.kind.in_(["artwork", "playlist"]),
+            models.Post.kind == "artwork",
             models.Post.public_sqid.isnot(None),
             models.Post.public_sqid != "",
         )
@@ -388,7 +360,7 @@ def query_posts(
 
         query = query.filter(models.Post.hashtags.contains([hashtag_normalized]))
     elif request.channel == "artwork":
-        # Protocol compatibility: do not exclude playlists (per server policy).
+        # The base query is already artwork-only.
         pass
     # "all" requires no additional filter
 
@@ -525,10 +497,7 @@ def query_posts(
     payload_posts: list[PlayerPostPayload] = []
     for row in posts:
         post = row.Post if is_reactions_channel else row
-        if post.kind == "artwork":
-            payload_posts.append(_build_artwork_payload(post, include_fields))
-        elif post.kind == "playlist":
-            payload_posts.append(_build_playlist_payload(post, db))
+        payload_posts.append(_build_artwork_payload(post, include_fields))
 
     logger.info(
         f"query_posts for player {player.player_key}: {len(payload_posts)} posts"
@@ -581,12 +550,9 @@ def get_post(
     if request.include_fields:
         include_fields = set(request.include_fields) & OPTIONAL_ARTWORK_FIELDS
 
-    if post.kind == "artwork":
-        payload_post: PlayerPostPayload = _build_artwork_payload(post, include_fields)
-    elif post.kind == "playlist":
-        payload_post = _build_playlist_payload(post, db)
-    else:
+    if post.kind != "artwork":
         raise PlayerRpcError("unsupported_kind", f"Unsupported post kind: {post.kind}")
+    payload_post: PlayerPostPayload = _build_artwork_payload(post, include_fields)
 
     return GetPostResponse(
         request_id=request.request_id,
