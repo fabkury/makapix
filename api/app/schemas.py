@@ -2777,6 +2777,13 @@ class ReactedPostItem(BaseModel):
     reaction_count: int = 0
     comment_count: int = 0
     user_has_liked: bool = False  # Whether the current user has liked (👍) this post
+    # Same names and meaning as on the feed post payload. The app's banner
+    # picker reads them to leave out what PUT /user/me/banner would refuse
+    # (docs/profile-banner/messages/0004). Always sent, never null.
+    public_visibility: bool
+    hidden_by_user: bool
+    hidden_by_mod: bool
+    kind: str  # "artwork" | "playlist"
 
 
 class ReactedPostsResponse(BaseModel):
