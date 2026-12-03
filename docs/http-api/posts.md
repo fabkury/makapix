@@ -339,9 +339,16 @@ Replace the image of an existing post. Requires ownership.
 |-------|------|----------|
 | `image` | file | Yes |
 | `bump` | boolean | No (default `true`); move the post back to the top of the date-sorted feeds |
+| `mkpx` | file | No; the layers file of the new artwork |
 
 Provenance/lineage fields (`client`, `creation_method`, `source_details`,
 `remixed_from`) are covered in `docs/artwork-provenance/`.
+
+**Layers file** (`docs/replace-with-layers/`): with `mkpx`, the new layers
+file is attached together with the new artwork (same acceptance rules as on
+upload; one rate-limit token; the call is atomic). Without it, a layers file
+already attached to the post is dropped. Quota is charged on the net change:
+(new artwork + new layers file) − (old artwork + old layers file).
 
 **Feed bump** (`docs/feed-bump/`): for an owner with Trust
 (`auto_public_approval`), `bump=true` places the post at the top of every
@@ -365,7 +372,10 @@ approves it, if the 7 days have passed by then. `created_at` never changes.
     "public_visibility": true,
     "bumped": true,
     "bump_skipped_reason": null,
-    "bump_available_at": "2026-10-09T12:00:00+00:00"
+    "bump_available_at": "2026-10-09T12:00:00+00:00",
+    "has_mkpx": true,
+    "mkpx_file_bytes": 48211,
+    "mkpx_attached_at": "2026-10-02T12:00:00+00:00"
   }
 }
 ```
@@ -380,6 +390,8 @@ and after a bump.
 |--------|--------|
 | 400 | Artwork is identical to current artwork |
 | 409 | Artwork already exists elsewhere |
+| 413 | `mkpx_too_large`; `quota_exceeded` |
+| 422 | `mkpx_invalid` |
 
 ## Promote/Demote (Moderator)
 
