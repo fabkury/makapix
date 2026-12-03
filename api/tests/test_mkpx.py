@@ -481,6 +481,220 @@ def test_replace_artwork_drops_mkpx(client, db, vault_tmp):
     assert retired.had_mkpx is True
 
 
+# --- replace-artwork carrying a new layers file (docs/replace-with-layers/) ----
+
+
+def _upload(client, owner, *, color=(5, 6, 7, 255), mkpx_bytes=None, title="orig"):
+    files = {"image": ("art.png", make_png_bytes(color), "image/png")}
+    if mkpx_bytes is not None:
+        files["mkpx"] = ("art.mkpx", mkpx_bytes)
+    r = client.post(
+        "/v1/post/upload", files=files, data={"title": title}, headers=_headers(owner)
+    )
+    assert r.status_code == 201, r.text
+    return r.json()["post"]["id"]
+
+
+def _replace(client, owner, post_id, *, color=(99, 88, 77, 255), mkpx_bytes=None):
+    files = {"image": ("new.png", make_png_bytes(color), "image/png")}
+    if mkpx_bytes is not None:
+        files["mkpx"] = ("new.mkpx", mkpx_bytes)
+    return client.post(
+        f"/v1/post/{post_id}/replace-artwork", files=files, headers=_headers(owner)
+    )
+
+
+def test_replace_artwork_with_mkpx_swaps_layers_file(client, db, vault_tmp):
+    """The new layers file rides the new storage key; the old one is retired
+    with the old artwork (still on disk until the sweep)."""
+    from app.models import RetiredArtwork
+
+    owner = _make_user(db)
+    viewer = _make_user(db)
+    old_mkpx = make_mkpx_bytes(payload=b"\x01" * 40)
+    new_mkpx = make_mkpx_bytes(payload=b"\x02" * 70)
+    post_id = _upload(client, owner, mkpx_bytes=old_mkpx)
+    row = db.query(Post).filter(Post.id == post_id).first()
+    old_key, old_shard = row.storage_key, row.storage_shard
+    old_attached_at = row.mkpx_attached_at
+    old_path = get_mkpx_file_path(old_key, old_shard)
+
+    r = _replace(client, owner, post_id, mkpx_bytes=new_mkpx)
+    assert r.status_code == 200, r.text
+    body = r.json()["post"]
+    assert body["has_mkpx"] is True
+    assert body["mkpx_file_bytes"] == len(new_mkpx)
+    assert body["mkpx_attached_at"] is not None
+
+    db.expire_all()
+    row = db.query(Post).filter(Post.id == post_id).first()
+    assert row.storage_key != old_key
+    assert row.mkpx_file_bytes == len(new_mkpx)
+    assert row.mkpx_attached_at > old_attached_at
+    new_path = get_mkpx_file_path(row.storage_key, row.storage_shard)
+    assert new_path.read_bytes() == new_mkpx
+    assert old_path.read_bytes() == old_mkpx  # deferred to the sweep
+    retired = (
+        db.query(RetiredArtwork).filter(RetiredArtwork.storage_key == old_key).one()
+    )
+    assert retired.had_mkpx is True
+    assert row.source_details["_server"]["mkpx_at_upload"] is True
+
+    r = client.get(f"/v1/d/{row.public_sqid}.mkpx", headers=_headers(viewer))
+    assert r.status_code == 200
+    assert r.content == new_mkpx
+
+
+def test_replace_artwork_with_mkpx_on_post_without_one(client, db, vault_tmp):
+    from app.models import RetiredArtwork
+
+    owner = _make_user(db)
+    post_id = _upload(client, owner)
+    old_key = db.query(Post).filter(Post.id == post_id).first().storage_key
+    new_mkpx = make_mkpx_bytes(profile="plain")
+
+    r = _replace(client, owner, post_id, mkpx_bytes=new_mkpx)
+    assert r.status_code == 200, r.text
+    assert r.json()["post"]["has_mkpx"] is True
+
+    db.expire_all()
+    row = db.query(Post).filter(Post.id == post_id).first()
+    assert row.mkpx_file_bytes == len(new_mkpx)
+    assert get_mkpx_file_path(row.storage_key, row.storage_shard).exists()
+    retired = (
+        db.query(RetiredArtwork).filter(RetiredArtwork.storage_key == old_key).one()
+    )
+    assert retired.had_mkpx is False
+
+
+def test_replace_artwork_without_mkpx_reports_no_layers(client, db, vault_tmp):
+    owner = _make_user(db)
+    post_id = _upload(client, owner, mkpx_bytes=make_mkpx_bytes())
+    r = _replace(client, owner, post_id)
+    assert r.status_code == 200, r.text
+    body = r.json()["post"]
+    assert body["has_mkpx"] is False
+    assert body["mkpx_file_bytes"] is None
+    assert body["mkpx_attached_at"] is None
+    db.expire_all()
+    row = db.query(Post).filter(Post.id == post_id).first()
+    assert row.source_details["_server"]["mkpx_at_upload"] is False
+
+
+def _assert_untouched(db, post_id, before):
+    db.expire_all()
+    row = db.query(Post).filter(Post.id == post_id).first()
+    assert (
+        row.storage_key,
+        row.hash,
+        row.mkpx_file_bytes,
+        row.mkpx_attached_at,
+    ) == before
+    assert get_mkpx_file_path(row.storage_key, row.storage_shard).exists()
+
+
+def _snapshot(db, post_id):
+    row = db.query(Post).filter(Post.id == post_id).first()
+    return (row.storage_key, row.hash, row.mkpx_file_bytes, row.mkpx_attached_at)
+
+
+def test_replace_artwork_bad_mkpx_fails_atomically(client, db, vault_tmp):
+    owner = _make_user(db)
+    post_id = _upload(client, owner, mkpx_bytes=make_mkpx_bytes())
+    before = _snapshot(db, post_id)
+
+    r = _replace(client, owner, post_id, mkpx_bytes=b"NOTMKPX!" + b"\x00" * 32)
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == "mkpx_invalid"
+    _assert_untouched(db, post_id, before)
+
+
+def test_replace_artwork_oversize_mkpx(client, db, vault_tmp, monkeypatch):
+    import app.routers.posts as posts_mod
+
+    owner = _make_user(db)
+    post_id = _upload(client, owner, mkpx_bytes=make_mkpx_bytes(payload=b"\x00" * 8))
+    before = _snapshot(db, post_id)
+
+    monkeypatch.setattr(posts_mod, "MKPX_SIZE_LIMIT_BYTES", 32)
+    r = _replace(client, owner, post_id, mkpx_bytes=make_mkpx_bytes())
+    assert r.status_code == 413
+    assert r.json()["error"]["code"] == "mkpx_too_large"
+    _assert_untouched(db, post_id, before)
+
+
+def test_replace_artwork_mkpx_write_failure_rolls_back(
+    client, db, vault_tmp, monkeypatch
+):
+    """A failed layers-file write leaves the post on its old artwork and old
+    layers file, and no new artwork file behind."""
+    import app.routers.posts as posts_mod
+
+    owner = _make_user(db)
+    post_id = _upload(client, owner, mkpx_bytes=make_mkpx_bytes())
+    before = _snapshot(db, post_id)
+    files_before = sorted(p for p in vault_tmp.rglob("*") if p.is_file())
+
+    def boom(*args, **kwargs):
+        raise OSError("disk says no")
+
+    monkeypatch.setattr(posts_mod, "save_mkpx_to_vault", boom)
+    r = _replace(client, owner, post_id, mkpx_bytes=make_mkpx_bytes())
+    assert r.status_code == 500
+    _assert_untouched(db, post_id, before)
+    assert sorted(p for p in vault_tmp.rglob("*") if p.is_file()) == files_before
+
+
+def test_replace_artwork_quota_charges_net_change(client, db, vault_tmp, monkeypatch):
+    """Quota sees (new artwork + new layers) - (old artwork + old layers)."""
+    import app.routers.posts as posts_mod
+
+    owner = _make_user(db)
+    old_png = make_png_bytes((5, 6, 7, 255))
+    old_mkpx = make_mkpx_bytes(payload=b"\x00" * 10)
+    post_id = _upload(client, owner, mkpx_bytes=old_mkpx)
+    before = _snapshot(db, post_id)
+    old_native = (
+        db.query(PostFile)
+        .filter(PostFile.post_id == post_id, PostFile.is_native.is_(True))
+        .one()
+        .file_bytes
+    )
+    assert old_native == len(old_png)
+
+    seen = {}
+
+    def fake_check(db_, user_, size):
+        seen["size"] = size
+        return (False, 0, 100)
+
+    monkeypatch.setattr(posts_mod, "check_storage_quota", fake_check)
+    new_png = make_png_bytes((99, 88, 77, 255))
+    new_mkpx = make_mkpx_bytes(payload=b"\x00" * 5000)
+    r = client.post(
+        f"/v1/post/{post_id}/replace-artwork",
+        files={
+            "image": ("new.png", new_png, "image/png"),
+            "mkpx": ("new.mkpx", new_mkpx),
+        },
+        headers=_headers(owner),
+    )
+    assert r.status_code == 413
+    assert r.json()["error"]["code"] == "quota_exceeded"
+    assert seen["size"] == (len(new_png) + len(new_mkpx)) - (
+        len(old_png) + len(old_mkpx)
+    )
+    _assert_untouched(db, post_id, before)
+
+    # A smaller layers file is a net shrink: the quota is not consulted.
+    seen.clear()
+    r = _replace(
+        client, owner, post_id, mkpx_bytes=make_mkpx_bytes(payload=b"\x00" * 2)
+    )
+    assert r.status_code == 200, r.text
+    assert seen == {}
+
+
 def test_permanent_delete_removes_mkpx_file(client, db, vault_tmp):
     owner = _make_user(db)
     moderator = _make_user(db, roles=["user", "moderator"])

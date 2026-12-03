@@ -2100,6 +2100,9 @@ async def replace_artwork(
     id: int,
     request: Request,
     image: UploadFile = File(...),
+    # Optional .mkpx layers file of the *new* artwork
+    # (docs/replace-with-layers/). Omitted = any attached one is dropped.
+    mkpx: UploadFile | None = File(None),
     # Provenance & lineage (docs/artwork-provenance/PLAN.md §5.2): provenance
     # describes the *current* bytes (D5) so it resets to the new declaration;
     # lineage is append-only (L9) — remixed_from may add parents, never
@@ -2124,6 +2127,10 @@ async def replace_artwork(
     date-sorted feed: at once for owners with Trust, at most once per 7 days;
     for other owners the replacement goes back to moderation and the bump
     happens when a moderator approves it.
+
+    `mkpx` attaches the layers file of the new artwork in the same call
+    (atomic, one rate-limit token). Without it, a layers file already
+    attached is dropped: it would no longer match the artwork.
     """
     bump = parse_bump(bump)
     post = db.query(models.Post).filter(models.Post.id == id).first()
@@ -2169,11 +2176,18 @@ async def replace_artwork(
             413,
         )
 
-    # Charge the storage delta (new native bytes vs the current native file), so
-    # a user at quota can't grow their footprint by replacing small files with
-    # large ones.
+    # Optional .mkpx layers file: validate before any write so a bad
+    # attachment fails the whole replacement atomically.
+    mkpx_size = validate_mkpx_upload(mkpx) if mkpx is not None else 0
+
+    # Charge the net storage change (new native + new layers file vs the
+    # current native + current layers file, both of which leave the quota
+    # with this call), so a user at quota can't grow their footprint by
+    # replacing small files with large ones.
     old_native_bytes = next((pf.file_bytes for pf in post.files if pf.is_native), 0)
-    delta = file_size - (old_native_bytes or 0)
+    delta = (file_size + mkpx_size) - (
+        (old_native_bytes or 0) + (post.mkpx_file_bytes or 0)
+    )
     if delta > 0:
         owner = post.owner or current_user
         quota_allowed, used, quota = check_storage_quota(db, owner, delta)
@@ -2354,7 +2368,7 @@ async def replace_artwork(
     server_zone = provenance.build_server_zone(
         declared_client=client,
         user_agent=request.headers.get("user-agent"),
-        mkpx_at_upload=False,  # replace always drops the layers file (D4)
+        mkpx_at_upload=mkpx is not None,
     )
     server_zone["replaced"] = replaced_history
     if old_server.get("severed"):
@@ -2404,12 +2418,17 @@ async def replace_artwork(
     )
     db.add(native_file)
 
-    # Replacing the artwork drops any attached .mkpx layers file — it would
-    # no longer match the rendered artwork (docs/mkpx-upload/ D4). Columns
-    # ride the commit (has_mkpx flips false and downloads 404 immediately,
-    # per the frozen contract §10.1); the physical file belongs to the old
-    # artwork version and is unlinked with it by the retirement sweep.
-    if had_mkpx:
+    # The old .mkpx layers file never survives a replacement — it would no
+    # longer match the rendered artwork (docs/mkpx-upload/ D4). Its physical
+    # file belongs to the old artwork version and is unlinked with it by the
+    # retirement sweep. The columns ride the commit: they describe the new
+    # layers file when this call carries one (docs/replace-with-layers/),
+    # else they clear (has_mkpx flips false and downloads 404 immediately,
+    # per contract §10.1).
+    if mkpx is not None:
+        post.mkpx_file_bytes = mkpx_size
+        post.mkpx_attached_at = now
+    elif had_mkpx:
         post.mkpx_file_bytes = None
         post.mkpx_attached_at = None
 
@@ -2436,10 +2455,12 @@ async def replace_artwork(
         models.SocialNotification.content_art_url.isnot(None),
     ).update({"content_art_url": new_art_url}, synchronize_session=False)
 
-    # Write the new vault file, then commit. The old file is never touched
-    # here, so any failure leaves the post fully consistent on the old key;
-    # the only stranding risk is the just-written new file, unlinked below.
+    # Write the new vault files, then commit. The old files are never touched
+    # here, so any failure leaves the post fully consistent on the old key
+    # (old artwork, old layers file); the only stranding risk is the
+    # just-written new files, unlinked below.
     artwork_path = None
+    mkpx_saved = False
     try:
         artwork_path = save_artwork_to_vault(
             new_storage_key,
@@ -2447,6 +2468,14 @@ async def replace_artwork(
             file_format,
             storage_shard=new_storage_shard,
         )
+        if mkpx is not None:
+            save_mkpx_to_vault(
+                new_storage_key,
+                mkpx.file,
+                mkpx_size,
+                storage_shard=new_storage_shard,
+            )
+            mkpx_saved = True
         db.commit()
         db.refresh(post)
     except Exception as e:
@@ -2456,6 +2485,8 @@ async def replace_artwork(
                 artwork_path.unlink(missing_ok=True)
             except OSError:
                 pass
+        if mkpx_saved:
+            delete_mkpx_from_vault(new_storage_key, new_storage_shard)
         if isinstance(e, VaultFullError):
             logger.error(f"Vault below free-space floor during replace: {e}")
             raise AppError(
@@ -2518,6 +2549,12 @@ async def replace_artwork(
             "bump_skipped_reason": bump_skipped_reason,
             "bump_available_at": (
                 bump_available_at.isoformat() if bump_available_at else None
+            ),
+            # Layers file state after this call (docs/replace-with-layers/)
+            "has_mkpx": post.has_mkpx,
+            "mkpx_file_bytes": post.mkpx_file_bytes,
+            "mkpx_attached_at": (
+                post.mkpx_attached_at.isoformat() if post.mkpx_attached_at else None
             ),
         },
     }

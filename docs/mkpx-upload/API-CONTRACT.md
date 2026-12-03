@@ -149,6 +149,10 @@ the post payload (not `public_sqid`, not `storage_key`).
    (web Piskel/Pixelc edit flow, `POST /v1/post/{post_id}/replace-artwork`), any attached
    .mkpx is deleted server-side (it no longer matches the rendered artwork). The author can
    attach a new one. Clients should warn about this in their replace-artwork UI.
+   **Amended 2026-12-03** (thread `0017-replace-with-layers`,
+   `docs/replace-with-layers/`): `replace-artwork` accepts an optional `mkpx` field
+   carrying the new artwork's layers file (rules of §6, one token, atomic). Without
+   the field the drop above still applies.
 2. Deleting a post makes its layers file unavailable immediately (soft delete → download
    404s for everyone; the file itself is removed at the scheduled hard delete ~7 days
    later). Account deletion removes layers files with everything else.

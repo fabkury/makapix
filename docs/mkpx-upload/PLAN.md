@@ -25,7 +25,7 @@ project format — layers, frames, palettes) to an artwork post:
 | D1 | Max .mkpx size | **50 MB** default, env-configurable (`MAKAPIX_MKPX_SIZE_LIMIT`), advertised via config endpoint |
 | D2 | Server-side validation | **Magic bytes + size only.** Accept both profiles: plain `89 4D 4B 50 58 0D 0A 1A` ("‰MKPX\r\n\x1a") and compact `89 4D 4B 50 5A 0D 0A 1A` ("‰MKPZ\r\n\x1a"). Otherwise opaque blob; the app validates deeply on open. |
 | D3 | Download access | **Logged-in users only** (valid JWT). Consequence: the file must never be reachable through public static serving (see §4). |
-| D4 | On artwork replacement | **Drop the attached .mkpx** (delete file, null columns). Layers file always matches the visible artwork. |
+| D4 | On artwork replacement | **Drop the attached .mkpx** (delete file, null columns). Layers file always matches the visible artwork. *Amended 2026-12-03 (`docs/replace-with-layers/`): the replacement may carry the new artwork's layers file in the same call; without one the drop still applies.* |
 | D5 | Author lifecycle | **Replace and detach both allowed** (POST to overwrite, DELETE to remove). |
 | D6 | DB tracking | **Columns on `posts`** (`mkpx_file_bytes`, `mkpx_attached_at`) — not a `PostFile` row, to keep .mkpx out of the image-variant machinery (SSAFPP, alt-format menus, replace flushes). |
 | D7 | Rollout switch | **Config-advertised; deploy = flip.** `GET /api/v1/config` → `upload.mkpx {enabled, max_file_bytes}`. App gates all mkpx UI on this. Merging develop→main + prod deploy is the flip. |

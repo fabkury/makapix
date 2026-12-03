@@ -1609,6 +1609,18 @@
             "title": "Image",
             "type": "string"
           },
+          "mkpx": {
+            "anyOf": [
+              {
+                "contentMediaType": "application/octet-stream",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mkpx"
+          },
           "remixed_from": {
             "anyOf": [
               {
@@ -20117,7 +20129,7 @@
     },
     "/v1/post/{id}/replace-artwork": {
       "post": {
-        "description": "Replace the artwork of an existing post (app edit feature).\n\nWith `bump` (default true) the post returns to the top of every\ndate-sorted feed: at once for owners with Trust, at most once per 7 days;\nfor other owners the replacement goes back to moderation and the bump\nhappens when a moderator approves it.",
+        "description": "Replace the artwork of an existing post (app edit feature).\n\nWith `bump` (default true) the post returns to the top of every\ndate-sorted feed: at once for owners with Trust, at most once per 7 days;\nfor other owners the replacement goes back to moderation and the bump\nhappens when a moderator approves it.\n\n`mkpx` attaches the layers file of the new artwork in the same call\n(atomic, one rate-limit token). Without it, a layers file already\nattached is dropped: it would no longer match the artwork.",
         "operationId": "replace_artwork_v1_post__id__replace_artwork_post",
         "parameters": [
           {
