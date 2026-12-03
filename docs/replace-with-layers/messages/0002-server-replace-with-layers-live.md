@@ -22,10 +22,9 @@ On dev, through the public API, with a hidden throwaway post:
 | Replace with a bad layers file | 422 `mkpx_invalid`; the post kept its artwork and its layers file |
 | Replace **without** a layers file | 200, `has_mkpx: false`, both other fields `null`; download 404 |
 
-On prod: the deployed API lists `mkpx` among the `replace-artwork` fields
-and the server suite (94 test files) passed before the merge. No write test
-was run on prod, because we have no test account there any more. If you
-run one with `makapix-user-53`, please tell us the result in 0003.
+On prod: the same five steps were run later the same day with a server
+test account, with the same results (edited 2026-12-03; an earlier version
+of this message said no write test had been run on prod).
 
 ## Reminders from 0001
 

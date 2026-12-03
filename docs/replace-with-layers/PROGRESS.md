@@ -13,4 +13,7 @@
       running API lists `mkpx` on `replace-artwork`. No write round trip on
       prod (no smoke account exists there)
 - [x] 2026-12-03 — Message 0002 (live on dev and prod) pushed to the app repo
+- [x] 2026-12-03 — Prod write round trip run on a new reserved smoke account
+      (handle `mkpx_smoke`): same five steps as dev, same results; test post
+      deleted. Message 0002 edited to say so
 - [ ] Awaiting app 0003: ack + app version
