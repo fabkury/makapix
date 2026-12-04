@@ -67,7 +67,7 @@ test.describe('notification badge (stubbed SSE)', () => {
     );
 
     let sseRequests = 0;
-    await page.route('**/api/v1/realtime/notifications', async (route: Route) => {
+    await page.route('**/api/v1/realtime/notifications*', async (route: Route) => {
       sseRequests += 1;
       const first = sseRequests === 1;
       const body = first
@@ -97,6 +97,74 @@ test.describe('notification badge (stubbed SSE)', () => {
     await page.waitForTimeout(1500);
     await expect(badge).toHaveText('4');
     expect(sseRequests).toBeGreaterThanOrEqual(1);
+  });
+});
+
+test.describe('live hints (stubbed SSE)', () => {
+  test('a pulse hint offers the refresh control; using it reloads Pulse', async ({
+    page,
+  }) => {
+    await seedAuthToken(page);
+    await page.route('**/api/auth/me', (route: Route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          user: { id: 1, public_sqid: 'e2e-viewer', handle: 'e2e' },
+          roles: [],
+        }),
+      }),
+    );
+    await page.route('**/api/v1/social-notifications/unread-count', (route: Route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ unread_count: 0 }),
+      }),
+    );
+
+    let pulseRequests = 0;
+    await page.route('**/api/v1/pulse*', (route: Route) => {
+      pulseRequests += 1;
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: [], next_cursor: null }),
+      });
+    });
+
+    let sseUrl = '';
+    let sseRequests = 0;
+    await page.route('**/api/v1/realtime/notifications*', async (route: Route) => {
+      sseRequests += 1;
+      sseUrl = route.request().url();
+      // Hints for other topics and unknown ones must be ignored by Pulse.
+      const body =
+        sseRequests === 1
+          ? `event: connected\ndata: {"unread_count": 0}\n\n` +
+            `event: hint\ndata: {"topic": "post.reactions", "post": "abc"}\n\n` +
+            `event: hint\ndata: {"topic": "from.the.future"}\n\n`
+          : sseRequests === 2
+            ? `event: connected\ndata: {"unread_count": 0}\n\n` +
+              `event: hint\ndata: {"topic": "pulse"}\n\n`
+            : `event: connected\ndata: {"unread_count": 0}\n\n`;
+      await route.fulfill({ status: 200, contentType: 'text/event-stream', body });
+    });
+
+    await page.goto('/pulse');
+    const pill = page.getByRole('button', { name: 'New activity' });
+
+    // First stream: no pulse hint yet, and a reconnect alone is not news.
+    await expect.poll(() => sseRequests).toBeGreaterThanOrEqual(1);
+    expect(sseUrl).toContain('hints=1');
+    await expect(pill).toHaveCount(0);
+
+    // Second stream carries the pulse hint (shown after the 0–2 s jitter).
+    await expect(pill).toBeVisible({ timeout: 10_000 });
+    const before = pulseRequests;
+    await pill.click();
+    await expect(pill).toHaveCount(0);
+    await expect.poll(() => pulseRequests).toBeGreaterThan(before);
   });
 });
 

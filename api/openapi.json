@@ -1556,6 +1556,7 @@
         "properties": {
           "mkpx": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "Mkpx",
             "type": "string"
           }
@@ -1606,6 +1607,7 @@
           },
           "image": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "Image",
             "type": "string"
           },
@@ -1613,6 +1615,7 @@
             "anyOf": [
               {
                 "contentMediaType": "application/octet-stream",
+                "format": "binary",
                 "type": "string"
               },
               {
@@ -1699,6 +1702,7 @@
           },
           "image": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "Image",
             "type": "string"
           },
@@ -1717,6 +1721,7 @@
             "anyOf": [
               {
                 "contentMediaType": "application/octet-stream",
+                "format": "binary",
                 "type": "string"
               },
               {
@@ -1776,6 +1781,7 @@
         "properties": {
           "image": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "Image",
             "type": "string"
           }
@@ -1790,6 +1796,7 @@
         "properties": {
           "image": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "Image",
             "type": "string"
           }

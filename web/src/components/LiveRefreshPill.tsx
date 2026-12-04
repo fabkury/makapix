@@ -36,7 +36,8 @@ export default function LiveRefreshPill({ matches, label, onRefresh }: LiveRefre
       <style jsx>{`
         .live-pill {
           position: fixed;
-          top: calc(var(--header-height, 56px) + 12px);
+          /* --header-offset is set by Layout: header + announcement bar + tab row */
+          top: calc(var(--header-offset, 56px) + 12px);
           left: 50%;
           transform: translateX(-50%);
           z-index: 50;
