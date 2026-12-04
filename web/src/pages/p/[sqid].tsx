@@ -20,6 +20,7 @@ import {
   getModerationConfig,
 } from "../../lib/api";
 import ReportDialog from "../../components/ReportDialog";
+import { useLiveHint } from "../../lib/liveHints";
 import BannerDialog from "../../components/profile/BannerDialog";
 import MentionText from "../../components/MentionText";
 import MentionTextarea, { useMentionDraft } from "../../components/MentionTextarea";
@@ -347,6 +348,28 @@ export default function PostPage() {
 
     fetchPost();
   }, [sqid, API_BASE_URL]);
+
+  // The artwork itself changed somewhere else (edited, replaced, promoted,
+  // hidden, deleted — docs/live-updates-push/): reload it quietly.
+  useLiveHint(
+    (hint) => hint.topic === "post" && hint.post === post?.public_sqid,
+    async () => {
+      if (!post) return;
+      try {
+        const response = await authenticatedFetch(
+          `${API_BASE_URL}/api/p/${post.public_sqid}`,
+        );
+        if (response.ok) {
+          setPost(await response.json());
+        } else if (response.status === 404) {
+          setError("Post not found");
+        }
+      } catch (err) {
+        console.error("Error refreshing post:", err);
+      }
+    },
+    { enabled: !!post, resync: false },
+  );
 
   // Register an Artwork View (docs/artwork-views/ D4): the GET no longer
   // records views server-side, so a permalink visit must POST. No dwell
@@ -1929,6 +1952,8 @@ export default function PostPage() {
                 API_BASE_URL={API_BASE_URL}
                 currentUserId={currentUser?.id || null}
                 isModerator={isModerator}
+                liveSqid={post.public_sqid}
+                onWidgetData={setWidgetData}
               />
             </div>
           </div>

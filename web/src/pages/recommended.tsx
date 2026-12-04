@@ -9,6 +9,7 @@ import { WebPlayer } from '../components/WebPlayerDynamic';
 import { authenticatedFetch, clearTokens } from '../lib/api';
 import { usePlayerBarOptional } from '../contexts/PlayerBarContext';
 import { calculatePageSize } from '../utils/gridUtils';
+import LiveRefreshPill from '../components/LiveRefreshPill';
 
 interface PostOwner {
   id: string;
@@ -186,6 +187,11 @@ export default function RecommendedPage() {
 
   return (
     <Layout title="Recommended Pixel Art" description="Curated pixel art selections promoted by moderators">
+      <LiveRefreshPill
+        matches={(hint) => hint.topic === 'feed.promoted'}
+        label="Recommended changed"
+        onRefresh={() => loadPosts()}
+      />
       <WPButton onClick={() => setWpActive(true)} noFilter />
       <WebPlayer
         isActive={wpActive}

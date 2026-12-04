@@ -11,6 +11,7 @@ import { authenticatedFetch, clearTokens } from '../lib/api';
 import { usePlayerBarOptional } from '../contexts/PlayerBarContext';
 import { useFilters, FilterConfig } from '../hooks/useFilters';
 import { calculatePageSize } from '../utils/gridUtils';
+import LiveRefreshPill from '../components/LiveRefreshPill';
 
 interface PostOwner {
   id: string;
@@ -250,6 +251,11 @@ export default function RecentPage() {
 
   return (
     <Layout title="Recent Pixel Art" description="Discover the latest pixel art creations">
+      <LiveRefreshPill
+        matches={(hint) => hint.topic === 'feed.recent'}
+        label="New artworks"
+        onRefresh={() => loadPosts()}
+      />
       <FilterButton
         onFilterChange={handleFilterChange}
         initialFilters={filters}
