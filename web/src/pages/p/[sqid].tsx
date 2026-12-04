@@ -67,6 +67,7 @@ interface Post {
   width: number;
   height: number;
   frame_count?: number;
+  unique_colors?: number | null; // most distinct colors in any one frame
   owner_id: string;
   created_at: string;
   artwork_modified_at?: string;
@@ -1490,6 +1491,12 @@ export default function PostPage() {
                 {post.frame_count ?? 1}
               </span>
               ×({post.width}×{post.height})
+              {post.unique_colors != null && (
+                <>
+                  <span className="tech-separator">•</span>
+                  {`≤ ${post.unique_colors} colors / frame`}
+                </>
+              )}
               <span className="tech-separator">•</span>
               {formatFileSizeCompact(
                 post.files?.find((f) => f.is_native)?.file_bytes || 0,
