@@ -1,22 +1,107 @@
-"""Self-service endpoints under /me.
+"""Self-service endpoints under /me: blocks, push devices, push preferences.
 
-Formerly also carried the push-token and notification-preference endpoints
-(native-app change-request §4); the FCM server half was deleted 2026-08-11 at
-the app team's request (docs/notification-architecture/messages/0002) — the
-app never built the client half. If push returns, both halves get built
-together in a fresh exchange.
+Push (docs/live-updates-push/ §2): the app registers its FCM token here and
+members switch notification categories on and off. An earlier push attempt
+was deleted 2026-08-11 before the app had a client half; this one was built
+with the app team.
 """
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
 from ..auth import get_current_user
 from ..deps import get_db
+from ..errors import AppError, ErrorCode
+from ..services import push
+from ..services.rate_limit import check_rate_limit
 
 router = APIRouter(prefix="/me", tags=["Me"])
+
+
+@router.post("/push-tokens", status_code=status.HTTP_204_NO_CONTENT)
+def register_push_token(
+    payload: schemas.PushTokenRegister,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+) -> Response:
+    """Register this device's FCM token for the signed-in member.
+
+    Idempotent; call it on every app start and token refresh. A token
+    belongs to one member at a time, so registering moves it.
+    """
+    allowed, _ = check_rate_limit(
+        f"ratelimit:push_token:{current_user.id}", limit=30, window_seconds=3600
+    )
+    if not allowed:
+        raise AppError(
+            ErrorCode.rate_limited,
+            "Too many device registrations. Try again later.",
+            status.HTTP_429_TOO_MANY_REQUESTS,
+        )
+    row = (
+        db.query(models.PushToken)
+        .filter(models.PushToken.token == payload.token)
+        .first()
+    )
+    if row is None:
+        row = models.PushToken(token=payload.token)
+        db.add(row)
+    row.user_id = current_user.id
+    row.platform = payload.platform
+    row.last_seen_at = datetime.now(timezone.utc)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/push-tokens/unregister", status_code=status.HTTP_204_NO_CONTENT)
+def unregister_push_token(
+    payload: schemas.PushTokenUnregister,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+) -> Response:
+    """Stop pushing to this device (sign-out). Unknown tokens are fine."""
+    db.query(models.PushToken).filter(
+        models.PushToken.token == payload.token,
+        models.PushToken.user_id == current_user.id,
+    ).delete(synchronize_session=False)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/notification-preferences", response_model=schemas.NotificationPreferences)
+def get_notification_preferences(
+    current_user: models.User = Depends(get_current_user),
+) -> schemas.NotificationPreferences:
+    """Which notification categories reach the member's devices as OS push."""
+    return schemas.NotificationPreferences(
+        push=push.preferences(current_user.push_prefs)
+    )
+
+
+@router.patch(
+    "/notification-preferences", response_model=schemas.NotificationPreferences
+)
+def update_notification_preferences(
+    payload: schemas.NotificationPreferencesUpdate,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+) -> schemas.NotificationPreferences:
+    """Switch push categories on or off; categories not sent keep their value."""
+    if payload.push is not None:
+        merged = push.preferences(current_user.push_prefs)
+        merged.update(payload.push.model_dump(exclude_none=True))
+        # Store only what is off, so a future category defaults to on.
+        off = {name: False for name, on in merged.items() if not on}
+        current_user.push_prefs = off or None
+        db.commit()
+    return schemas.NotificationPreferences(
+        push=push.preferences(current_user.push_prefs)
+    )
 
 
 @router.get("/blocks", response_model=schemas.Page[schemas.BlockedUserEntry])

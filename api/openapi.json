@@ -3671,6 +3671,35 @@
         "title": "ModerationConfig",
         "type": "object"
       },
+      "NotificationPreferences": {
+        "description": "Which notification categories reach the member's devices as OS push.\n\nAll on by default. The inbox records everything regardless.",
+        "properties": {
+          "push": {
+            "$ref": "#/components/schemas/PushCategoriesState"
+          }
+        },
+        "required": [
+          "push"
+        ],
+        "title": "NotificationPreferences",
+        "type": "object"
+      },
+      "NotificationPreferencesUpdate": {
+        "properties": {
+          "push": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PushCategories"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "NotificationPreferencesUpdate",
+        "type": "object"
+      },
       "OAuthTokens": {
         "description": "OAuth token response.\n\nNote: refresh_token is now stored in HttpOnly cookie and not returned in response body.\nThis field is optional for backward compatibility during migration.",
         "properties": {
@@ -6935,6 +6964,141 @@
         "title": "PulseReputation",
         "type": "object"
       },
+      "PushCategories": {
+        "description": "Push categories; in a PATCH, only the keys sent are changed.",
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "appreciation": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Appreciation"
+          },
+          "conversation": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation"
+          },
+          "following": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Following"
+          },
+          "moderation": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moderation"
+          }
+        },
+        "title": "PushCategories",
+        "type": "object"
+      },
+      "PushCategoriesState": {
+        "properties": {
+          "account": {
+            "title": "Account",
+            "type": "boolean"
+          },
+          "appreciation": {
+            "title": "Appreciation",
+            "type": "boolean"
+          },
+          "conversation": {
+            "title": "Conversation",
+            "type": "boolean"
+          },
+          "following": {
+            "title": "Following",
+            "type": "boolean"
+          },
+          "moderation": {
+            "title": "Moderation",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "conversation",
+          "appreciation",
+          "following",
+          "account",
+          "moderation"
+        ],
+        "title": "PushCategoriesState",
+        "type": "object"
+      },
+      "PushTokenRegister": {
+        "description": "Register this device for OS push (docs/live-updates-push/ §2.1).",
+        "properties": {
+          "platform": {
+            "enum": [
+              "android",
+              "ios"
+            ],
+            "title": "Platform",
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 512,
+            "minLength": 20,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "platform"
+        ],
+        "title": "PushTokenRegister",
+        "type": "object"
+      },
+      "PushTokenUnregister": {
+        "properties": {
+          "token": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "PushTokenUnregister",
+        "type": "object"
+      },
       "RateLimitBucket": {
         "description": "Rate limit bucket status.",
         "properties": {
@@ -8537,6 +8701,17 @@
               }
             ],
             "title": "Content Art Url"
+          },
+          "content_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Count"
           },
           "content_sqid": {
             "anyOf": [
@@ -17613,6 +17788,158 @@
         ]
       }
     },
+    "/v1/me/notification-preferences": {
+      "get": {
+        "description": "Which notification categories reach the member's devices as OS push.",
+        "operationId": "get_notification_preferences_v1_me_notification_preferences_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferences"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Notification Preferences",
+        "tags": [
+          "Me"
+        ]
+      },
+      "patch": {
+        "description": "Switch push categories on or off; categories not sent keep their value.",
+        "operationId": "update_notification_preferences_v1_me_notification_preferences_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationPreferencesUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferences"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Notification Preferences",
+        "tags": [
+          "Me"
+        ]
+      }
+    },
+    "/v1/me/push-tokens": {
+      "post": {
+        "description": "Register this device's FCM token for the signed-in member.\n\nIdempotent; call it on every app start and token refresh. A token\nbelongs to one member at a time, so registering moves it.",
+        "operationId": "register_push_token_v1_me_push_tokens_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushTokenRegister"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Register Push Token",
+        "tags": [
+          "Me"
+        ]
+      }
+    },
+    "/v1/me/push-tokens/unregister": {
+      "post": {
+        "description": "Stop pushing to this device (sign-out). Unknown tokens are fine.",
+        "operationId": "unregister_push_token_v1_me_push_tokens_unregister_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushTokenUnregister"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Unregister Push Token",
+        "tags": [
+          "Me"
+        ]
+      }
+    },
     "/v1/me/remixes": {
       "get": {
         "description": "Aggregate \"Remixes of my works\" view, newest first (PLAN.md L12/§5.5).\n\nLists viewer-visible Children of any post the caller owns; each item names\nwhich of the caller's works it declares as Parents. Standard visibility\nrules apply — a remixer who hides their Remix drops out of this list.",
@@ -20487,6 +20814,20 @@
       "get": {
         "description": "Bearer-authenticated SSE stream of the current user's social notifications.",
         "operationId": "stream_notifications_v1_realtime_notifications_get",
+        "parameters": [
+          {
+            "description": "Also send `hint` events (what changed, never the data).",
+            "in": "query",
+            "name": "hints",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Also send `hint` events (what changed, never the data).",
+              "title": "Hints",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -20495,6 +20836,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [

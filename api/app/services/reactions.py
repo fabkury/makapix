@@ -19,8 +19,9 @@ import logging
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from .. import models
+from .. import live, models
 from ..constants import NotificationType
+from ..reserved import is_reserved
 from ..utils.blocks import block_exists_between
 from ..utils.visibility import can_access_post
 from .social_notifications import SocialNotificationService
@@ -171,5 +172,10 @@ def remove_reaction(
         )
         .delete()
     )
+    if deleted:
+        # A bulk delete is invisible to the ORM hint hook (app/live.py).
+        post = db.get(models.Post, post_id)
+        if post is not None and not is_reserved(user):
+            live.hint_post(db, post, live.POST_REACTIONS)
     db.commit()
     return bool(deleted)

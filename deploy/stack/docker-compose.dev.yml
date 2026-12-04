@@ -83,6 +83,12 @@ services:
       # Widen the window so firmware e2e tests can renew immediately.
       # Read at import time — recreate the container to apply. Prod uses 200 (see prod overlay).
       CERT_RENEWAL_THRESHOLD_DAYS: "3650"
+      # OS push (FCM): in-container path of the Firebase service-account key
+      # (docs/live-updates-push/OWNER-SETUP.md). Push is inert without it.
+      FCM_CREDENTIALS_FILE: /run/secrets/fcm.json
+    volumes:
+      # Host path set in .env.dev, kept outside the repo. Read-only.
+      - ${FCM_CREDENTIALS_HOST_PATH:-/dev/null}:/run/secrets/fcm.json:ro
     deploy:
       resources:
         limits:
@@ -99,6 +105,10 @@ services:
     environment:
       # Dev-only: keep in lockstep with the api service (see comment there).
       CERT_RENEWAL_THRESHOLD_DAYS: "3650"
+      # OS push (FCM): the worker does the sending.
+      FCM_CREDENTIALS_FILE: /run/secrets/fcm.json
+    volumes:
+      - ${FCM_CREDENTIALS_HOST_PATH:-/dev/null}:/run/secrets/fcm.json:ro
     deploy:
       resources:
         limits:
