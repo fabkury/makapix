@@ -1,5 +1,58 @@
 # Progress — live updates + push
 
+## 2026-12-04 — Server + website built; live on dev
+
+**Server** (commit `feat(api): live hints…`):
+- `api/app/live.py` — one ORM flush/commit hook derives hints from changed
+  reactions, comments, comment likes and posts; `hint_bus` broadcasts with a
+  per-key throttle; a Redis pub/sub bridge carries hints and notifications
+  from the worker to the API process's streams. The one bulk statement the
+  hook cannot see (`remove_reaction`) calls `live.hint_post`.
+- `GET /v1/realtime/notifications?hints=1` (unchanged without the parameter).
+- Push: `push_tokens` table, `users.push_prefs`, the four `/v1/me/…`
+  endpoints, `services/push.py` (FCM HTTP v1 with PyJWT + httpx, no new
+  dependency), `push_copy/en.json`, tasks `send_push`,
+  `fanout_followed_post`, `cleanup_push_tokens` (04:55 ET).
+- `followed_post` + `social_notifications.content_count`
+  (`services/followed_posts.py`).
+- Migration `c2f9d4a61b38` (additive). Compose: `FCM_CREDENTIALS_FILE` mount
+  on api + worker in both overlays, fed by `FCM_CREDENTIALS_HOST_PATH`.
+
+**Website** (commit `feat(web): pages follow live hints…`): `lib/liveHints.ts`
+(listener hook with the contract's client rules), `LiveRefreshPill`, artwork
+page, Recent, Recommended, hashtag feeds, Pulse, and `followed_post` in the
+inbox.
+
+**Verified on dev:**
+- New tests: `test_live_hints.py`, `test_push.py` (29 tests); full suite green.
+- Two real streams over public HTTPS: reaction / comment / un-react by one
+  member arrived as hints on another's stream, throttled as designed; a
+  stream without `?hints=1` got none.
+- Bridge: a change committed from a separate process reached a stream
+  (`post` hint), and so did a `followed_post` notification from `fan_out`.
+- FCM transport: with a temporary copy of the August key inside the worker
+  (removed afterwards), token minting worked and Firebase accepted our
+  message in **dry-run** (`validate_only`); a fake device token is
+  classified "gone". No real push was sent. So the FCM API (V1) is enabled
+  on the project (owner step 2 is already satisfied).
+- Playwright: stubbed-SSE spec for the Pulse control (found and fixed the
+  control sitting under the announcement bar).
+- Throwaway dev accounts used for the checks were purged.
+
+**Not verified:** a real push on a real device (needs the app's client half
+and the owner's key), and the website pages by eye in a browser beyond the
+Playwright spec.
+
+**Side effect of the rebuild:** the image picked up newer FastAPI
+(0.165.1); `api/openapi.json` gained `format: binary` on upload fields. No
+endpoint changed.
+
+**Sent:** `messages/0002-server-live-on-dev.md`.
+
+**Next:** owner checklist below → mount the key on dev → real-device test
+with the app team's build → PR `develop` → `main`, deploy, set the key on
+prod → message "live on prod".
+
 ## 2026-12-04 — Opened; decisions taken; kickoff sent
 
 - Studied the current state: the SSE stream carries only inbox
