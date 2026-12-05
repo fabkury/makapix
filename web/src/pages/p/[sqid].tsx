@@ -69,6 +69,7 @@ interface Post {
   height: number;
   frame_count?: number;
   unique_colors?: number | null; // most distinct colors in any one frame
+  total_duration_ms?: number | null; // clamped loop length; null for static
   owner_id: string;
   created_at: string;
   artwork_modified_at?: string;
@@ -130,6 +131,12 @@ function formatFileSizeCompact(bytes: number): string {
   if (value >= 100) return `${Math.round(value)} ${units[i]}`;
   if (value >= 10) return `${value.toFixed(1)} ${units[i]}`;
   return `${value.toFixed(2)} ${units[i]}`;
+}
+
+// Loop length in seconds, up to 3 significant digits, trailing zeros dropped
+// (1250 → "1.25 s", 2000 → "2 s"). Same rule as the app (thread 0019).
+function formatDurationSeconds(ms: number): string {
+  return `${Number((ms / 1000).toPrecision(3))} s`;
 }
 
 // The artwork was replaced after posting (docs/feed-bump/ D18). At upload the
@@ -1514,6 +1521,12 @@ export default function PostPage() {
                 {post.frame_count ?? 1}
               </span>
               ×({post.width}×{post.height})
+              {post.total_duration_ms != null && (
+                <>
+                  <span className="tech-separator">•</span>
+                  {formatDurationSeconds(post.total_duration_ms)}
+                </>
+              )}
               {post.unique_colors != null && (
                 <>
                   <span className="tech-separator">•</span>
