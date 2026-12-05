@@ -65,6 +65,7 @@ OPTIONAL_ARTWORK_FIELDS = frozenset(
         "width",
         "height",
         "frame_count",
+        "total_duration_ms",
         "dwell_time_ms",
         "transparency_actual",
         "alpha_actual",
@@ -119,6 +120,9 @@ def _build_artwork_payload(
         width=int(post.width or 0) if "width" in include else None,
         height=int(post.height or 0) if "height" in include else None,
         frame_count=int(post.frame_count or 1) if "frame_count" in include else None,
+        total_duration_ms=(
+            post.total_duration_ms if "total_duration_ms" in include else None
+        ),
         dwell_time_ms=(
             int(getattr(post, "dwell_time_ms", DEFAULT_DWELL_MS) or DEFAULT_DWELL_MS)
             if "dwell_time_ms" in include
@@ -161,6 +165,7 @@ def _apply_criteria_filters(
         "frame_count": models.Post.frame_count,
         "min_frame_duration_ms": models.Post.min_frame_duration_ms,
         "max_frame_duration_ms": models.Post.max_frame_duration_ms,
+        "total_duration_ms": models.Post.total_duration_ms,
         "unique_colors": models.Post.unique_colors,
         "transparency_meta": models.Post.transparency_meta,
         "alpha_meta": models.Post.alpha_meta,

@@ -38,6 +38,7 @@ Multiple criteria are combined with AND logic.
 | `frame_count` | integer | Number of animation frames (1 for static) |
 | `min_frame_duration_ms` | integer | Shortest frame duration (nullable) |
 | `max_frame_duration_ms` | integer | Longest frame duration (nullable) |
+| `total_duration_ms` | integer | Total duration of one animation loop, in ms (nullable; see [Total Duration](#total-duration)) |
 | `unique_colors` | integer | Number of unique colors (nullable) |
 
 ### Boolean Fields
@@ -56,6 +57,18 @@ Multiple criteria are combined with AND logic.
 | `file_format` | string | `png`, `gif`, `webp`, `bmp` | Matches any file variant (native or converted) |
 | `native_file_format` | string | `png`, `gif`, `webp`, `bmp` | Matches native (original upload) format only |
 | `kind` | string | `artwork`, `playlist` | Post type. Every post is `artwork`; `playlist` is reserved and matches nothing today |
+
+### Total Duration
+
+`total_duration_ms` is how long one loop of the animation plays, in milliseconds, as clients
+actually play it, not the raw sum of the delays stored in the file:
+
+- a frame with a missing delay, or one of 10 ms or less, counts as 100 ms (the browser convention)
+- a loop that adds up to 30 ms or less is reported as 30 ms
+- static images (`frame_count` = 1) have `null`
+
+It is measured from the native (as-uploaded) file. The value is a whole number of milliseconds;
+criteria may still compare it against fractional values (e.g. `"lt", 1500.5`).
 
 ## Operators
 
@@ -90,6 +103,7 @@ Only these fields support `is_null`/`is_not_null`:
 
 - `min_frame_duration_ms`
 - `max_frame_duration_ms`
+- `total_duration_ms`
 - `unique_colors`
 
 ## Operator Compatibility
@@ -208,6 +222,23 @@ Images without alpha (for LED displays):
 }
 ```
 
+### Filter by Animation Length
+
+Animations whose loop is shorter than 2 seconds:
+
+```json
+{
+  "criteria": [
+    {"field": "total_duration_ms", "op": "is_not_null"},
+    {"field": "total_duration_ms", "op": "lt", "value": 2000}
+  ]
+}
+```
+
+`is_not_null` is optional here: a comparison never matches a static image, whose
+`total_duration_ms` is null. Use `{"field": "total_duration_ms", "op": "is_null"}` to select
+static images only.
+
 ### Filter by File Size
 
 Under 10KB:
@@ -264,9 +295,14 @@ Full `query_posts` request with AMP filtering:
     {"field": "height", "op": "gte", "value": 64},
     {"field": "frame_count", "op": "eq", "value": 1}
   ],
-  "include_fields": ["id", "art_url", "width", "height", "unique_colors"]
+  "include_fields": ["width", "height", "frame_count", "total_duration_ms"]
 }
 ```
+
+`include_fields` selects optional payload fields; the mandatory ones (`post_id`, `art_url`,
+`storage_key`, etc.) are always sent. A requested field whose value is null, such as
+`total_duration_ms` on a static image, is left out of that post's payload. See
+[querying-artwork.md](../player/querying-artwork.md#include-fields) for the full list.
 
 ## Error Handling
 

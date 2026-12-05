@@ -227,6 +227,7 @@ This returns only posts where the original upload was PNG. Posts with a PNG conv
 | `frame_count` | integer | Number of frames (1 = static) |
 | `min_frame_duration_ms` | integer | Shortest frame duration |
 | `max_frame_duration_ms` | integer | Longest frame duration |
+| `total_duration_ms` | integer | Duration of one animation loop in ms, as played (null for static; see [AMP](../reference/amp-protocol.md#total-duration)) |
 | `unique_colors` | integer | Number of unique colors |
 | `transparency_meta` | boolean | Format supports transparency |
 | `alpha_meta` | boolean | Format supports alpha channel |
@@ -262,6 +263,7 @@ By default, responses include only mandatory fields to minimize payload size. Re
     "width",
     "height",
     "frame_count",
+    "total_duration_ms",
     "dwell_time_ms",
     "transparency_actual",
     "alpha_actual"
@@ -293,6 +295,7 @@ By default, responses include only mandatory fields to minimize payload size. Re
 | `width` | integer | Image width |
 | `height` | integer | Image height |
 | `frame_count` | integer | Animation frame count |
+| `total_duration_ms` | integer | Duration of one animation loop in ms, as played; absent for static images |
 | `dwell_time_ms` | integer | Suggested display duration |
 | `transparency_actual` | boolean | Has transparent pixels |
 | `alpha_actual` | boolean | Has semi-transparent pixels |

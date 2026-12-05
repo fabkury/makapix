@@ -180,6 +180,7 @@ feeds. The `created_at` field in payloads stays the original posting date.
 | `width` | int | Image width in pixels |
 | `height` | int | Image height in pixels |
 | `frame_count` | int | Number of frames in the native-format file (1 for static images). Converted renditions may contain fewer because consecutive duplicate frames merge on encode; see `docs/player/displaying-artwork.md` |
+| `total_duration_ms` | int | Duration of one animation loop in milliseconds, clamped as clients play it (a frame with a missing or ≤ 10 ms delay counts as 100 ms; a loop ≤ 30 ms is reported as 30 ms). Absent for static images. See `docs/reference/amp-protocol.md` |
 | `dwell_time_ms` | int | Display time in milliseconds (default: 30000) |
 | `transparency_actual` | bool | Whether image has actual transparent pixels |
 | `alpha_actual` | bool | Whether image has actual alpha channel |
@@ -212,6 +213,7 @@ The `criteria` field accepts an array of filter objects that are AND-ed together
 | `frame_count` | numeric | No | eq, neq, lt, gt, lte, gte, in, not_in |
 | `min_frame_duration_ms` | numeric | Yes | eq, neq, lt, gt, lte, gte, in, not_in, is_null, is_not_null |
 | `max_frame_duration_ms` | numeric | Yes | eq, neq, lt, gt, lte, gte, in, not_in, is_null, is_not_null |
+| `total_duration_ms` | numeric | Yes | eq, neq, lt, gt, lte, gte, in, not_in, is_null, is_not_null |
 | `unique_colors` | numeric | Yes | eq, neq, lt, gt, lte, gte, in, not_in, is_null, is_not_null |
 | `transparency_meta` | boolean | No | eq, neq |
 | `alpha_meta` | boolean | No | eq, neq |

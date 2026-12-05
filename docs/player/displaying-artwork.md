@@ -111,9 +111,10 @@ Query response includes timing hints:
 | `frame_count` | Total frames in animation |
 | `min_frame_duration_ms` | Shortest frame delay |
 | `max_frame_duration_ms` | Longest frame delay |
+| `total_duration_ms` | Duration of one loop in ms, as played (frames with a missing or ≤ 10 ms delay count as 100 ms); request it with `include_fields` |
 
 > **Frame metadata describes the native file.** `frame_count`,
-> `min_frame_duration_ms`, and `max_frame_duration_ms` are measured from the
+> `min_frame_duration_ms`, `max_frame_duration_ms`, and `total_duration_ms` are measured from the
 > artwork as uploaded: the `native_format` file, which `art_url` points to.
 > The server-side conversions to other formats merge consecutive duplicate
 > frames (their durations are summed), so a non-native rendition can contain
