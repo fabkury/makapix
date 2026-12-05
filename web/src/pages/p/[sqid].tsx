@@ -43,6 +43,7 @@ import { useAnchoredMenu } from "../../hooks/useAnchoredMenu";
 import { usePlayerBarOptional } from "../../contexts/PlayerBarContext";
 import HashtagPreview from "../../components/HashtagPreview";
 import { parseHashtags } from "../../lib/hashtags";
+import { formatDurationSeconds } from "../../utils/formatDuration";
 
 interface License {
   id: number;
@@ -130,12 +131,6 @@ function formatFileSizeCompact(bytes: number): string {
   if (value >= 100) return `${Math.round(value)} ${units[i]}`;
   if (value >= 10) return `${value.toFixed(1)} ${units[i]}`;
   return `${value.toFixed(2)} ${units[i]}`;
-}
-
-// Loop length in seconds, up to 3 significant digits, trailing zeros dropped
-// (1250 → "1.25 s", 2000 → "2 s"). Same rule as the app (thread 0019).
-function formatDurationSeconds(ms: number): string {
-  return `${Number((ms / 1000).toPrecision(3))} s`;
 }
 
 // The artwork was replaced after posting (docs/feed-bump/ D18). At upload the
