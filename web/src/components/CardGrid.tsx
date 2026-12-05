@@ -33,6 +33,8 @@ interface Post {
   created_at: string;
   owner?: PostOwner;
   frame_count?: number;
+  total_duration_ms?: number | null;
+  unique_colors?: number | null;
   files?: Array<{ format: string; file_bytes: number; is_native: boolean }>;
   has_mkpx?: boolean;
   public_visibility?: boolean;
@@ -184,6 +186,8 @@ export default function CardGrid({
         frame_count: p.frame_count ?? 1,
         width: p.width,
         height: p.height,
+        total_duration_ms: p.total_duration_ms,
+        unique_colors: p.unique_colors,
         files: p.files ?? [],
         owner_id: p.owner_id != null ? Number(p.owner_id) : undefined,
         has_mkpx: p.has_mkpx,

@@ -1,8 +1,11 @@
 # post-duration — artwork duration on the post page
 
 The technical line under an artwork's title shows the artwork's total
-duration in seconds, on the web post page (`web/src/pages/p/[sqid].tsx`) and,
-by request, in the app (thread `0019-post-duration` in the app repo).
+duration in seconds: on the web post page (`web/src/pages/p/[sqid].tsx`), in
+the grid overlay (`web/src/components/SelectedPostOverlay.tsx`, opened by
+clicking a card in any `CardGrid`), and, by request, in the app (thread
+`0019-post-duration` in the app repo). The formatter is shared:
+`web/src/utils/formatDuration.ts`.
 
 ## Decisions (owner, 2026-12-05)
 
@@ -15,5 +18,9 @@ by request, in the app (thread `0019-post-duration` in the app repo).
 - **Position:** right after frames×(W×H), before `≤ N colors / frame`.
 - **Static posts** (`total_duration_ms` null): the item and its separator are
   left out.
+- **Grid overlay (owner, 2026-12-05):** shows the duration *and* the
+  `≤ N colors / frame` item it never had. Together they don't fit the
+  overlay's single 384 px row, so the row became two:
+  `date • frames×(W×H) • duration` / `≤ N colors / frame • size FORMAT`.
 - **App:** the kickoff message went out before the web build, so both teams
   work at the same time.

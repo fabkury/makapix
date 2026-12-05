@@ -8,4 +8,7 @@
 - [x] 2026-12-05 — PR #328 (branch `post-duration` cut from main + cherry-pick,
       because develop holds unshipped live-updates-push) merged; `make deploy`
       on prod. Prod check: Jdq4 → `1.84 s`, K6S5 → `10.6 s`
+- [x] 2026-12-05 — Grid overlay: duration + colors/frame on two technical
+      rows; verified on dev (/recommended at 1200 px, /u/t5 at 390 px, static
+      posts omit the duration, no row overflows)
 - [ ] Awaiting app 0002: ack + app version

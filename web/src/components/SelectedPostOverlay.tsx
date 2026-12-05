@@ -28,6 +28,7 @@ import SPOReactionUsersOverlay from "./SPOReactionUsersOverlay";
 import SPOImpressionUsersOverlay from "./SPOImpressionUsersOverlay";
 import { EMOJI_OPTIONS } from "./CommentsAndReactions";
 import { ensureCompatibleArtUrl } from "../utils/imageCompat";
+import { formatDurationSeconds } from "../utils/formatDuration";
 
 type Rect = { left: number; top: number; width: number; height: number };
 
@@ -50,6 +51,8 @@ export interface SelectedPostOverlayPost {
   frame_count: number;
   width: number;
   height: number;
+  total_duration_ms?: number | null; // clamped loop length; null for static
+  unique_colors?: number | null; // most distinct colors in any one frame
   files: Array<{ format: string; file_bytes: number; is_native: boolean }>;
   has_mkpx?: boolean;
 }
@@ -446,6 +449,11 @@ const technicalInfoRowStyles: React.CSSProperties = {
   justifyContent: "center",
   fontSize: "12px",
   color: "#a0a0b8",
+};
+
+const techSeparatorStyles: React.CSSProperties = {
+  margin: "0 8px",
+  opacity: 0.5,
 };
 
 const moreButtonStyles: React.CSSProperties = {
@@ -2435,10 +2443,10 @@ export default function SelectedPostOverlay({
             {/* Title Row */}
             <div style={titleRowStyles}>{post.title}</div>
 
-            {/* Technical Info Row */}
+            {/* Technical Info: two rows, too long for one 384 px line */}
             <div style={technicalInfoRowStyles}>
               {formatDateTime(post.created_at)}
-              <span style={{ margin: "0 8px", opacity: 0.5 }}>&bull;</span>
+              <span style={techSeparatorStyles}>&bull;</span>
               <span
                 style={
                   post.frame_count > 256 ? { color: "#ff8080" } : undefined
@@ -2447,7 +2455,20 @@ export default function SelectedPostOverlay({
                 {post.frame_count}
               </span>
               &times;({post.width}&times;{post.height})
-              <span style={{ margin: "0 8px", opacity: 0.5 }}>&bull;</span>
+              {post.total_duration_ms != null && (
+                <>
+                  <span style={techSeparatorStyles}>&bull;</span>
+                  {formatDurationSeconds(post.total_duration_ms)}
+                </>
+              )}
+            </div>
+            <div style={technicalInfoRowStyles}>
+              {post.unique_colors != null && (
+                <>
+                  {`≤ ${post.unique_colors} colors / frame`}
+                  <span style={techSeparatorStyles}>&bull;</span>
+                </>
+              )}
               {formatFileSizeCompact(
                 post.files?.find((f) => f.is_native)?.file_bytes || 0,
               )}{" "}
