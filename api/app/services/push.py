@@ -90,15 +90,29 @@ def _all_copy() -> dict[str, dict[str, str]]:
 
 
 def copy_for(locale: str | None) -> dict[str, str]:
-    """English overlaid with the best match: exact tag, then base language."""
+    """English overlaid with the best match (``_best_tag``)."""
     copies = _all_copy()
     strings = dict(copies["en"])
     if locale:
-        tag = locale.lower()
-        match = copies.get(tag) or copies.get(tag.split("-")[0])
+        match = copies.get(_best_tag(locale.lower(), copies))
         if match:
             strings.update(match)
     return strings
+
+
+def _best_tag(tag: str, copies: dict[str, dict[str, str]]) -> str | None:
+    """The copy file for a locale tag: the tag itself, then the tag with
+    trailing subtags dropped (zh-hans-cn → zh-hans → zh), then any file of
+    the same language (pt-pt → pt-br) — a sibling beats English."""
+    parts = tag.split("-")
+    for end in range(len(parts), 0, -1):
+        candidate = "-".join(parts[:end])
+        if candidate in copies:
+            return candidate
+    if parts[0] == "zh":
+        return None  # Simplified is not a stand-in for Traditional
+    siblings = sorted(t for t in copies if t.split("-")[0] == parts[0])
+    return siblings[0] if siblings else None
 
 
 def _fill(template: str, **values: Any) -> str:
@@ -156,6 +170,10 @@ def build_message(
         "post_sqid": item.get("content_sqid"),
         "comment_id": item.get("comment_id"),
         "actor_sqid": item.get("actor_public_sqid"),
+        # A batch ("published 4 artworks") opens the artist, not one artwork.
+        "content_count": item.get("content_count"),
+        # A report about a member opens that member's profile.
+        "target_user_sqid": item.get("target_user_public_sqid"),
     }
     subject = item.get("content_sqid") or item.get("actor_public_sqid") or "all"
     tag = f"{kind}:{subject}"[:64]

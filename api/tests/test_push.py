@@ -139,7 +139,8 @@ class TestRender:
             "content_title": "Sunset",
             "content_sqid": "k3Xa",
         }
-        assert push.render(item, "pt-BR") == ("pixelfan commented", "so good")
+        assert push.render(item, "pt-BR") == ("pixelfan comentou", "so good")
+        assert push.render(item, "ko") == ("pixelfan commented", "so good")
 
     def test_followed_post_counts(self):
         item = {
@@ -348,3 +349,55 @@ class TestFollowedPost:
         post.public_visibility = True
         db.commit()
         assert scheduled == [owner.id, owner.id]  # the 24 h cap lives in schedule()
+
+
+class TestAppAsks:
+    """App 0003: tap targets in ``data``, and the shipped translations."""
+
+    def test_batch_count_and_report_target_travel_in_data(self):
+        item = {
+            "id": "n1",
+            "notification_type": "followed_post",
+            "content_sqid": "k3Xa",
+            "actor_public_sqid": "Zq1",
+            "content_count": 4,
+        }
+        data = push.build_message("t", item, "x", "", 0)["data"]
+        assert data["content_count"] == "4"
+        assert "target_user_sqid" not in data
+
+        report = {
+            "id": "n2",
+            "notification_type": "new_report",
+            "target_user_public_sqid": "Ab9",
+        }
+        data = push.build_message("t", report, "x", "", 0)["data"]
+        assert data["target_user_sqid"] == "Ab9"
+        assert "content_count" not in data
+
+    @pytest.mark.parametrize(
+        "locale, expected",
+        [
+            ("pt-BR", "pt-br"),
+            ("pt-PT", "pt-br"),
+            ("pt", "pt-br"),
+            ("zh-Hans-CN", "zh-hans"),
+            ("zh-Hant", None),
+            ("zh-TW", None),
+            ("de-AT", "de"),
+            ("ko", None),
+        ],
+    )
+    def test_locale_falls_back_to_the_nearest_file(self, locale, expected):
+        assert push._best_tag(locale.lower(), push._all_copy()) == expected
+
+    def test_every_translation_keeps_keys_and_placeholders(self):
+        import re
+
+        copies = push._all_copy()
+        marks = lambda text: sorted(re.findall(r"\{\w+\}", text))
+        assert set(copies) >= {"es", "pt-br", "fr", "de", "ru", "ja", "zh-hans"}
+        for tag, strings in copies.items():
+            assert set(strings) == set(copies["en"]), tag
+            for key, text in strings.items():
+                assert marks(text) == marks(copies["en"][key]), (tag, key)

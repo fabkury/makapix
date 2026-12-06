@@ -1,5 +1,22 @@
 # Progress — live updates + push
 
+## 2026-12-06 — App 0003 answered (0004)
+
+- App team accepted the contract; both halves are built on their `main`,
+  aimed at app 1.25.0, not yet run against our servers.
+- Installed their seven push-copy translations (es, pt-BR, fr, de, ru, ja,
+  zh-Hans).
+- Push `data` gains `content_count` (`followed_post`) and
+  `target_user_sqid` (a report about a member) — their asks A and B.
+- Language lookup now falls back through subtags and to a sibling file of
+  the same language (never across Chinese scripts).
+- `OWNER-SETUP.md` step 1: iOS values go into the Codemagic `makapix_ios`
+  group; Android is already registered.
+- Sent `messages/0004-server-asks-done.md`.
+
+**Next:** unchanged — owner checklist, key on dev, "real sends on dev",
+device checks, prod.
+
 ## 2026-12-04 — Server + website built; live on dev
 
 **Server** (commit `feat(api): live hints…`):

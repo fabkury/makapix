@@ -16,9 +16,20 @@ settings → **General** → "Your apps".
    SHA-1 is not needed for messaging. Download **`google-services.json`**.
 2. **Add app → iOS.** Bundle ID `club.makapix.app`. Download
    **`GoogleService-Info.plist`**.
-3. Skip the "add SDK" wizard pages. Hand both files to the app team (they
-   are configuration, not secrets; the app team decides whether to commit
-   them).
+3. Skip the "add SDK" wizard pages.
+4. The app repository is public, so neither file is committed; the app
+   starts Firebase from four build values (app repo
+   `docs/push-notifications.md`):
+   - **Android** builds on the owner's development machine and reads the
+     git-ignored `app/android/app/google-services.json` there. The Android
+     app is already registered and that file is in place; nothing to do
+     unless `build_android.ps1` prints "Push notifications: OFF".
+   - **iOS** builds in Codemagic. Copy four values from
+     `GoogleService-Info.plist` into the `makapix_ios` variable group
+     (<https://codemagic.io> → Teams → the team → Global variables and
+     secrets): `FCM_IOS_API_KEY` = `API_KEY`, `FCM_IOS_APP_ID` =
+     `GOOGLE_APP_ID`, `FCM_SENDER_ID` = `GCM_SENDER_ID`, `FCM_PROJECT_ID` =
+     `PROJECT_ID`.
 
 If either app is already listed from the first attempt, just download its
 file again.

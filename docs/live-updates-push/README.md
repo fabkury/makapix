@@ -134,14 +134,18 @@ FCM HTTP v1, one message per registered device:
     "category": "appreciation",
     "post_sqid": "k3Xa",
     "comment_id": "<uuid>",
-    "actor_sqid": "Zq1"
+    "actor_sqid": "Zq1",
+    "content_count": "4",
+    "target_user_sqid": "Ab9"
   },
   "android": {"notification": {"channel_id": "appreciation", "tag": "reaction:k3Xa"}},
   "apns": {"payload": {"aps": {"badge": 3, "sound": "default", "thread-id": "appreciation"}}}
 }
 ```
 
-- `data` values are strings; absent ones are omitted. `notification_id`
+- `data` values are strings; absent ones are omitted. `content_count`
+  travels only on `followed_post` (a batch opens the artist), and
+  `target_user_sqid` only on a report about a member (app 0003, asks A/B). `notification_id`
   matches the inbox item's `id` (same id the SSE `notification` event
   carries), so the tap target is whatever the inbox item opens.
 - `android.notification.channel_id` = the category name. The app creates
@@ -158,9 +162,10 @@ FCM HTTP v1, one message per registered device:
 ### 2.4 Text
 
 Rendered by the server from `api/app/push_copy/<locale>.json` using
-`users.locale` (exact tag → base language → English), the same lookup as
-`email_copy/`. `en.json` is the source of truth; translations come from the
-app team.
+`users.locale`: exact tag → the tag with trailing subtags dropped → another
+file of the same language (`pt-PT` gets `pt-BR`; never across Chinese
+scripts) → English. `en.json` is the source of truth; the app team sent es,
+pt-BR, fr, de, ru, ja and zh-Hans in 0003.
 
 ### 2.5 New notification type: `followed_post`
 
