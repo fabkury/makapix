@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { useLiveHint } from '../lib/liveHints';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { authenticatedFetch, authenticatedPostJson, clearTokens, getModerationConfig } from '../lib/api';
@@ -52,6 +53,10 @@ interface CommentsAndReactionsProps {
   API_BASE_URL: string;
   currentUserId?: string | null;
   isModerator?: boolean;
+  /** The artwork's sqid: with it, reactions and comments follow live hints. */
+  liveSqid?: string | null;
+  /** Called with each widget-data response, so a parent can show its counts. */
+  onWidgetData?: (data: any) => void;
 }
 
 export const EMOJI_OPTIONS = ['👍', '❤️', '🔥', '😊', '💎'];
@@ -88,6 +93,8 @@ export default function CommentsAndReactions({
   API_BASE_URL,
   currentUserId,
   isModerator = false,
+  liveSqid = null,
+  onWidgetData,
 }: CommentsAndReactionsProps) {
   const router = useRouter();
   const [reactions, setReactions] = useState<ReactionTotals | null>(null);
@@ -118,6 +125,16 @@ export default function CommentsAndReactions({
     loadWidgetData();
   }, [contentType, contentId]);
 
+  // Someone else reacted or commented (docs/live-updates-push/): reload
+  // quietly. Drafts live in their own state and are not touched.
+  useLiveHint(
+    (hint) =>
+      hint.post === liveSqid &&
+      (hint.topic === 'post.reactions' || hint.topic === 'post.comments'),
+    () => loadWidgetData(),
+    { enabled: !!liveSqid },
+  );
+
   // The comment and reply fields start one line tall and grow with their text.
   const rootRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -146,6 +163,7 @@ export default function CommentsAndReactions({
         const response = await authenticatedFetch(`${API_BASE_URL}${widgetEndpoint}`);
         if (response.ok) {
           const data = await response.json();
+          onWidgetData?.(data);
           setReactions({
             totals: data?.reactions?.totals || {},
             authenticated_totals: data?.reactions?.authenticated_totals || {},

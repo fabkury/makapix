@@ -2389,6 +2389,9 @@ class SocialNotificationBase(BaseModel):
     content_title: str | None = None
     content_sqid: str | None = None
     content_art_url: str | None = None
+    # followed_post only (docs/live-updates-push/): how many artworks the
+    # batch holds. Null on every other type.
+    content_count: int | None = None
     # new_report / report_resolved only (docs/report-artwork/): the report's
     # reason code, and — for user-target reports — the reported user (resolved
     # live; null once the account is gone). Null on every other type.
@@ -2672,6 +2675,48 @@ class UserProfileEnhanced(BaseModel):
     banner: ProfileBanner | None = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class PushTokenRegister(BaseModel):
+    """Register this device for OS push (docs/live-updates-push/ §2.1)."""
+
+    token: str = Field(min_length=20, max_length=512)
+    platform: Literal["android", "ios"]
+
+
+class PushTokenUnregister(BaseModel):
+    token: str = Field(min_length=1, max_length=512)
+
+
+class PushCategories(BaseModel):
+    """Push categories; in a PATCH, only the keys sent are changed."""
+
+    conversation: bool | None = None
+    appreciation: bool | None = None
+    following: bool | None = None
+    account: bool | None = None
+    moderation: bool | None = None
+
+
+class NotificationPreferencesUpdate(BaseModel):
+    push: PushCategories | None = None
+
+
+class PushCategoriesState(BaseModel):
+    conversation: bool
+    appreciation: bool
+    following: bool
+    account: bool
+    moderation: bool
+
+
+class NotificationPreferences(BaseModel):
+    """Which notification categories reach the member's devices as OS push.
+
+    All on by default. The inbox records everything regardless.
+    """
+
+    push: PushCategoriesState
 
 
 class BlockedUserEntry(BaseModel):

@@ -61,3 +61,7 @@ class NotificationType(StrEnum):
     # content fields point at the artwork, actor is that member
     # (docs/profile-banner/).
     PROFILE_BANNER = "profile_banner"
+    # An artist the recipient follows published; actor is the artist, content
+    # fields point at the newest artwork of the batch, content_count is the
+    # batch size (docs/live-updates-push/ §2.5).
+    FOLLOWED_POST = "followed_post"

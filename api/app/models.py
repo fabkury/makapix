@@ -170,6 +170,9 @@ class User(Base):
     # Language the app shows this user, as a BCP 47 tag (docs/localized-text/
     # D6); NULL = English. Picks the language of the emails we send them.
     locale = Column(String(35), nullable=True)
+    # Push categories this user switched off, as {"<category>": false}
+    # (docs/live-updates-push/ §2.2). NULL or a missing key = on.
+    push_prefs = Column(JSONB, nullable=True)
     # Whether this user appears in artworks' "Displayed on" lists
     # (docs/impression-list/ L5). Read at list time only: showings are
     # recorded either way, so opting back in restores the rows.
@@ -1930,6 +1933,30 @@ class BlogPostStatsDaily(Base):
 # ============================================================================
 
 
+class PushToken(Base):
+    """An app install that receives OS push for a member (FCM registration).
+
+    One row per device token; a token belongs to one member at a time
+    (docs/live-updates-push/ §2.1).
+    """
+
+    __tablename__ = "push_tokens"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    token = Column(String(512), nullable=False, unique=True)
+    platform = Column(String(10), nullable=False)  # android | ios
+    created_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    # Bumped on every registration; rows not seen for 90 days are deleted.
+    last_seen_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), index=True
+    )
+
+
 class SocialNotification(Base):
     """
     Social notification for reactions, comments, and system events.
@@ -1970,6 +1997,9 @@ class SocialNotification(Base):
     content_title = Column(String(200), nullable=True)
     content_sqid = Column(String(50), nullable=True)  # For URL generation
     content_art_url = Column(String(1000), nullable=True)  # For artwork thumbnail
+    # followed_post only (docs/live-updates-push/ §2.5): how many artworks the
+    # batch holds. NULL on every other type.
+    content_count = Column(Integer, nullable=True)
 
     # Report notifications only (docs/report-artwork/): the reported user for
     # user-target reports (resolved to handle/sqid/avatar at read time so a
@@ -2115,3 +2145,4 @@ class RetiredArtwork(Base):
 # Registers the reserved-account read filter and write lock on every Session,
 # in every process that touches the models (API, worker, scripts, tests).
 from . import reserved as _reserved  # noqa: E402,F401
+from . import live as _live  # noqa: E402,F401  (ORM hint hook)

@@ -22,6 +22,10 @@ Everything here shipped to prod on 2026-07-07 (PR #222). Read `messages/` for th
    changes, change it in lockstep with the app team and re-run `backfill_animation_durations`
    (idempotent; bumps `metadata_modified_at` only on rows that change).
 
+Since 2026-12-05 the same column is also an AMP field for players (`total_duration_ms` criterion
+and `include_fields` entry; `docs/reference/amp-protocol.md`), so a policy change now reaches
+the player protocol too.
+
 `min/max_frame_duration_ms` remain raw stored file delays (positive entries only, no clamping).
 
 ## Bug fixed alongside (0009 §3)

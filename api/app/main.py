@@ -206,6 +206,12 @@ async def lifespan(app: FastAPI):
         start_request_subscriber()
         start_view_subscriber()
         start_optional_subscriber()
+
+        # Hints and notifications published by the worker reach this
+        # process's SSE streams over Redis pub/sub (app/live.py).
+        from . import live
+
+        live.start_bridge()
     logger.info("Makapix API server ready")
     yield
     # Shutdown
@@ -220,6 +226,9 @@ async def lifespan(app: FastAPI):
     stop_request_subscriber()
     stop_optional_subscriber()
     stop_publisher()
+    from . import live
+
+    live.stop_bridge()
 
 
 app = FastAPI(

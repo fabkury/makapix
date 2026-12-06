@@ -17,6 +17,9 @@ list endpoint; clients dedupe by notification id.
 Events: `connected` {"unread_count": N} → `notification` (full REST item
 shape) → `: keepalive` comments → `timeout` then close at the bounded
 lifetime (clients reconnect; the bound re-gates auth and reaps dead streams).
+
+With `?hints=1` the stream also carries `hint` events: "this changed, refetch
+it if you show it" (app/live.py, docs/live-updates-push/README.md §1).
 """
 
 from __future__ import annotations
@@ -26,12 +29,12 @@ import json
 import time
 from typing import AsyncGenerator
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from .. import models
+from .. import live, models
 from ..auth import get_current_user
 from ..deps import get_db
 from ..services.event_bus import notification_bus
@@ -50,6 +53,9 @@ def _sse(event: str, data: object) -> str:
 @router.get("/notifications")
 async def stream_notifications(
     request: Request,
+    hints: bool = Query(
+        False, description="Also send `hint` events (what changed, never the data)."
+    ),
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ) -> StreamingResponse:
@@ -60,6 +66,8 @@ async def stream_notifications(
         # Subscribe BEFORE reading the count: an event landing in between is
         # delivered AND counted (clients dedupe by id) — never missed.
         queue = await notification_bus.subscribe(user_id)
+        if hints:
+            live.hint_bus.attach(queue, user_id)
         try:
             # Greet with the current unread count so the client can sync its
             # badge on every (re)connect.
@@ -83,10 +91,14 @@ async def stream_notifications(
                 except asyncio.TimeoutError:
                     yield ": keepalive\n\n"
                     continue
-                yield _sse("notification", event)
+                if isinstance(event, tuple):  # (live.HINT, data)
+                    yield _sse(event[0], event[1])
+                else:
+                    yield _sse("notification", event)
 
             yield _sse("timeout", {"message": "Connection timeout, please reconnect"})
         finally:
+            live.hint_bus.detach(queue)
             await notification_bus.unsubscribe(user_id, queue)
 
     return StreamingResponse(

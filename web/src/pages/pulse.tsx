@@ -4,6 +4,7 @@ import { useRouter } from 'next/router';
 import Layout from '../components/Layout';
 import { authenticatedFetch, clearTokens } from '../lib/api';
 import { ensureCompatibleArtUrl } from '../utils/imageCompat';
+import LiveRefreshPill from '../components/LiveRefreshPill';
 
 // Contract: docs/pulse/messages/0002-server-pulse-contract-accepted.md
 // (+ 0005: the per-artwork emoji on `likes` cards)
@@ -211,6 +212,11 @@ export default function PulsePage() {
 
   return (
     <Layout title="Pulse" description="What the Makapix Club community is up to">
+      <LiveRefreshPill
+        matches={(hint) => hint.topic === 'pulse'}
+        label="New activity"
+        onRefresh={() => loadCards()}
+      />
       <div className="pulse-container">
         <h1 className="pulse-title">
           <span aria-hidden="true">🔥</span> Pulse

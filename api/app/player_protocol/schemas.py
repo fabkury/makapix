@@ -43,6 +43,7 @@ class CriteriaField(str, Enum):
     FRAME_COUNT = "frame_count"
     MIN_FRAME_DURATION_MS = "min_frame_duration_ms"
     MAX_FRAME_DURATION_MS = "max_frame_duration_ms"
+    TOTAL_DURATION_MS = "total_duration_ms"
     UNIQUE_COLORS = "unique_colors"
     TRANSPARENCY_META = "transparency_meta"
     ALPHA_META = "alpha_meta"
@@ -82,6 +83,7 @@ NUMERIC_FIELDS = {
     "frame_count",
     "min_frame_duration_ms",
     "max_frame_duration_ms",
+    "total_duration_ms",
     "unique_colors",
 }
 
@@ -101,6 +103,7 @@ STRING_ENUM_FIELDS = {
 NULLABLE_FIELDS = {
     "min_frame_duration_ms",
     "max_frame_duration_ms",
+    "total_duration_ms",
     "unique_colors",
 }
 
@@ -290,7 +293,8 @@ class QueryPostsRequest(PlayerRequestBase):
         None,
         description="Optional fields to include in artwork payloads. "
         "Valid values: owner_handle, metadata_modified_at, artwork_modified_at, "
-        "width, height, frame_count, dwell_time_ms, transparency_actual, alpha_actual. "
+        "width, height, frame_count, total_duration_ms, dwell_time_ms, "
+        "transparency_actual, alpha_actual. "
         "If omitted, only mandatory fields are returned.",
     )
 
@@ -318,6 +322,9 @@ class ArtworkPostPayload(BaseModel):
     width: int | None = None
     height: int | None = None
     frame_count: int | None = None
+    # Clamped loop duration (docs/feed-animation-sync/ pin 2); None — and so
+    # absent from the serialized payload — for static posts.
+    total_duration_ms: int | None = None
     dwell_time_ms: int | None = None
     transparency_actual: bool | None = None
     alpha_actual: bool | None = None

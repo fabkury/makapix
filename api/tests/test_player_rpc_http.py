@@ -309,6 +309,112 @@ class TestParity:
 
 
 # ---------------------------------------------------------------------------
+# AMP total_duration_ms (criterion + include_fields)
+# ---------------------------------------------------------------------------
+
+
+def _make_animation(db: Session, owner: User, title: str, total_ms: int) -> Post:
+    post = _make_post(db, owner, title)
+    post.frame_count = 4
+    post.total_duration_ms = total_ms
+    db.commit()
+    db.refresh(post)
+    return post
+
+
+class TestTotalDuration:
+    def _query(self, client: TestClient, auth: dict[str, str], criteria, **extra):
+        resp = client.post(
+            "/player/rpc",
+            json={
+                "request_type": "query_posts",
+                "channel": "user",
+                "criteria": criteria,
+                **extra,
+            },
+            headers=auth,
+        )
+        assert resp.status_code == 200, resp.text
+        return resp.json()
+
+    def test_filter_by_range(
+        self, client: TestClient, auth: dict[str, str], owner: User, db: Session
+    ):
+        short = _make_animation(db, owner, "short", 400)
+        long_ = _make_animation(db, owner, "long", 5000)
+        _make_post(db, owner, "static")
+
+        body = self._query(
+            client,
+            auth,
+            [{"field": "total_duration_ms", "op": "lt", "value": 2000}],
+        )
+        assert {p["post_id"] for p in body["posts"]} == {short.id}
+
+        # Float values are accepted, like every AMP numeric criterion.
+        body = self._query(
+            client,
+            auth,
+            [{"field": "total_duration_ms", "op": "gte", "value": 399.5}],
+        )
+        assert {p["post_id"] for p in body["posts"]} == {short.id, long_.id}
+
+    def test_null_ops_split_static_from_animated(
+        self, client: TestClient, auth: dict[str, str], owner: User, db: Session
+    ):
+        anim = _make_animation(db, owner, "anim", 1200)
+        static = _make_post(db, owner, "static")
+
+        body = self._query(
+            client, auth, [{"field": "total_duration_ms", "op": "is_null"}]
+        )
+        assert {p["post_id"] for p in body["posts"]} == {static.id}
+
+        body = self._query(
+            client, auth, [{"field": "total_duration_ms", "op": "is_not_null"}]
+        )
+        assert {p["post_id"] for p in body["posts"]} == {anim.id}
+
+    def test_non_numeric_value_rejected(self, client: TestClient, auth: dict[str, str]):
+        resp = client.post(
+            "/player/rpc",
+            json={
+                "request_type": "query_posts",
+                "channel": "user",
+                "criteria": [
+                    {"field": "total_duration_ms", "op": "lt", "value": "long"}
+                ],
+            },
+            headers=auth,
+        )
+        assert resp.status_code == 400
+
+    def test_include_field(
+        self, client: TestClient, auth: dict[str, str], owner: User, db: Session
+    ):
+        anim = _make_animation(db, owner, "anim", 1200)
+        static = _make_post(db, owner, "static")
+
+        body = self._query(client, auth, [], include_fields=["total_duration_ms"])
+        by_id = {p["post_id"]: p for p in body["posts"]}
+        assert by_id[anim.id]["total_duration_ms"] == 1200
+        # None is dropped from player payloads: static posts omit the key.
+        assert "total_duration_ms" not in by_id[static.id]
+
+    def test_not_included_unless_requested(
+        self, client: TestClient, auth: dict[str, str], owner: User, db: Session
+    ):
+        anim = _make_animation(db, owner, "anim", 1200)
+        resp = client.post(
+            "/player/rpc",
+            json={"request_type": "get_post", "post_id": anim.id},
+            headers=auth,
+        )
+        assert resp.status_code == 200
+        assert "total_duration_ms" not in resp.json()["post"]
+
+
+# ---------------------------------------------------------------------------
 # View events
 # ---------------------------------------------------------------------------
 

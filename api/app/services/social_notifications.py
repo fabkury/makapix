@@ -462,7 +462,7 @@ class SocialNotificationService:
         db: Session, notification: models.SocialNotification
     ) -> None:
         """
-        Live-delivery dispatch: in-process SSE bus.
+        Live-delivery dispatch: in-process SSE bus, then OS push.
 
         Runs post-commit in the request thread; a crash here loses only the
         live event — the inbox row survives and the next SSE `connected`
@@ -486,3 +486,9 @@ class SocialNotificationService:
             mode="json"
         )
         notification_bus.publish_threadsafe(notification.user_id, payload)
+
+        # OS push to the member's devices, sent by the worker
+        # (docs/live-updates-push/ §2).
+        from . import push
+
+        push.enqueue(db, notification)

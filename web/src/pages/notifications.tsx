@@ -111,6 +111,14 @@ export default function NotificationsPage() {
     if (notification.notification_type === "new_report") {
       return "/mod-dashboard?tab=reports";
     }
+    // A batch from a followed artist opens the artist; one artwork opens it.
+    if (
+      notification.notification_type === "followed_post" &&
+      (notification.content_count ?? 1) > 1 &&
+      notification.actor_public_sqid
+    ) {
+      return `/u/${notification.actor_public_sqid}`;
+    }
     if (notification.content_sqid) return `/p/${notification.content_sqid}`;
     if (notification.target_user_public_sqid) {
       return `/u/${notification.target_user_public_sqid}`;
@@ -216,6 +224,11 @@ export default function NotificationsPage() {
         return `${actor} mentioned you in a comment on "${title}"`;
       }
       return `${actor} mentioned you on "${title}"`;
+    } else if (notification.notification_type === "followed_post") {
+      const count = notification.content_count ?? 1;
+      return count > 1
+        ? `${actor} published ${count} artworks`
+        : `${actor} published "${title}"`;
     } else if (notification.notification_type === "profile_banner") {
       return `${actor} is using "${title}" as their profile banner`;
     } else if (notification.notification_type === "comment_like") {

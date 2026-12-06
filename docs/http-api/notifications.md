@@ -65,6 +65,7 @@ All endpoints require a Bearer token. Base path: `/api/v1`.
 | `content_title` | string? | Title of the related post |
 | `content_sqid` | string? | Public sqid of the related post |
 | `content_art_url` | string? | Art URL of the related post |
+| `content_count` | int? | `followed_post` only: how many artworks the batch holds; null on every other type |
 | `reason_code` | string? | `new_report` / `report_resolved` only: the report's reason code (`docs/ugc-safety/` D3 set) |
 | `target_user_handle` | string? | `new_report` / `report_resolved` on a **user** target: the reported user's handle |
 | `target_user_public_sqid` | string? | … their public sqid for `/u/{sqid}` (resolved live; null once deleted) |
@@ -101,6 +102,7 @@ Source of truth: `api/app/constants.py:NotificationType`.
 | `trust_granted` | A moderator granted you Trust (future uploads auto-approved) |
 | `mention` | Someone @mentioned you in a comment (`comment_id` set) or in a post description (`comment_id` null). Same fields as `comment_reply`; `comment_preview` is the plain rendering. Held while the post awaits approval; see [`docs/mentions/`](../mentions/README.md) |
 | `profile_banner` | Another member chose your artwork as their profile banner; the actor is that member, the content fields are the artwork. Once per member and artwork. See [`docs/profile-banner/`](../profile-banner/README.md) |
+| `followed_post` | An artist you follow published. The actor is the artist, the content fields are their newest artwork of the batch, `content_count` is the batch size. At most one per artist per 24 h, sent about 10 minutes after the first artwork. See [`docs/live-updates-push/`](../live-updates-push/README.md) |
 
 ### Rate limiting
 
@@ -130,6 +132,7 @@ push (no polling); the stream carries only events created while it is open. Clie
 |-------|------|---------|
 | `connected` | `{"unread_count": N}` | Greeting on every (re)connect. **Authoritative:** reconcile your badge to it. |
 | `notification` | full item payload (above) | A new notification. Dedupe by `id` against your list/badge. |
+| `hint` | `{"topic": ..., "post"?: ..., "author"?: ...}` | Only with `?hints=1`: something changed, refetch it if you show it. Topics and client rules: [`docs/live-updates-push/`](../live-updates-push/README.md) §1. |
 | `: keepalive` | — | Comment frame roughly every 15 s of silence; ignore. |
 | `timeout` | `{"message": ...}` | Bounded-lifetime close (~300 s). Reconnect immediately. |
 
@@ -143,3 +146,11 @@ push (no polling); the stream carries only events created while it is open. Clie
   nor counted (consistent with the REST list).
 - REST polling of `unread-count` remains a valid fallback when the stream is
   unavailable.
+
+## OS push
+
+Every notification is also offered to the recipient's registered devices as
+an OS push (FCM), in a category the member can switch off. Device
+registration (`/v1/me/push-tokens`), preferences
+(`/v1/me/notification-preferences`), the message format and the copy are
+specified in [`docs/live-updates-push/`](../live-updates-push/README.md) §2.

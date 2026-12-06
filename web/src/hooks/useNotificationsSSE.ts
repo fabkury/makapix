@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { authenticatedFetch } from '../lib/api';
+import { emitLiveHint, LiveHint, RESYNC_TOPIC } from '../lib/liveHints';
 
 /**
  * A social notification item, exactly as served by
@@ -26,7 +27,8 @@ export interface SocialNotificationItem {
     | 'report_resolved'
     | 'remix'
     | 'post_approved'
-    | 'trust_granted';
+    | 'trust_granted'
+    | 'followed_post';
   post_id: number | null;
   actor_handle: string | null;
   actor_avatar_url: string | null;
@@ -39,6 +41,8 @@ export interface SocialNotificationItem {
   content_title: string | null;
   content_sqid: string | null;
   content_art_url: string | null;
+  // followed_post only: how many artworks the batch holds; null otherwise
+  content_count?: number | null;
   // new_report / report_resolved only (docs/report-artwork/); null otherwise
   reason_code: string | null;
   target_user_handle: string | null;
@@ -65,6 +69,9 @@ interface UseNotificationsSSEOptions {
  * Uses a fetch() streaming reader instead of the native EventSource because
  * the API authenticates via the Authorization header, which EventSource
  * cannot send. authenticatedFetch also gives us token refresh for free.
+ *
+ * The stream is opened with `?hints=1`, so it also carries `hint` events
+ * ("this changed"); they are handed to lib/liveHints, where pages listen.
  *
  * The server closes the stream after ~5 minutes (sending a `timeout` event
  * first); that is a normal bounded-lifetime close and we reconnect
@@ -108,6 +115,10 @@ export function useNotificationsSSE({
     let reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
     let controller: AbortController | null = null;
     let stopped = false;
+    // Hints sent while the stream was down are lost; after an unexpected
+    // gap, tell the pages to refresh once. (The routine ~5 min reconnect
+    // is not a gap worth a refetch.)
+    let hadGap = false;
 
     const scheduleReconnect = (immediate: boolean) => {
       if (stopped) return;
@@ -146,8 +157,19 @@ export function useNotificationsSSE({
             if (typeof parsed.unread_count === 'number') {
               callbacksRef.current.onConnected(parsed.unread_count);
             }
+            if (hadGap) {
+              hadGap = false;
+              emitLiveHint({ topic: RESYNC_TOPIC });
+            }
           } catch (e) {
             console.error('[NotifSSE] Failed to parse connected event:', e);
+          }
+        } else if (eventType === 'hint') {
+          try {
+            const hint = JSON.parse(dataLines.join('\n')) as LiveHint;
+            if (hint && typeof hint.topic === 'string') emitLiveHint(hint);
+          } catch (e) {
+            console.error('[NotifSSE] Failed to parse hint:', e);
           }
         } else if (eventType === 'notification') {
           try {
@@ -172,7 +194,7 @@ export function useNotificationsSSE({
       try {
         const API_BASE_URL =
           process.env.NEXT_PUBLIC_API_BASE_URL || window.location.origin;
-        const url = `${API_BASE_URL}/api/v1/realtime/notifications`;
+        const url = `${API_BASE_URL}/api/v1/realtime/notifications?hints=1`;
 
         const response = await authenticatedFetch(url, {
           signal: controller.signal,
@@ -208,10 +230,12 @@ export function useNotificationsSSE({
         if (stopped) return;
         // A server-side timeout is the normal bounded-lifetime close.
         callbacksRef.current.onDisconnect?.();
+        if (!sawServerTimeout) hadGap = true;
         scheduleReconnect(sawServerTimeout);
       } catch (error) {
         if (stopped || (error as Error).name === 'AbortError') return;
         console.error('[NotifSSE] Connection error:', error);
+        hadGap = true;
         callbacksRef.current.onDisconnect?.();
         scheduleReconnect(false);
       }

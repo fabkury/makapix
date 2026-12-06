@@ -11,6 +11,7 @@ import { authenticatedFetch, clearTokens } from '../../lib/api';
 import { usePlayerBarOptional } from '../../contexts/PlayerBarContext';
 import { useFilters, FilterConfig } from '../../hooks/useFilters';
 import { calculatePageSize } from '../../utils/gridUtils';
+import LiveRefreshPill from '../../components/LiveRefreshPill';
 
 interface PostOwner {
   id: string;
@@ -211,6 +212,13 @@ export default function HashtagPage() {
 
   return (
     <Layout title={`#${hashtagName}`} description={`Pixel art tagged with #${hashtagName}`}>
+      {/* The hint does not say which hashtags the new artwork carries, so the
+          control may reload an unchanged list; that is one cheap request. */}
+      <LiveRefreshPill
+        matches={(hint) => hint.topic === 'feed.recent'}
+        label="New artworks"
+        onRefresh={() => loadPosts(hashtagName)}
+      />
       <FilterButton
         onFilterChange={handleFilterChange}
         initialFilters={filters}

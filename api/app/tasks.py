@@ -164,6 +164,13 @@ celery_app.conf.update(
             "schedule": crontab(minute=50, hour=4),  # 04:50 ET
             "options": {"queue": "default"},
         },
+        # Push devices not seen for 90 days (docs/live-updates-push/ §2.1).
+        # No ordering dependency.
+        "cleanup-push-tokens": {
+            "task": "app.tasks.cleanup_push_tokens",
+            "schedule": crontab(minute=55, hour=4),  # 04:55 ET
+            "options": {"queue": "default"},
+        },
         "renew-crl-if-needed": {
             "task": "app.tasks.renew_crl_if_needed",
             "schedule": crontab(minute=0, hour=5),  # 05:00 ET
@@ -1881,6 +1888,75 @@ def cleanup_report_ips(self) -> dict[str, Any]:
 
     except Exception as e:
         logger.error(f"Error in cleanup_report_ips task: {e}", exc_info=True)
+        db.rollback()
+        return {"status": "error", "message": str(e)}
+    finally:
+        db.close()
+
+
+@celery_app.task(name="app.tasks.send_push", bind=True)
+def send_push(self, notification_id: str) -> dict[str, Any]:
+    """Send one inbox notification to its recipient's devices as an OS push.
+
+    Enqueued by SocialNotificationService._dispatch_notification when the
+    recipient has a registered device (docs/live-updates-push/ §2).
+    """
+    from .db import SessionLocal
+    from .services import push
+
+    db = SessionLocal()
+    try:
+        return push.deliver(db, notification_id)
+    except Exception as e:
+        logger.error(f"Error in send_push task: {e}", exc_info=True)
+        db.rollback()
+        return {"status": "error", "message": str(e)}
+    finally:
+        db.close()
+
+
+@celery_app.task(name="app.tasks.fanout_followed_post", bind=True)
+def fanout_followed_post(self, owner_id: int, since: str) -> dict[str, Any]:
+    """Tell an artist's followers that the artist published.
+
+    Scheduled with a delay by services/followed_posts.schedule; `since` is
+    the ISO time of the artwork that triggered it.
+    """
+    from datetime import datetime
+    from .db import SessionLocal
+    from .services import followed_posts
+
+    db = SessionLocal()
+    try:
+        return followed_posts.fan_out(db, owner_id, datetime.fromisoformat(since))
+    except Exception as e:
+        logger.error(f"Error in fanout_followed_post task: {e}", exc_info=True)
+        db.rollback()
+        return {"status": "error", "message": str(e)}
+    finally:
+        db.close()
+
+
+@celery_app.task(name="app.tasks.cleanup_push_tokens", bind=True)
+def cleanup_push_tokens(self) -> dict[str, Any]:
+    """Daily task: delete push devices the app has not registered for 90 days."""
+    from datetime import datetime, timedelta, timezone
+    from . import models
+    from .db import SessionLocal
+    from .services.push import TOKEN_MAX_AGE_DAYS
+
+    db = SessionLocal()
+    try:
+        cutoff = datetime.now(timezone.utc) - timedelta(days=TOKEN_MAX_AGE_DAYS)
+        deleted = (
+            db.query(models.PushToken)
+            .filter(models.PushToken.last_seen_at < cutoff)
+            .delete(synchronize_session=False)
+        )
+        db.commit()
+        return {"status": "success", "deleted": deleted}
+    except Exception as e:
+        logger.error(f"Error in cleanup_push_tokens task: {e}", exc_info=True)
         db.rollback()
         return {"status": "error", "message": str(e)}
     finally:
@@ -4382,10 +4458,6 @@ def rollup_download_stats(self, target_date_iso: str | None = None) -> dict[str,
     except Exception as e:
         logger.error(f"rollup_download_stats failed: {e}", exc_info=True)
         raise
-
-
-# (send_push_notification was deleted 2026-08-11 with the FCM server half —
-# docs/notification-architecture/messages/0002: the app team chose "drop".)
 
 
 @celery_app.task(name="app.tasks.refresh_geoip_database", bind=True)
