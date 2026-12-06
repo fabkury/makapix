@@ -20,6 +20,31 @@
 **Next:** deploy the website change to prod; the app team's iOS report;
 then close this effort.
 
+## 2026-12-06 — Old Firebase app removed; device model and OS version declared
+
+**Done:**
+- Firebase: the Android app `club.makapix.editor` (the pre-rename app id,
+  used by nothing) is removed from the project. Firebase deletes it for
+  good 30 days after removal (about 2027-01-05); until then it can be
+  restored from "apps pending deletion" in Project settings.
+- Store forms now cover the device model and OS version in the app's
+  User-Agent:
+  - Play Data safety: App info and performance → Diagnostics (collected,
+    not shared, not ephemeral, required; app functionality, analytics,
+    fraud prevention/security). Submitting it **restarted the Play review**
+    that held the push-token change, so both changes are now one
+    submission in review.
+  - App Store App Privacy: Other Diagnostic Data (app functionality and
+    analytics, linked, no tracking). Published.
+- `web/src/pages/privacy.tsx`: says that the app sends its version, the
+  device model and the OS version on every request, and that the signature
+  of the uploading browser or app is kept with each artwork. Effective
+  date 2026-12-06. **On `develop` only, not committed or deployed yet.**
+- `OWNER-SETUP.md` §6 lists the new form answers.
+- Sent `messages/0010-server-store-forms-user-agent.md`.
+
+**Not verified:** the outcome of the Play review.
+
 ## 2026-12-06 — Owner setup done; live on prod
 
 **Done** (owner checklist below, all six):

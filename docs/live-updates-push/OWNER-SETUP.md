@@ -103,5 +103,12 @@ app team adds the entitlement in the Xcode project.
   token), collected, for app functionality.
 - App Store Connect → **App Privacy**: Identifiers → Device ID, linked to
   the user, app functionality.
+- Device model and OS version (they ride in the app's User-Agent, and the
+  raw string is kept with each upload in `source_details._server`):
+  - Play: App info and performance → **Diagnostics**, collected, not
+    shared, not ephemeral, required, for app functionality, analytics, and
+    fraud prevention/security.
+  - App Store: Diagnostics → **Other Diagnostic Data**, app functionality
+    and analytics, linked to the user, no tracking.
 
-The website's privacy page already describes push tokens.
+The website's privacy page describes push tokens and the app's User-Agent.
