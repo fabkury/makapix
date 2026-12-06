@@ -26,8 +26,9 @@ settings → **General** → "Your apps".
      unless `build_android.ps1` prints "Push notifications: OFF".
    - **iOS** builds in Codemagic. Copy four values from
      `GoogleService-Info.plist` into the `makapix_ios` variable group
-     (<https://codemagic.io> → Teams → the team → Global variables and
-     secrets): `FCM_IOS_API_KEY` = `API_KEY`, `FCM_IOS_APP_ID` =
+     (<https://codemagic.io> → Applications → makapix-app → ⚙ →
+     **Environment variables**; the account is personal, so there are no
+     team-level global variables), each marked Secret: `FCM_IOS_API_KEY` = `API_KEY`, `FCM_IOS_APP_ID` =
      `GOOGLE_APP_ID`, `FCM_SENDER_ID` = `GCM_SENDER_ID`, `FCM_PROJECT_ID` =
      `PROJECT_ID`.
 
@@ -78,10 +79,13 @@ API in Google Cloud Console" → Enable. (The legacy API can stay disabled.)
 
 1. <https://developer.apple.com/account/resources/authkeys/list> → **+** →
    name "Makapix APNs" → tick **Apple Push Notifications service (APNs)** →
+   **Configure** → Environment **Sandbox & Production** (the default is
+   Sandbox only, and it cannot be changed later), Team Scoped → Save →
    Continue → Register → **Download** the `.p8` (one chance only). Note the
    **Key ID**; your **Team ID** is under Membership details.
 2. Firebase console → ⚙ Project settings → **Cloud Messaging** → the iOS app
-   → **APNs Authentication Key** → Upload: the `.p8`, Key ID, Team ID.
+   → **APNs Authentication Key** → Upload: the `.p8`, Key ID, Team ID, in
+   **both** rows (development and production).
 3. Keep the `.p8` somewhere safe (e.g. `~/secrets/makapix/`, chmod 600). The
    server never needs it; Firebase does.
 
