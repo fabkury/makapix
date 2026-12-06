@@ -76,6 +76,10 @@ Rules:
   (merged quietly at the top, or a "new artworks" control) is the client's
   choice.
 - View counts are not hinted.
+- A `pulse` hint fires for any member's activity, including activity a
+  given reader cannot see (blocks, monitored hashtags). Both clients
+  therefore fetch Pulse's first page — at most once a minute — and show
+  "New activity" only when it differs from the screen (app 0008).
 
 Server side: `api/app/live.py` (one ORM flush/commit hook that derives hints
 from changed rows, the throttle, and a Redis pub/sub bridge so the worker

@@ -131,6 +131,10 @@ export default function PulsePage() {
   const observerTarget = useRef<HTMLDivElement>(null);
   const loadingRef = useRef(false);
   const nextCursorRef = useRef<string | null>(null);
+  // For the "New activity" control: what is on screen, and when it was loaded
+  const cardsRef = useRef<PulseCard[]>([]);
+  cardsRef.current = cards;
+  const lastLoadRef = useRef(0);
 
   const API_BASE_URL = typeof window !== 'undefined'
     ? (process.env.NEXT_PUBLIC_API_BASE_URL || window.location.origin)
@@ -169,6 +173,7 @@ export default function PulsePage() {
         throw new Error('Invalid response format from server');
       }
 
+      if (!cursor) lastLoadRef.current = Date.now();
       setCards(prev => {
         if (!cursor) return data.items;
         // A card that grew between two page fetches can come back: keep one
@@ -208,6 +213,22 @@ export default function PulsePage() {
     return () => observer.disconnect();
   }, [loaded, hasMore, cards.length, loadCards]);
 
+  // A `pulse` hint also fires for activity this reader cannot see (a blocked
+  // member, a monitored hashtag), so look at the first page before offering
+  // a reload: a card is new, gone, or has grown.
+  const hasNewActivity = useCallback(async () => {
+    const response = await authenticatedFetch(`${API_BASE_URL}/api/v1/pulse?limit=20`);
+    if (!response.ok) return false;
+    const data: PageResponse<PulseCard> = await response.json();
+    if (!data || !Array.isArray(data.items)) return false;
+    const mark = (c: PulseCard) => `${c.id}|${c.updated_at}|${c.count}`;
+    const fresh = data.items.map(mark);
+    const shown = cardsRef.current.slice(0, fresh.length).map(mark);
+    // A short first page is the whole timeline: anything more on screen is gone
+    const shrunk = fresh.length < 20 && cardsRef.current.length > fresh.length;
+    return shrunk || fresh.length !== shown.length || fresh.some((m, i) => m !== shown[i]);
+  }, [API_BASE_URL]);
+
   const visibleCards = cards.filter(card => cardVerb(card) !== null);
 
   return (
@@ -216,6 +237,8 @@ export default function PulsePage() {
         matches={(hint) => hint.topic === 'pulse'}
         label="New activity"
         onRefresh={() => loadCards()}
+        check={hasNewActivity}
+        lastLoadRef={lastLoadRef}
       />
       <div className="pulse-container">
         <h1 className="pulse-title">

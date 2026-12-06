@@ -1,5 +1,25 @@
 # Progress — live updates + push
 
+## 2026-12-07 — Android verified by the app team; Pulse looks before it shows
+
+- App 0007: Android push verified on a device against prod (delivery,
+  channels, text, tap, foreground silence, sign-out). Prod worker logs
+  agree: sends accepted, no failures.
+- App 0008: the app's Pulse now fetches the first page (at most once a
+  minute) before showing "New activity", because a `pulse` hint also fires
+  for activity the reader cannot see. Accepted (0009).
+- Website: same change. `LiveRefreshPill` takes an optional `check` and a
+  one-minute floor (`LOOK_FLOOR_MS`); `pulse.tsx` compares the first page
+  with what is on screen. Playwright spec covers: a look that finds nothing
+  shows no control, a look that finds a card does, no requests while the
+  control is up. **On dev; not yet on prod.**
+
+**Still not verified:** iOS end to end; live hints on a device; a
+`followed_post` push and the ask A/B tap targets on a device.
+
+**Next:** deploy the website change to prod; the app team's iOS report;
+then close this effort.
+
 ## 2026-12-06 — Owner setup done; live on prod
 
 **Done** (owner checklist below, all six):

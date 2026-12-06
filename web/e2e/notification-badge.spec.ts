@@ -101,9 +101,11 @@ test.describe('notification badge (stubbed SSE)', () => {
 });
 
 test.describe('live hints (stubbed SSE)', () => {
-  test('a pulse hint offers the refresh control; using it reloads Pulse', async ({
+  test('a pulse hint makes Pulse look; the control shows only for a real change', async ({
     page,
   }) => {
+    // The look waits out a one-minute floor after the page's own load.
+    test.setTimeout(240_000);
     await seedAuthToken(page);
     await page.route('**/api/auth/me', (route: Route) =>
       route.fulfill({
@@ -126,10 +128,25 @@ test.describe('live hints (stubbed SSE)', () => {
     let pulseRequests = 0;
     await page.route('**/api/v1/pulse*', (route: Route) => {
       pulseRequests += 1;
+      // Requests 1 (page load) and 2 (first look) agree: nothing new. From
+      // the third on there is a card.
+      const items =
+        pulseRequests <= 2
+          ? []
+          : [
+              {
+                id: 'c1',
+                kind: 'from.the.future',
+                actor: { public_sqid: 'a', handle: 'a', avatar_url: null },
+                started_at: '2026-12-06T00:00:00Z',
+                updated_at: '2026-12-06T00:00:00Z',
+                count: 1,
+              },
+            ];
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ items: [], next_cursor: null }),
+        body: JSON.stringify({ items, next_cursor: null }),
       });
     });
 
@@ -144,10 +161,8 @@ test.describe('live hints (stubbed SSE)', () => {
           ? `event: connected\ndata: {"unread_count": 0}\n\n` +
             `event: hint\ndata: {"topic": "post.reactions", "post": "abc"}\n\n` +
             `event: hint\ndata: {"topic": "from.the.future"}\n\n`
-          : sseRequests === 2
-            ? `event: connected\ndata: {"unread_count": 0}\n\n` +
-              `event: hint\ndata: {"topic": "pulse"}\n\n`
-            : `event: connected\ndata: {"unread_count": 0}\n\n`;
+          : `event: connected\ndata: {"unread_count": 0}\n\n` +
+            `event: hint\ndata: {"topic": "pulse"}\n\n`;
       await route.fulfill({ status: 200, contentType: 'text/event-stream', body });
     });
 
@@ -159,8 +174,18 @@ test.describe('live hints (stubbed SSE)', () => {
     expect(sseUrl).toContain('hints=1');
     await expect(pill).toHaveCount(0);
 
-    // Second stream carries the pulse hint (shown after the 0–2 s jitter).
-    await expect(pill).toBeVisible({ timeout: 10_000 });
+    // Later streams each carry a pulse hint. The first look (one minute
+    // after the load) finds the same page: no control.
+    await expect.poll(() => pulseRequests, { timeout: 90_000 }).toBe(2);
+    await page.waitForTimeout(1_000);
+    await expect(pill).toHaveCount(0);
+
+    // The next look, a minute later, finds a card: the control shows, and
+    // further hints ask nothing while it is up.
+    await expect(pill).toBeVisible({ timeout: 90_000 });
+    expect(pulseRequests).toBe(3);
+    await page.waitForTimeout(5_000);
+    expect(pulseRequests).toBe(3);
     const before = pulseRequests;
     await pill.click();
     await expect(pill).toHaveCount(0);
