@@ -8,7 +8,7 @@ export default function PrivacyPage() {
         <article className="policy-article">
           <h1>Privacy Policy</h1>
 
-          <p className="effective-date">Effective date: December 2, 2026</p>
+          <p className="effective-date">Effective date: December 6, 2026</p>
 
           <p className="lead">
             Makapix Club is a small, community-run social network for pixel artists and DIY
@@ -45,7 +45,10 @@ export default function PrivacyPage() {
             <strong>Content you create.</strong> Artwork you post (including optional layers
             files), comments, reactions, follows, and reports you submit are
             stored on our servers so we can show them to you and, depending on your
-            settings, to other users.
+            settings, to other users. With each artwork we also keep a technical record of
+            how it was uploaded, which includes the signature of the browser or app that
+            sent it (for the mobile app: the app version, device model, and operating
+            system version).
           </p>
 
           <p>
@@ -86,7 +89,9 @@ export default function PrivacyPage() {
 
           <p>
             <strong>Mobile app.</strong> The Makapix app uses the same account and content
-            systems described above. If you enable push notifications, we store a push
+            systems described above. On every request the app identifies itself with its
+            version, your device model, and your operating system version; we handle this
+            the same way as a browser signature, as described above. If you enable push notifications, we store a push
             notification token for your device (delivered through Google Firebase Cloud
             Messaging on Android or Apple Push Notification service on iOS) so we can send
             you notifications you have asked for. You can disable push notifications at any
