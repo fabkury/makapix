@@ -1,6 +1,6 @@
 # Pulse — the public community-activity timeline
 
-> **Status: LIVE ON PROD (2026-11-25, PR #298).** API and website shipped
+> **Status: LIVE ON PROD (2026-11-25, PR #298); reputation cards retired 2026-12-07 (PR #333).** API and website shipped
 > together; replies `0002` (contract) and `0003` (live) sent. Awaiting the
 > app release that ships the page.
 
