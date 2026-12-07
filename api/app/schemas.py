@@ -1111,10 +1111,11 @@ class PulseBadge(BaseModel):
 
 
 class PulseReputation(BaseModel):
-    """Payload of a public Pulse `reputation` card."""
+    """Deprecated: payload of the retired Pulse `reputation` card. Kept so
+    `PulseCard.reputation` stays in the contract; never sent since 2026-12-07."""
 
-    delta: int  # sum over the card; always > 0
-    total: int  # the member's total right after the card's last event
+    delta: int
+    total: int
 
 
 class PulsePostReactions(BaseModel):
@@ -1136,7 +1137,7 @@ class PulseCard(BaseModel):
         "comments",
         "player",
         "badge",
-        "reputation",
+        "reputation",  # retired 2026-12-07: never sent, kept for old clients
         "promoted",
     ]
     actor: PulseActor
@@ -1149,7 +1150,9 @@ class PulseCard(BaseModel):
     comments: list[PulseComment] | None = None  # comments (max 3)
     player: PulsePlayer | None = None  # player
     badges: list[PulseBadge] | None = None  # badge
-    reputation: PulseReputation | None = None  # reputation
+    # Deprecated: always null (reputation cards retired 2026-12-07); the key
+    # stays so installed app builds keep parsing cards.
+    reputation: PulseReputation | None = None
     # likes: one entry per artwork in `posts`, same order (docs/pulse/ 0005)
     reactions: list[PulsePostReactions] | None = None
 

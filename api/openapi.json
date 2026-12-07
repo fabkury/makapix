@@ -6953,7 +6953,7 @@
         "type": "object"
       },
       "PulseReputation": {
-        "description": "Payload of a public Pulse `reputation` card.",
+        "description": "Deprecated: payload of the retired Pulse `reputation` card. Kept so\n`PulseCard.reputation` stays in the contract; never sent since 2026-12-07.",
         "properties": {
           "delta": {
             "title": "Delta",
@@ -20766,7 +20766,7 @@
             }
           },
           {
-            "description": "Comma-separated subset of likes, posts, remixes, comments, player, badge, reputation, promoted (default: all). Unknown values are ignored.",
+            "description": "Comma-separated subset of likes, posts, remixes, comments, player, badge, promoted (default: all). Unknown values are ignored (including the retired `reputation`).",
             "in": "query",
             "name": "kinds",
             "required": false,
@@ -20779,7 +20779,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Comma-separated subset of likes, posts, remixes, comments, player, badge, reputation, promoted (default: all). Unknown values are ignored.",
+              "description": "Comma-separated subset of likes, posts, remixes, comments, player, badge, promoted (default: all). Unknown values are ignored (including the retired `reputation`).",
               "title": "Kinds"
             }
           }
