@@ -705,10 +705,10 @@ function RulesTab() {
       </ul>
 
       <h2>Reputation Tiers</h2>
-      
+
       <p>
-        Your reputation determines your upload storage quota. As you earn reputation through
-        community engagement, your quota increases:
+        Moderators award (or remove) reputation points. Your reputation sets your
+        upload storage quota and how many uploads you can make per hour:
       </p>
 
       <div className="table-wrapper">
@@ -718,6 +718,7 @@ function RulesTab() {
               <th>Reputation</th>
               <th>Tier</th>
               <th>Storage Quota</th>
+              <th>Uploads per Hour</th>
             </tr>
           </thead>
           <tbody>
@@ -725,25 +726,34 @@ function RulesTab() {
               <td>&lt; 100</td>
               <td>Entry</td>
               <td>100 MB</td>
+              <td>256</td>
             </tr>
             <tr>
               <td>100 – 499</td>
               <td>Established</td>
               <td>200 MB</td>
+              <td>256</td>
             </tr>
             <tr>
               <td>500 – 999</td>
               <td>Senior</td>
               <td>500 MB</td>
+              <td>512</td>
             </tr>
             <tr>
               <td>1000+</td>
               <td>Veteran</td>
               <td>1000 MB</td>
+              <td>512</td>
             </tr>
           </tbody>
         </table>
       </div>
+
+      <p>
+        The hour starts with your first upload. Replacing an artwork or attaching a
+        layers file also counts as an upload.
+      </p>
 
       <h2>File Size Limit</h2>
       

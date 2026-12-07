@@ -42,7 +42,7 @@ def test_me_includes_capabilities_and_quotas(client, db):
     q = body["quotas"]
     assert q["storage"]["limit_bytes"] == 100 * 1024 * 1024  # reputation < 100 tier
     assert q["storage"]["used_bytes"] == 0
-    assert q["uploads"]["limit"] == 16
+    assert q["uploads"]["limit"] == 256  # reputation < 500
     assert q["uploads"]["window"] == "1h"
     assert q["players"]["limit"] == 128
     assert q["players"]["used"] == 0
@@ -56,5 +56,5 @@ def test_me_moderator_and_higher_tiers(client, db):
     user = _make_user(db, roles=["user", "moderator"], reputation=600)
     body = _me(client, user).json()
     assert body["capabilities"]["can_moderate"] is True
-    assert body["quotas"]["uploads"]["limit"] == 128  # reputation >= 500
+    assert body["quotas"]["uploads"]["limit"] == 512  # reputation >= 500
     assert body["quotas"]["storage"]["limit_bytes"] == 500 * 1024 * 1024

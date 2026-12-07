@@ -12,13 +12,12 @@
   one-minute floor (`LOOK_FLOOR_MS`); `pulse.tsx` compares the first page
   with what is on screen. Playwright spec covers: a look that finds nothing
   shows no control, a look that finds a card does, no requests while the
-  control is up. **On dev; not yet on prod.**
+  control is up. **Live on prod 2026-12-07 (PR #331)**: `make check-full` green before the merge; after the deploy `/` and `/pulse` answer 200, the API is healthy, and the new Pulse bundle is in the web container.
 
 **Still not verified:** iOS end to end; live hints on a device; a
 `followed_post` push and the ask A/B tap targets on a device.
 
-**Next:** deploy the website change to prod; the app team's iOS report;
-then close this effort.
+**Next:** the app team's iOS report; then close this effort.
 
 ## 2026-12-06 — Old Firebase app removed; device model and OS version declared
 
