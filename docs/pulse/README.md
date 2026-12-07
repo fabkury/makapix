@@ -5,8 +5,8 @@
 > app release that ships the page.
 
 A page (app and website) that shows what members have been doing, so a small
-Club feels alive: likes, new artworks, remixes, comments, promotions, badges,
-reputation and newly registered players. It is the public cousin of the
+Club feels alive: likes, new artworks, remixes, comments, promotions, badges
+and newly registered players. It is the public cousin of the
 moderator dashboard's Pulse tab (`GET /admin/pulse`), which is a different
 endpoint with different rules and stays moderator-only.
 
@@ -16,22 +16,24 @@ endpoint with different rules and stays moderator-only.
   Extended by `messages/0005-server-pulse-reaction-emoji.md` (`reactions`).
   Grouping rule changed by `messages/0008-server-pulse-shorter-bursts.md`.
   Comment like counts added by `messages/0009-server-pulse-comment-likes.md`.
+  `reputation` cards retired by `messages/0011-server-pulse-no-reputation.md`.
 
 ## Owner decisions (2026-11-25)
 
 | # | Decision |
 |---|---|
 | P1 | **Cards, not events.** One card = one member + one kind + one burst; events join a card while each comes within **1 hour** of the previous one and within **3 hours** of the card's first event (changed 2026-12-01 from a bare 6-hour gap with no cap, which let an active member's whole day chain into one card; `messages/0008`). |
-| P2 | **Kinds in v1:** `likes`, `posts`, `remixes`, `comments`, `player`, `badge`, `reputation`, `promoted`. **`joined` is left out** (a new account on everyone's landing page is a spam incentive). The app skips unknown kinds, so it can be added without an app release. |
+| P2 | **Kinds in v1:** `likes`, `posts`, `remixes`, `comments`, `player`, `badge`, `reputation`, `promoted`. **`joined` is left out** (a new account on everyone's landing page is a spam incentive). The app skips unknown kinds, so it can be added without an app release. **`reputation` was retired 2026-12-07** (P8). |
 | P3 | **`player` cards carry the device model only**, never the owner-typed name. One card per device. |
 | P4 | **Signed-in members only**, on the API and on the website. |
 | P5 | **30 days of history.** |
 | P6 | **A feed bump re-surfaces a post.** `posts`/`remixes` events are timed by `posts.listed_at`. |
 | P7 | **Website:** `/pulse`, in the main nav, and the landing page for signed-in members (`/` redirects there; the Recent feed moved from `/` to `/recent`). |
+| P8 | **Nothing about reputation on Pulse (2026-12-07).** The server no longer produces `reputation` cards, so they are gone from the website and the app at once. `kinds=reputation` is ignored like an unknown value. The `reputation` key stays on every card, always `null`, and the kind stays in the `PulseCard.kind` literal, only so installed app builds keep parsing; do not reuse either (`messages/0011`). |
 
 Server-side choices on top (ours): a like on one's own artwork is not
 activity; a `likes` event is timed at the member's *first* reaction on that
-post; `reputation.total` is the total right after the card, not today's.
+post.
 
 ## How it is built
 
@@ -59,7 +61,7 @@ post; `reputation.total` is the total right after the card, not today's.
   the kind's colour (`KIND_COLOR`) plus its own body layout — big tiles for
   `posts`/`remixes`, gold-framed tiles for `promoted`, small tiles with the
   member's emoji for `likes`, speech bubbles for `comments`, centred badge art
-  for `badge`, slim one-liners for `reputation`/`player`. This is Pulse's own
+  for `badge`, a slim one-liner for `player`. This is Pulse's own
   palette, a sanctioned exception to the cyan-only rule; links and hover
   states stay cyan. A new kind needs a colour, an icon and a layout decision.
 - **`likes` cards carry `reactions`** (`messages/0005`): per shown artwork,

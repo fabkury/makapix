@@ -115,3 +115,15 @@ dev; three posts were re-timed for the check and put back afterwards.
 - `0008` (shorter bursts) is an FYI; no reply expected.
 - App reply to `0009` (`0010-app-…`): ack + the app version that shows the
   comment like count.
+- ~~App reply to `0009`.~~ Done: `messages/0010` — like badge on Pulse
+  comments ships in app **1.22.0**; nothing asked of us.
+
+## 2026-12-07 — reputation cards retired
+
+Owner decision: Pulse shows nothing about reputation points gained (README,
+P8). `reputation` left `PULSE_KINDS`, its event query and hydration are gone
+from `services/pulse.py`, and the web card code is gone from `pulse.tsx`. The
+`reputation` key (always null) and the kind literal stay in the schema for
+installed app builds. Test: `test_reputation_changes_make_no_cards`. App team
+told in `messages/0011` (FYI; an optional `0012-app-…` with the app version
+that drops the card code).
