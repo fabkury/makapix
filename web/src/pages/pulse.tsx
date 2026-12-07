@@ -38,7 +38,6 @@ interface PulseCard {
   comments?: PulseComment[] | null;
   player?: { device_model: string | null } | null;
   badges?: { badge: string; label: string; icon_url_64: string | null }[] | null;
-  reputation?: { delta: number; total: number } | null;
   reactions?: { post_id: number; emojis: string[] }[] | null;
 }
 
@@ -68,8 +67,6 @@ const cardVerb = (card: PulseCard): string | null => {
       return 'registered a player';
     case 'badge':
       return `earned ${n} ${plural(n, 'badge', 'badges')}`;
-    case 'reputation':
-      return card.reputation ? 'gained reputation' : null;
     default:
       return null;
   }
@@ -83,7 +80,6 @@ const KIND_ICON: Record<string, string> = {
   promoted: '⭐',
   player: '📺',
   badge: '🏅',
-  reputation: '📈',
 };
 
 // Each kind has its own chip color and its own body layout, so a card can be
@@ -98,11 +94,10 @@ const KIND_COLOR: Record<string, string> = {
   promoted: '#f0bf68',
   player: '#a0a0b8',
   badge: '#57c690',
-  reputation: '#7fdbda',
 };
 
 // Kinds with nothing to show under the headline: drawn as a slim one-liner.
-const SLIM_KINDS = new Set(['player', 'reputation']);
+const SLIM_KINDS = new Set(['player']);
 
 const formatRelativeTime = (dateStr: string): string => {
   const date = new Date(dateStr);
@@ -296,12 +291,7 @@ export default function PulsePage() {
                   </Link>
                   <p className="pulse-summary">
                     <Link href={profileHref} className="pulse-handle">{card.actor.handle}</Link>{' '}
-                    {card.kind === 'reputation' && card.reputation ? (
-                      <>
-                        gained <span className="pulse-pill">+{card.reputation.delta}</span> reputation
-                        <span className="pulse-muted"> (now {card.reputation.total})</span>
-                      </>
-                    ) : card.kind === 'player' && card.player?.device_model ? (
+                    {card.kind === 'player' && card.player?.device_model ? (
                       <>
                         registered a <span className="pulse-pill">{card.player.device_model}</span> player
                       </>

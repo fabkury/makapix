@@ -21,8 +21,8 @@ def get_pulse(
         None,
         description=(
             "Comma-separated subset of likes, posts, remixes, comments, player, "
-            "badge, reputation, promoted (default: all). Unknown values are "
-            "ignored."
+            "badge, promoted (default: all). Unknown values are ignored "
+            "(including the retired `reputation`)."
         ),
     ),
     db: Session = Depends(get_db),

@@ -310,29 +310,20 @@ def test_badge_card(client: TestClient, db: Session, viewer: User, fan: User):
     ]
 
 
-def test_reputation_positive_net_only_and_total_as_of_card(
-    client: TestClient, db: Session, viewer: User, fan: User, artist: User
+def test_reputation_changes_make_no_cards(
+    client: TestClient, db: Session, viewer: User, fan: User
 ):
-    # fan: +10 and +5 two days ago (one card), then +20 an hour ago.
-    for delta, when in ((10, _ago(days=2)), (5, _ago(days=2, minutes=-30))):
-        db.add(ReputationHistory(user_id=fan.id, delta=delta, created_at=when))
-    db.add(
-        ReputationHistory(
-            user_id=fan.id, delta=20, reason="private note", created_at=_ago(hours=1)
-        )
-    )
+    db.add(ReputationHistory(user_id=fan.id, delta=20, created_at=_ago(hours=1)))
     fan.reputation = 135
-    # artist: nets to zero → no card
-    db.add(ReputationHistory(user_id=artist.id, delta=10, created_at=_ago(minutes=90)))
-    db.add(ReputationHistory(user_id=artist.id, delta=-10, created_at=_ago(hours=1)))
+    db.add(BadgeGrant(user_id=fan.id, badge="pulse-test", granted_at=_ago(hours=2)))
     db.commit()
 
-    response = client.get(URL, headers=_auth(viewer))
-    cards = response.json()["items"]
-    assert [c["actor"]["handle"] for c in cards] == [fan.handle, fan.handle]
-    assert cards[0]["reputation"] == {"delta": 20, "total": 135}
-    assert cards[1]["reputation"] == {"delta": 15, "total": 115}
-    assert "private note" not in response.text
+    (card,) = _cards(client, viewer)
+    assert card["kind"] == "badge"
+    assert "reputation" in card and card["reputation"] is None  # key stays, null
+    # the retired kind is ignored like an unknown one
+    response = client.get(URL, params={"kinds": "reputation"}, headers=_auth(viewer))
+    assert response.status_code == 200 and response.json()["items"] == []
 
 
 def test_visibility_rules(

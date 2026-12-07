@@ -38,9 +38,10 @@ PULSE_KINDS = (
     "comments",
     "player",
     "badge",
-    "reputation",
     "promoted",
 )
+# `reputation` cards were retired 2026-12-07: Pulse shows nothing about
+# reputation. `kinds=reputation` is ignored like any unknown value.
 
 WINDOW = timedelta(days=30)  # how far back Pulse reaches
 BURST_GAP = timedelta(hours=1)  # max silence inside one card
@@ -71,7 +72,6 @@ class _Event:
     actor_id: int
     at: datetime
     ref: Any = None  # post id, comment id, badge code or device model
-    delta: int = 0  # reputation only
 
 
 @dataclass
@@ -198,15 +198,6 @@ def _collect_events(
         for user_id, at, badge in rows:
             events.append(_Event("badge", user_id, at, badge))
 
-    if "reputation" in kinds:
-        rows = db.query(
-            models.ReputationHistory.user_id,
-            models.ReputationHistory.created_at,
-            models.ReputationHistory.delta,
-        ).filter(models.ReputationHistory.created_at >= cutoff)
-        for user_id, at, delta in rows:
-            events.append(_Event("reputation", user_id, at, delta=delta))
-
     return events
 
 
@@ -254,10 +245,6 @@ def _group(events: list[_Event], actors: dict[int, models.User]) -> list[_Card]:
             cards.append(current)
         current.events.append(event)
 
-    # Pulse celebrates: a reputation burst that nets zero or less is not shown.
-    cards = [
-        c for c in cards if c.kind != "reputation" or sum(e.delta for e in c.events) > 0
-    ]
     for card in cards:
         sqid = actors[card.actor_id].public_sqid
         card.id = f"{card.kind}:{sqid}:{card.started_at.isoformat()}"
@@ -288,7 +275,6 @@ def _hydrate(
     viewer: models.User,
     cards: list[_Card],
     actors: dict[int, models.User],
-    reputation_events: list[_Event],
 ) -> list[schemas.PulseCard]:
     """Turn the page's cards into response objects, loading only what the
     page shows."""
@@ -420,17 +406,6 @@ def _hydrate(
                 )
                 for e in events
             ]
-        elif card.kind == "reputation":
-            # Total right after this card: today's total minus what came later.
-            later = sum(
-                e.delta
-                for e in reputation_events
-                if e.actor_id == card.actor_id and e.at > card.updated_at
-            )
-            item.reputation = schemas.PulseReputation(
-                delta=sum(e.delta for e in card.events),
-                total=actor.reputation - later,
-            )
         items.append(item)
     return items
 
@@ -462,7 +437,5 @@ def build_pulse_page(
         if len(cards) > limit
         else None
     )
-    items = _hydrate(
-        db, viewer, page, actors, [e for e in events if e.kind == "reputation"]
-    )
+    items = _hydrate(db, viewer, page, actors)
     return schemas.Page(items=items, next_cursor=next_cursor)
