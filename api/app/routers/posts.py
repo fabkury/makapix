@@ -123,19 +123,15 @@ def get_upload_rate_limit(user: models.User) -> tuple[int, int]:
     Get upload rate limit based on user reputation.
 
     Tiers:
-    - Reputation < 100: 16 uploads per hour
-    - Reputation 100-499: 64 uploads per hour
-    - Reputation 500+: 128 uploads per hour
+    - Reputation < 500: 256 uploads per hour
+    - Reputation 500+: 512 uploads per hour
 
     Returns:
         Tuple of (limit, window_seconds)
     """
     if user.reputation >= 500:
-        return 128, 3600
-    elif user.reputation >= 100:
-        return 64, 3600
-    else:
-        return 16, 3600
+        return 512, 3600
+    return 256, 3600
 
 
 def validate_mkpx_upload(mkpx: UploadFile) -> int:
@@ -718,7 +714,7 @@ async def upload_artwork(
     search, or other discovery surfaces until a moderator approves it — but it is immediately
     visible on the author's profile page and shareable with anyone via its direct link.
     """
-    # Rate limiting: varies by reputation (16/64/128 per hour)
+    # Rate limiting: varies by reputation (256/512 per hour)
     limit, window = get_upload_rate_limit(current_user)
     rate_limit_key = f"ratelimit:upload:{current_user.id}"
     allowed, _ = check_rate_limit(rate_limit_key, limit=limit, window_seconds=window)
