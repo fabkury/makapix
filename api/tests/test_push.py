@@ -175,7 +175,9 @@ class TestRender:
 
         copy = push.copy_for(None)
         for kind in NotificationType:
-            if kind == NotificationType.FOLLOWED_POST:
+            if kind in (NotificationType.FOLLOWED_POST, NotificationType.POST_PENDING):
+                assert f"{kind.value}_title_one" in copy, kind
+                assert f"{kind.value}_title_many" in copy, kind
                 continue
             assert f"{kind.value}_title" in copy, kind
 

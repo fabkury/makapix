@@ -78,6 +78,7 @@ interface Post {
   hidden_by_user?: boolean;
   hidden_by_mod?: boolean;
   public_visibility?: boolean;
+  public_declined?: boolean;
   promoted?: boolean;
   promoted_category?: string;
   license_id?: number | null;
@@ -1293,6 +1294,41 @@ export default function PostPage() {
     }
   };
 
+  // Moderator: decline public release (docs/mod-queue/). The post leaves the
+  // approval queue and stays on the author's profile; the author is told.
+  const handleDeclinePublicVisibility = async () => {
+    if (!post || post.public_visibility) return;
+    if (
+      !confirm(
+        "Decline public visibility? The artwork stays off Recent Artworks and search, remains on the author's profile, and the author is notified.",
+      )
+    )
+      return;
+    try {
+      const response = await authenticatedFetch(
+        `${API_BASE_URL}/api/post/${post.id}/decline-public`,
+        { method: "POST" },
+      );
+      if (response.status === 401) {
+        clearTokens();
+        router.push("/auth");
+        return;
+      }
+      if (!response.ok && response.status !== 409) {
+        const errorData = await response.json().catch(() => ({}));
+        alert(errorData.detail || "Failed to decline public visibility.");
+        return;
+      }
+      const refreshResponse = await authenticatedFetch(
+        `${API_BASE_URL}/api/p/${post.public_sqid}`,
+      );
+      if (refreshResponse.ok) setPost(await refreshResponse.json());
+    } catch (err) {
+      console.error("Error declining public visibility:", err);
+      alert("Failed to decline public visibility.");
+    }
+  };
+
   // Moderator: Approve public visibility (one-time action, cannot be revoked)
   const handleApprovePublicVisibility = async () => {
     if (!post) return;
@@ -1798,12 +1834,21 @@ export default function PostPage() {
                     <span className="status-badge promoted">Promoted</span>
                   )}
                   {!post.public_visibility && (
+                    post.public_declined ? (
+                    <span
+                      className="status-badge pending"
+                      title="A moderator reviewed this post and did not release it to the public feeds (Recent feed, search, hashtags). It stays visible on the profile and shareable by direct link."
+                    >
+                      Not approved for public feeds
+                    </span>
+                    ) : (
                     <span
                       className="status-badge pending"
                       title="This post is visible on your profile and shareable by direct link. A moderator will review it before it's released to the whole community (Recent feed, search, hashtags)."
                     >
                       Pending approval
                     </span>
+                    )
                   )}
                 </div>
               )}
@@ -2239,6 +2284,17 @@ export default function PostPage() {
                     }}
                   >
                     ✅ Approve public visibility
+                  </button>
+                )}
+                {!post.public_visibility && !post.public_declined && (
+                  <button
+                    className="menu-item"
+                    onClick={() => {
+                      closeMoreMenu();
+                      void handleDeclinePublicVisibility();
+                    }}
+                  >
+                    🚫 Decline public visibility
                   </button>
                 )}
                 {(post.hidden_by_mod || post.hidden_by_user) && (

@@ -563,7 +563,17 @@ class TestModeratorTriage:
             "user_handle": None,
             "user_public_sqid": None,
             "user_avatar_url": None,
+            "post_width": 64,
+            "post_height": 64,
+            "post_frame_count": 1,
+            "post_hidden_by_mod": False,
+            "post_taken_down": False,
+            "comment_hidden_by_mod": None,
+            "comment_deleted": None,
+            "user_hidden_by_mod": None,
+            "user_banned_until": None,
         }
+        assert by_type["comment"]["comment_deleted"] is False
         assert by_type["comment"]["post_public_sqid"] == post.public_sqid
         assert by_type["comment"]["comment_body"] == "hi there"
         assert by_type["user"] == {
@@ -576,6 +586,15 @@ class TestModeratorTriage:
             "user_handle": artist.handle,
             "user_public_sqid": artist.public_sqid,
             "user_avatar_url": "https://example.com/a.png",
+            "post_width": None,
+            "post_height": None,
+            "post_frame_count": None,
+            "post_hidden_by_mod": None,
+            "post_taken_down": None,
+            "comment_hidden_by_mod": None,
+            "comment_deleted": None,
+            "user_hidden_by_mod": False,
+            "user_banned_until": None,
         }
 
     def test_list_reports_vanished_target_is_null(

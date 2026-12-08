@@ -125,5 +125,7 @@ P8). `reputation` left `PULSE_KINDS`, its event query and hydration are gone
 from `services/pulse.py`, and the web card code is gone from `pulse.tsx`. The
 `reputation` key (always null) and the kind literal stay in the schema for
 installed app builds. Test: `test_reputation_changes_make_no_cards`. App team
-told in `messages/0011` (FYI; an optional `0012-app-…` with the app version
+told in `messages/0011` (FYI, delivered to the app repo; an optional `0012-app-…` with the app version
 that drops the card code).
+
+Live on prod 2026-12-07 (PR #333): prod Pulse returns no reputation card.

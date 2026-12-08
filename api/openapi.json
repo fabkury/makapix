@@ -3651,6 +3651,11 @@
             "title": "Max Blocks Per User",
             "type": "integer"
           },
+          "mod_queue": {
+            "default": true,
+            "title": "Mod Queue",
+            "type": "boolean"
+          },
           "moderation_policy_url": {
             "title": "Moderation Policy Url",
             "type": "string"
@@ -3676,6 +3681,25 @@
           "max_blocks_per_user"
         ],
         "title": "ModerationConfig",
+        "type": "object"
+      },
+      "ModerationSummary": {
+        "description": "Queue sizes for moderator badges (docs/mod-queue/).",
+        "properties": {
+          "open_reports": {
+            "title": "Open Reports",
+            "type": "integer"
+          },
+          "pending_posts": {
+            "title": "Pending Posts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pending_posts",
+          "open_reports"
+        ],
+        "title": "ModerationSummary",
         "type": "object"
       },
       "NotificationPreferences": {
@@ -5370,6 +5394,11 @@
             ],
             "title": "Promoted Category"
           },
+          "public_declined": {
+            "default": false,
+            "title": "Public Declined",
+            "type": "boolean"
+          },
           "public_sqid": {
             "title": "Public Sqid",
             "type": "string"
@@ -5774,6 +5803,11 @@
                 "type": "null"
               }
             ]
+          },
+          "public_declined": {
+            "default": false,
+            "title": "Public Declined",
+            "type": "boolean"
           },
           "public_sqid": {
             "title": "Public Sqid",
@@ -6446,6 +6480,11 @@
           "post_id": {
             "title": "Post Id",
             "type": "integer"
+          },
+          "public_declined": {
+            "default": false,
+            "title": "Public Declined",
+            "type": "boolean"
           },
           "public_visibility": {
             "title": "Public Visibility",
@@ -7740,6 +7779,17 @@
             ],
             "title": "Notes"
           },
+          "open_reports_on_target": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Reports On Target"
+          },
           "reason_code": {
             "title": "Reason Code",
             "type": "string"
@@ -7754,6 +7804,17 @@
               }
             ],
             "title": "Reporter Handle"
+          },
+          "reporter_public_sqid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reporter Public Sqid"
           },
           "status": {
             "enum": [
@@ -7896,6 +7957,28 @@
             ],
             "title": "Comment Body"
           },
+          "comment_deleted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment Deleted"
+          },
+          "comment_hidden_by_mod": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment Hidden By Mod"
+          },
           "post_art_url": {
             "anyOf": [
               {
@@ -7906,6 +7989,39 @@
               }
             ],
             "title": "Post Art Url"
+          },
+          "post_frame_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Frame Count"
+          },
+          "post_height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Height"
+          },
+          "post_hidden_by_mod": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Hidden By Mod"
           },
           "post_owner_handle": {
             "anyOf": [
@@ -7940,6 +8056,17 @@
             ],
             "title": "Post Public Sqid"
           },
+          "post_taken_down": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Taken Down"
+          },
           "post_title": {
             "anyOf": [
               {
@@ -7950,6 +8077,17 @@
               }
             ],
             "title": "Post Title"
+          },
+          "post_width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Width"
           },
           "user_avatar_url": {
             "anyOf": [
@@ -7962,6 +8100,18 @@
             ],
             "title": "User Avatar Url"
           },
+          "user_banned_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Banned Until"
+          },
           "user_handle": {
             "anyOf": [
               {
@@ -7972,6 +8122,17 @@
               }
             ],
             "title": "User Handle"
+          },
+          "user_hidden_by_mod": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Hidden By Mod"
           },
           "user_public_sqid": {
             "anyOf": [
@@ -13494,6 +13655,33 @@
           }
         ],
         "summary": "Sever Lineage Link",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/moderation-summary": {
+      "get": {
+        "description": "Queue sizes for moderator badges (docs/mod-queue/).",
+        "operationId": "moderation_summary_v1_admin_moderation_summary_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Moderation Summary",
         "tags": [
           "Admin"
         ]
@@ -19733,6 +19921,55 @@
         "summary": "Create Comment",
         "tags": [
           "Comments"
+        ]
+      }
+    },
+    "/v1/post/{id}/decline-public": {
+      "post": {
+        "description": "Decline public release of a pending artwork (moderator only).\n\nThe post leaves the approval queue and stays out of Recent Artworks and\nsearch; it remains on the author's profile and by link. The author is\ntold once. Approving later is allowed (docs/mod-queue/).",
+        "operationId": "decline_public_visibility_v1_post__id__decline_public_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "title": "Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicVisibilityResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decline Public Visibility",
+        "tags": [
+          "Posts",
+          "Admin"
         ]
       }
     },

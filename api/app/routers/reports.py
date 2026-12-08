@@ -14,7 +14,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import or_
+from sqlalchemy import func, or_, tuple_
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session
 
@@ -25,6 +25,7 @@ from ..deps import get_db
 from ..errors import AppError, ErrorCode
 from ..pagination import apply_cursor_filter, create_page_response
 from ..services import email as email_service
+from ..services import mod_alerts
 from ..services.rate_limit import check_rate_limit
 from ..services.social_notifications import SocialNotificationService
 from ..utils.audit import ensure_system_user, log_moderation_action
@@ -39,6 +40,14 @@ REPORTS_PER_IP_PER_HOUR = 5
 REPORTS_PER_IP_PER_DAY = 20
 # One moderator alert (email + notification) per target per window (D18).
 ALERT_THROTTLE_SECONDS = 6 * 3600
+
+# Which resolution actions apply to which target (docs/mod-queue/ §3.2);
+# "none" always does.
+_ACTIONS_BY_TARGET = {
+    "post": {"hide", "take_down"},
+    "comment": {"hide", "take_down"},
+    "user": {"hide", "ban"},
+}
 
 
 def _resolve_target(
@@ -106,14 +115,24 @@ def _target_summary(db: Session, report: models.Report) -> schemas.ReportTarget 
         return None
 
     if isinstance(target, models.User):
+        banned_until = target.banned_until
+        if banned_until is not None and banned_until <= datetime.now(timezone.utc):
+            banned_until = None
         return schemas.ReportTarget(
             user_handle=target.handle,
             user_public_sqid=target.public_sqid,
             user_avatar_url=target.avatar_url,
+            user_hidden_by_mod=bool(target.hidden_by_mod),
+            user_banned_until=banned_until,
         )
 
     comment_body: str | None = None
+    comment_state: dict = {}
     if isinstance(target, models.Comment):
+        comment_state = {
+            "comment_hidden_by_mod": bool(target.hidden_by_mod),
+            "comment_deleted": bool(target.deleted_by_owner or target.deleted_by_mod),
+        }
         post = target.post
         from ..utils.mentions import render_orm
 
@@ -133,6 +152,12 @@ def _target_summary(db: Session, report: models.Report) -> schemas.ReportTarget 
         post_owner_handle=post.owner.handle if post.owner else None,
         post_owner_public_sqid=post.owner.public_sqid if post.owner else None,
         comment_body=comment_body,
+        post_width=post.width,
+        post_height=post.height,
+        post_frame_count=post.frame_count,
+        post_hidden_by_mod=bool(post.hidden_by_mod),
+        post_taken_down=not post.visible,
+        **comment_state,
     )
 
 
@@ -304,17 +329,42 @@ def list_reports(
     # Enrich with reporter handles (moderator listings only; null = anonymous)
     reporter_ids = {r.reporter_id for r in page_data["items"] if r.reporter_id}
     handles: dict[int, str] = {}
+    sqids: dict[int, str] = {}
     if reporter_ids:
         # Reports from a reserved account still reach moderators, labelled
         # as such (the account itself is hidden — app/reserved.py).
         rows = (
-            db.query(models.User.id, models.User.handle, models.User.reserved)
+            db.query(
+                models.User.id,
+                models.User.handle,
+                models.User.reserved,
+                models.User.public_sqid,
+            )
             .filter(models.User.id.in_(reporter_ids))
             .execution_options(include_reserved=True)
             .all()
         )
+        # A reserved account has no profile anyone else can open.
+        sqids = {row[0]: row[3] for row in rows if not row[2]}
         handles = {
             row[0]: f"{row[1]} (reserved account)" if row[2] else row[1] for row in rows
+        }
+
+    # Unresolved reports per target on this page: five reports of one
+    # artwork are five rows, and each should say so.
+    targets = {(r.target_type, r.target_id) for r in page_data["items"]}
+    open_counts: dict[tuple[str, str], int] = {}
+    if targets:
+        R = models.Report
+        open_counts = {
+            (row[0], row[1]): row[2]
+            for row in db.query(R.target_type, R.target_id, func.count(R.id))
+            .filter(
+                R.status != "resolved",
+                tuple_(R.target_type, R.target_id).in_(targets),
+            )
+            .group_by(R.target_type, R.target_id)
+            .all()
         }
 
     items = []
@@ -322,6 +372,8 @@ def list_reports(
         item = schemas.Report.model_validate(r)
         if r.reporter_id:
             item.reporter_handle = handles.get(r.reporter_id)
+            item.reporter_public_sqid = sqids.get(r.reporter_id)
+        item.open_reports_on_target = open_counts.get((r.target_type, r.target_id), 0)
         item.target = _target_summary(db, r)
         items.append(item)
 
@@ -347,6 +399,15 @@ def update_report(
             status_code=status.HTTP_404_NOT_FOUND, detail="Report not found"
         )
 
+    # Two moderators may hold the same queue: the first resolution wins and
+    # the second must not apply its action on top (docs/mod-queue/).
+    if report.status == "resolved":
+        raise AppError(
+            ErrorCode.report_already_resolved,
+            "This report was already resolved.",
+            status.HTTP_409_CONFLICT,
+        )
+
     # Auto-apply action if specified.
     # "delete" is a deprecated alias for "take_down" — normalize it here so
     # stored reports and audit logs use the honest name (nothing is deleted:
@@ -355,6 +416,16 @@ def update_report(
         "take_down" if payload.action_taken == "delete" else payload.action_taken
     )
     action_applied = False
+    if (
+        action_taken
+        and action_taken != "none"
+        and action_taken not in _ACTIONS_BY_TARGET[report.target_type]
+    ):
+        raise AppError(
+            ErrorCode.validation_error,
+            f"Action '{action_taken}' does not apply to a {report.target_type} report.",
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+        )
     if action_taken and action_taken != "none":
         if report.target_type == "user":
             # target_id is the user's public_sqid (D9)
@@ -491,5 +562,11 @@ def update_report(
                 )
             except Exception:
                 logger.exception("Failed to send report_resolved notification")
+
+        # The work is done: drop the moderators' alerts about this target,
+        # and a hidden pending post has left the approval queue too.
+        mod_alerts.sweep_new_report(db, report)
+        if action_applied and report.target_type == "post":
+            mod_alerts.sweep_post_pending(db)
 
     return schemas.Report.model_validate(report)

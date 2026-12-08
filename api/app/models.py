@@ -534,6 +534,14 @@ class Post(Base):
     # or 'replace' (an untrusted owner's replacement asked for a bump). NULL =
     # approval doesn't bump. Consumed and cleared by approve-public (D11/D12).
     pending_listing = Column(String(8), nullable=True)
+    # A moderator declined public release (docs/mod-queue/): the post leaves
+    # the approval queue and stays off feeds; public_visibility stays False.
+    # Cleared by approve-public and by an untrusted owner's replacement.
+    public_declined_at = Column(DateTime(timezone=True), nullable=True)
+
+    @property
+    def public_declined(self) -> bool:
+        return self.public_declined_at is not None
 
     # Display timing (milliseconds)
     dwell_time_ms = Column(Integer, nullable=False, default=30000)

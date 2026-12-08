@@ -69,6 +69,9 @@ rebuild:
 	# stack up instead of taking the site down for the whole build duration.
 	@cd $(STACK_DIR) && $(COMPOSE) build
 	@cd $(STACK_DIR) && $(COMPOSE) up -d
+	# Untagged images from earlier builds pin their layers in the build cache,
+	# so `builder prune` alone frees nothing; remove them first.
+	@docker image prune -f
 	@docker builder prune -f --reserved-space=7GB
 
 logs:
@@ -95,6 +98,9 @@ ifeq ($(ENV),prod)
 	# recoverable without downtime).
 	@cd $(STACK_DIR) && $(COMPOSE) build
 	@cd $(STACK_DIR) && $(COMPOSE) up -d
+	# Untagged images from earlier builds pin their layers in the build cache,
+	# so `builder prune` alone frees nothing; remove them first.
+	@docker image prune -f
 	@docker builder prune -f --reserved-space=7GB
 	@echo ""
 	@echo "Production deployment complete!"
@@ -106,6 +112,9 @@ else
 	# the environment down.
 	@cd $(STACK_DIR) && $(COMPOSE) build
 	@cd $(STACK_DIR) && $(COMPOSE) up -d
+	# Untagged images from earlier builds pin their layers in the build cache,
+	# so `builder prune` alone frees nothing; remove them first.
+	@docker image prune -f
 	@docker builder prune -f --reserved-space=7GB
 	@echo ""
 	@echo "Development deployment complete!"

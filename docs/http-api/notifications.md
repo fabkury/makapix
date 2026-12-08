@@ -65,7 +65,7 @@ All endpoints require a Bearer token. Base path: `/api/v1`.
 | `content_title` | string? | Title of the related post |
 | `content_sqid` | string? | Public sqid of the related post |
 | `content_art_url` | string? | Art URL of the related post |
-| `content_count` | int? | `followed_post` only: how many artworks the batch holds; null on every other type |
+| `content_count` | int? | `followed_post`: how many artworks the batch holds. `post_pending`: how many of the author's posts await approval. Null on every other type |
 | `reason_code` | string? | `new_report` / `report_resolved` only: the report's reason code (`docs/ugc-safety/` D3 set) |
 | `target_user_handle` | string? | `new_report` / `report_resolved` on a **user** target: the reported user's handle |
 | `target_user_public_sqid` | string? | … their public sqid for `/u/{sqid}` (resolved live; null once deleted) |
@@ -95,11 +95,13 @@ Source of truth: `api/app/constants.py:NotificationType`.
 | `reputation_change` | A moderator changes your reputation |
 | `moderator_granted` | You are granted the moderator role |
 | `moderator_revoked` | Your moderator role is revoked |
-| `new_report` | (moderators) A new content report was filed; carries the reported post / comment / user |
+| `new_report` | (moderators) A new content report was filed; carries the reported post / comment / user. Deleted from every moderator's inbox once the target has no unresolved report |
 | `report_resolved` | Your report was reviewed and resolved; carries the same target, no action details |
 | `remix` | Someone published a Remix of your artwork |
 | `post_approved` | A moderator approved your pending post for public release |
 | `trust_granted` | A moderator granted you Trust (future uploads auto-approved) |
+| `post_pending` | (moderators) A post entered the approval queue. The actor is the author, the content fields are their newest queued post, `content_count` is how many of theirs are queued. At most one per author per hour and 6 per hour site-wide; deleted from every moderator's inbox once the author has nothing queued. See [`docs/mod-queue/`](../mod-queue/README.md) |
+| `post_declined` | A moderator declined your pending post for the public feeds; it stays on your profile. System actor, no reason given |
 | `mention` | Someone @mentioned you in a comment (`comment_id` set) or in a post description (`comment_id` null). Same fields as `comment_reply`; `comment_preview` is the plain rendering. Held while the post awaits approval; see [`docs/mentions/`](../mentions/README.md) |
 | `profile_banner` | Another member chose your artwork as their profile banner; the actor is that member, the content fields are the artwork. Once per member and artwork. See [`docs/profile-banner/`](../profile-banner/README.md) |
 | `followed_post` | An artist you follow published. The actor is the artist, the content fields are their newest artwork of the batch, `content_count` is the batch size. At most one per artist per 24 h, sent about 10 minutes after the first artwork. See [`docs/live-updates-push/`](../live-updates-push/README.md) |

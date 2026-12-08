@@ -68,6 +68,7 @@ from ..services.post_stats import annotate_posts_with_counts, get_user_liked_pos
 from ..services.storage_quota import check_storage_quota, format_quota_error
 from ..services.rate_limit import check_rate_limit
 from ..services.social_notifications import SocialNotificationService
+from ..services import mod_alerts
 from ..errors import AppError, ErrorCode
 from ..reserved import is_reserved
 from ..vault import (
@@ -1039,6 +1040,10 @@ async def upload_artwork(
     except Exception as e:
         logger.error(f"Failed to queue SSAFPP task for post {post.id}: {e}")
 
+    # A pending upload: nudge the moderators (capped; docs/mod-queue/).
+    if not public_visibility:
+        mod_alerts.notify_post_pending(db, post, current_user)
+
     # Invalidate feed caches since a new post was created
     if public_visibility:
         cache_invalidate("feed:recent:*")
@@ -1751,6 +1756,7 @@ def permanent_delete_post(
         # Continue with deletion even if audit logging fails
 
     # Delete the post from database
+    owner_id = post.owner_id
     try:
         db.delete(post)
         db.commit()
@@ -1770,6 +1776,8 @@ def permanent_delete_post(
         cache_invalidate("hashtags:*")
     except Exception as e:
         logger.warning(f"Failed to invalidate caches after deleting post {id}: {e}")
+
+    mod_alerts.sweep_post_pending(db, owner_id)
 
 
 @router.post("/{id}/hide", status_code=status.HTTP_201_CREATED)
@@ -1817,7 +1825,9 @@ def hide_post(
         require_ownership(post.owner_id, current_user)
         post.hidden_by_user = True
 
+    owner_id = post.owner_id
     db.commit()
+    mod_alerts.sweep_post_pending(db, owner_id)
 
     # Invalidate feed caches since post visibility changed
     cache_invalidate("feed:recent:*")
@@ -2002,6 +2012,7 @@ def approve_public_visibility(
         )
 
     post.public_visibility = True
+    post.public_declined_at = None
     # Owed bump (docs/feed-bump/ D11): a first approval always lists the post
     # now; a re-queued replacement that asked for a bump does if the cooldown
     # holds at approval time. Revoke → re-approve carries no marker.
@@ -2046,7 +2057,76 @@ def approve_public_visibility(
     except Exception as e:
         logger.error(f"Failed to release held mentions for post {id}: {e}")
 
+    # The work is done: drop the other moderators' alerts (docs/mod-queue/).
+    mod_alerts.sweep_post_pending(db, post.owner_id)
+
     return schemas.PublicVisibilityResponse(post_id=id, public_visibility=True)
+
+
+@router.post(
+    "/{id}/decline-public",
+    response_model=schemas.PublicVisibilityResponse,
+    tags=["Admin"],
+)
+def decline_public_visibility(
+    id: int,
+    db: Session = Depends(get_db),
+    moderator: models.User = Depends(require_moderator),
+) -> schemas.PublicVisibilityResponse:
+    """
+    Decline public release of a pending artwork (moderator only).
+
+    The post leaves the approval queue and stays out of Recent Artworks and
+    search; it remains on the author's profile and by link. The author is
+    told once. Approving later is allowed (docs/mod-queue/).
+    """
+    post = db.query(models.Post).filter(models.Post.id == id).first()
+    if not post:
+        raise AppError(
+            ErrorCode.post_not_found, "Post not found", status.HTTP_404_NOT_FOUND
+        )
+    if post.public_visibility:
+        raise AppError(
+            ErrorCode.post_already_public,
+            "This post is already approved.",
+            status.HTTP_409_CONFLICT,
+        )
+
+    newly_declined = post.public_declined_at is None
+    if newly_declined:
+        post.public_declined_at = datetime.now(timezone.utc)
+        db.commit()
+
+        log_moderation_action(
+            db=db,
+            actor_id=moderator.id,
+            action="decline_public_visibility",
+            target_type="post",
+            target_id=id,
+        )
+
+        # Tell the author, from the system account: a decline names no
+        # moderator. Never fail the committed decline over it.
+        try:
+            from ..utils.audit import ensure_system_user
+
+            SocialNotificationService.create_system_notification(
+                db,
+                user_id=post.owner_id,
+                notification_type=NotificationType.POST_DECLINED,
+                actor=ensure_system_user(db),
+                post=post,
+            )
+        except Exception as e:
+            logger.error(
+                f"Failed to send post_declined notification for post {id}: {e}"
+            )
+
+    mod_alerts.sweep_post_pending(db, post.owner_id)
+
+    return schemas.PublicVisibilityResponse(
+        post_id=id, public_visibility=False, public_declined=True
+    )
 
 
 @router.delete(
@@ -2341,6 +2421,8 @@ async def replace_artwork(
     bump_available_at: datetime | None = None
     if not current_user.auto_public_approval:
         post.public_visibility = False
+        # New bytes need a new decision, even after a decline (docs/mod-queue/).
+        post.public_declined_at = None
         if post.pending_listing != "first":
             post.pending_listing = "replace" if bump else None
         bump_skipped_reason = "not_trusted" if bump else "opted_out"
@@ -2495,6 +2577,10 @@ async def replace_artwork(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to save artwork. Please try again.",
         )
+
+    # Back in the approval queue: nudge the moderators (docs/mod-queue/).
+    if not post.public_visibility:
+        mod_alerts.notify_post_pending(db, post, current_user)
 
     # Queue SSAFPP for format conversion and upscaling — mandatory after
     # rotation (the new key has no derived files yet).

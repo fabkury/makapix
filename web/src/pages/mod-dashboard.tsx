@@ -441,20 +441,23 @@ export default function ModDashboardPage() {
     }
   };
 
-  const rejectPublicVisibility = async (postId: number) => {
+  // Decline (docs/mod-queue/): the post leaves the queue and stays off the
+  // public feeds; it remains on the author's profile, and the author is told.
+  const declinePublicVisibility = async (postId: number) => {
     try {
       const response = await authenticatedFetch(
-        `${API_BASE_URL}/api/post/${postId}/approve-public`,
+        `${API_BASE_URL}/api/post/${postId}/decline-public`,
         {
-          method: "DELETE",
+          method: "POST",
         },
       );
-      if (!(await assertOk(response, "reject post"))) return;
-      // Remove from pending list (it's already not public)
+      // 409 = another moderator approved it meanwhile; either way it is handled.
+      if (response.status !== 409 && !(await assertOk(response, "decline post")))
+        return;
       setPendingPosts(pendingPosts.filter((p) => p.id !== postId));
     } catch (error) {
-      console.error("Error rejecting post:", error);
-      alert("Error rejecting post. Please try again.");
+      console.error("Error declining post:", error);
+      alert("Error declining post. Please try again.");
     }
   };
 
@@ -941,10 +944,11 @@ export default function ModDashboardPage() {
                           Approve
                         </button>
                         <button
-                          onClick={() => rejectPublicVisibility(post.id)}
+                          onClick={() => declinePublicVisibility(post.id)}
                           className="action-btn danger"
+                          title="Keep off the public feeds. Stays on the author's profile; the author is notified."
                         >
-                          Reject
+                          Decline
                         </button>
                       </div>
                     </div>
@@ -1059,15 +1063,25 @@ export default function ModDashboardPage() {
                           >
                             Hide
                           </button>
-                          <button
-                            onClick={() =>
-                              resolveReport(report.id, "take_down")
-                            }
-                            className="action-btn danger"
-                            title="Remove from feeds (reversible; does not delete the post)"
-                          >
-                            Take down
-                          </button>
+                          {report.target_type === "user" ? (
+                            <button
+                              onClick={() => resolveReport(report.id, "ban")}
+                              className="action-btn danger"
+                              title="Block sign-in for 7 days"
+                            >
+                              Ban 7 days
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() =>
+                                resolveReport(report.id, "take_down")
+                              }
+                              className="action-btn danger"
+                              title="Remove from feeds (reversible; does not delete the post)"
+                            >
+                              Take down
+                            </button>
+                          )}
                           <button
                             onClick={() => resolveReport(report.id, "none")}
                             className="action-btn secondary"
