@@ -30,6 +30,7 @@ from ..pagination import (
     encode_cursor,
 )
 from ..services.pulse import pulse_preview
+from ..services import mod_alerts
 from ..services.social_notifications import SocialNotificationService
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
@@ -518,12 +519,12 @@ def pending_approval(
     that need moderator review before appearing in Recent Artworks and search results,
     including older posts whose artwork such a user replaced (re-queued for review).
     """
-    query = db.query(models.Post).filter(
-        models.Post.public_visibility == False,
-        models.Post.hidden_by_user == False,
-        models.Post.hidden_by_mod == False,
-        models.Post.deleted_by_user == False,  # Exclude user-deleted posts
-    )
+    # Declined posts have had their decision (docs/mod-queue/).
+    query = db.query(models.Post).filter(*mod_alerts.queue_conditions())
+    if cursor is None:
+        # Posts also leave the queue by paths with no hook of their own (the
+        # author deleting one, say); drop the alerts those left behind.
+        mod_alerts.sweep_post_pending(db)
 
     # Order by artwork time, not upload time, so a re-queued replacement
     # (docs/feed-bump/ D7) surfaces at the top instead of at its old upload
@@ -543,6 +544,27 @@ def pending_approval(
     return schemas.Page(
         items=_admin_post_items(db, page_data["items"]),
         next_cursor=page_data["next_cursor"],
+    )
+
+
+@router.get("/moderation-summary", response_model=schemas.ModerationSummary)
+def moderation_summary(
+    db: Session = Depends(get_db),
+    _moderator: models.User = Depends(require_moderator),
+) -> schemas.ModerationSummary:
+    """Queue sizes for moderator badges (docs/mod-queue/)."""
+    pending = (
+        db.query(sa.func.count(models.Post.id))
+        .filter(*mod_alerts.queue_conditions())
+        .scalar()
+    )
+    open_reports = (
+        db.query(sa.func.count(models.Report.id))
+        .filter(models.Report.status == "open")
+        .scalar()
+    )
+    return schemas.ModerationSummary(
+        pending_posts=pending or 0, open_reports=open_reports or 0
     )
 
 

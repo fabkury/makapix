@@ -106,6 +106,8 @@ class ErrorCode(StrEnum):
 
     # --- Not found (specific) ---
     post_not_found = "post_not_found"
+    post_already_public = "post_already_public"  # decline of an approved post
+    report_already_resolved = "report_already_resolved"
     user_not_found = "user_not_found"
     comment_not_found = "comment_not_found"
     player_not_found = "player_not_found"

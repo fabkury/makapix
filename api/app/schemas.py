@@ -134,6 +134,9 @@ class ModerationConfig(BaseModel):
     # their rules-acceptance gate here instead of guidelines_url.
     terms_url: str
     max_blocks_per_user: int
+    # The moderation-queue contract (docs/mod-queue/) is in force: decline,
+    # moderation-summary, post_pending / post_declined notifications.
+    mod_queue: bool = True
 
 
 class Config(BaseModel):
@@ -441,6 +444,9 @@ class Post(BaseModel):
     public_visibility: bool = (
         False  # Controls visibility in Recent Artworks, search, etc.
     )
+    # A moderator declined public release (docs/mod-queue/); always False
+    # while public_visibility is True.
+    public_declined: bool = False
     deleted_by_user: bool = False  # User requested deletion
     deleted_by_user_date: datetime | None = (
         None  # When user deleted (for 7-day cleanup)
@@ -630,6 +636,14 @@ class PublicVisibilityResponse(BaseModel):
 
     post_id: int  # Changed from UUID to int
     public_visibility: bool
+    public_declined: bool = False
+
+
+class ModerationSummary(BaseModel):
+    """Queue sizes for moderator badges (docs/mod-queue/)."""
+
+    pending_posts: int
+    open_reports: int
 
 
 class AutoApprovalResponse(BaseModel):

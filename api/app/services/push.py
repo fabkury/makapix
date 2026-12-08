@@ -49,6 +49,7 @@ _CATEGORY = {
     T.PROFILE_BANNER: "appreciation",
     T.FOLLOWED_POST: "following",
     T.NEW_REPORT: "moderation",
+    T.POST_PENDING: "moderation",
 }
 _DEFAULT_CATEGORY = "account"
 
@@ -138,8 +139,8 @@ def render(item: dict[str, Any], locale: str | None) -> tuple[str, str]:
     values = {"actor": actor, "emoji": item.get("emoji") or "", "count": count}
 
     key = f"{kind}_title"
-    if kind == T.FOLLOWED_POST:
-        key = "followed_post_title_many" if count > 1 else "followed_post_title_one"
+    if kind in (T.FOLLOWED_POST, T.POST_PENDING):
+        key = f"{kind}_title_many" if count > 1 else f"{kind}_title_one"
     if key not in copy:
         return copy["generic_title"], copy["generic_body"]
     title = _fill(copy[key], **values)

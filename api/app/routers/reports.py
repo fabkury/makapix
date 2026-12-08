@@ -25,6 +25,7 @@ from ..deps import get_db
 from ..errors import AppError, ErrorCode
 from ..pagination import apply_cursor_filter, create_page_response
 from ..services import email as email_service
+from ..services import mod_alerts
 from ..services.rate_limit import check_rate_limit
 from ..services.social_notifications import SocialNotificationService
 from ..utils.audit import ensure_system_user, log_moderation_action
@@ -39,6 +40,14 @@ REPORTS_PER_IP_PER_HOUR = 5
 REPORTS_PER_IP_PER_DAY = 20
 # One moderator alert (email + notification) per target per window (D18).
 ALERT_THROTTLE_SECONDS = 6 * 3600
+
+# Which resolution actions apply to which target (docs/mod-queue/ §3.2);
+# "none" always does.
+_ACTIONS_BY_TARGET = {
+    "post": {"hide", "take_down"},
+    "comment": {"hide", "take_down"},
+    "user": {"hide", "ban"},
+}
 
 
 def _resolve_target(
@@ -347,6 +356,15 @@ def update_report(
             status_code=status.HTTP_404_NOT_FOUND, detail="Report not found"
         )
 
+    # Two moderators may hold the same queue: the first resolution wins and
+    # the second must not apply its action on top (docs/mod-queue/).
+    if report.status == "resolved":
+        raise AppError(
+            ErrorCode.report_already_resolved,
+            "This report was already resolved.",
+            status.HTTP_409_CONFLICT,
+        )
+
     # Auto-apply action if specified.
     # "delete" is a deprecated alias for "take_down" — normalize it here so
     # stored reports and audit logs use the honest name (nothing is deleted:
@@ -355,6 +373,16 @@ def update_report(
         "take_down" if payload.action_taken == "delete" else payload.action_taken
     )
     action_applied = False
+    if (
+        action_taken
+        and action_taken != "none"
+        and action_taken not in _ACTIONS_BY_TARGET[report.target_type]
+    ):
+        raise AppError(
+            ErrorCode.validation_error,
+            f"Action '{action_taken}' does not apply to a {report.target_type} report.",
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+        )
     if action_taken and action_taken != "none":
         if report.target_type == "user":
             # target_id is the user's public_sqid (D9)
@@ -491,5 +519,11 @@ def update_report(
                 )
             except Exception:
                 logger.exception("Failed to send report_resolved notification")
+
+        # The work is done: drop the moderators' alerts about this target,
+        # and a hidden pending post has left the approval queue too.
+        mod_alerts.sweep_new_report(db, report)
+        if action_applied and report.target_type == "post":
+            mod_alerts.sweep_post_pending(db)
 
     return schemas.Report.model_validate(report)

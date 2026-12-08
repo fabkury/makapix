@@ -3651,6 +3651,11 @@
             "title": "Max Blocks Per User",
             "type": "integer"
           },
+          "mod_queue": {
+            "default": true,
+            "title": "Mod Queue",
+            "type": "boolean"
+          },
           "moderation_policy_url": {
             "title": "Moderation Policy Url",
             "type": "string"
@@ -3676,6 +3681,25 @@
           "max_blocks_per_user"
         ],
         "title": "ModerationConfig",
+        "type": "object"
+      },
+      "ModerationSummary": {
+        "description": "Queue sizes for moderator badges (docs/mod-queue/).",
+        "properties": {
+          "open_reports": {
+            "title": "Open Reports",
+            "type": "integer"
+          },
+          "pending_posts": {
+            "title": "Pending Posts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pending_posts",
+          "open_reports"
+        ],
+        "title": "ModerationSummary",
         "type": "object"
       },
       "NotificationPreferences": {
@@ -5370,6 +5394,11 @@
             ],
             "title": "Promoted Category"
           },
+          "public_declined": {
+            "default": false,
+            "title": "Public Declined",
+            "type": "boolean"
+          },
           "public_sqid": {
             "title": "Public Sqid",
             "type": "string"
@@ -5774,6 +5803,11 @@
                 "type": "null"
               }
             ]
+          },
+          "public_declined": {
+            "default": false,
+            "title": "Public Declined",
+            "type": "boolean"
           },
           "public_sqid": {
             "title": "Public Sqid",
@@ -6446,6 +6480,11 @@
           "post_id": {
             "title": "Post Id",
             "type": "integer"
+          },
+          "public_declined": {
+            "default": false,
+            "title": "Public Declined",
+            "type": "boolean"
           },
           "public_visibility": {
             "title": "Public Visibility",
@@ -13499,6 +13538,33 @@
         ]
       }
     },
+    "/v1/admin/moderation-summary": {
+      "get": {
+        "description": "Queue sizes for moderator badges (docs/mod-queue/).",
+        "operationId": "moderation_summary_v1_admin_moderation_summary_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Moderation Summary",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
     "/v1/admin/online-players": {
       "get": {
         "description": "Get the players that are online or recently active (moderator only).\n\nTwo kinds of player are returned, told apart by ``transport``:\n\n- ``mqtt``: ``connection_status == 'online'`` (a live MQTT session).\n- ``https``: no MQTT session, but the player's API token was used within\n  ``HTTPS_ACTIVE_WINDOW``. HTTPS has no connection to observe, so recent\n  requests are the only liveness signal; ``last_seen_at`` is the time of\n  the latest one.\n\n``recent_players`` additionally lists registered players that are neither,\nbut whose ``last_seen_at`` falls within ``RECENT_PLAYERS_WINDOW`` — so a\nplayer that was briefly active is still visible after it disconnects.",
@@ -19733,6 +19799,55 @@
         "summary": "Create Comment",
         "tags": [
           "Comments"
+        ]
+      }
+    },
+    "/v1/post/{id}/decline-public": {
+      "post": {
+        "description": "Decline public release of a pending artwork (moderator only).\n\nThe post leaves the approval queue and stays out of Recent Artworks and\nsearch; it remains on the author's profile and by link. The author is\ntold once. Approving later is allowed (docs/mod-queue/).",
+        "operationId": "decline_public_visibility_v1_post__id__decline_public_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "title": "Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicVisibilityResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decline Public Visibility",
+        "tags": [
+          "Posts",
+          "Admin"
         ]
       }
     },

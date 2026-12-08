@@ -65,3 +65,9 @@ class NotificationType(StrEnum):
     # fields point at the newest artwork of the batch, content_count is the
     # batch size (docs/live-updates-push/ §2.5).
     FOLLOWED_POST = "followed_post"
+    # A post entered the approval queue (docs/mod-queue/). To every
+    # moderator; actor is the author, content fields point at the author's
+    # newest queued post, content_count is how many of theirs are queued.
+    POST_PENDING = "post_pending"
+    # A moderator declined a pending post. To the author; system actor.
+    POST_DECLINED = "post_declined"
