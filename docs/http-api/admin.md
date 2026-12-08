@@ -242,7 +242,20 @@ Permanently deletes the comment. Response: `204 No Content`.
 GET /api/admin/pending-approval?cursor=...&limit=50
 ```
 
-Posts with `public_visibility = false` that need moderator review. Cursor-paginated.
+Posts awaiting moderator review: `public_visibility = false`, not declined,
+not hidden, not deleted. Cursor-paginated. Decide each with
+`POST /api/post/{id}/approve-public` or `POST /api/post/{id}/decline-public`
+(the post leaves the queue, stays off feeds, the author is told; 409
+`post_already_public` on an approved post). See
+[`docs/mod-queue/`](../mod-queue/README.md).
+
+### Moderation Summary
+
+```
+GET /api/admin/moderation-summary
+```
+
+`{"pending_posts": n, "open_reports": n}` — queue sizes for badges.
 
 ### Recent Profiles
 

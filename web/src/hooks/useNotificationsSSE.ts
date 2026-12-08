@@ -28,7 +28,9 @@ export interface SocialNotificationItem {
     | 'remix'
     | 'post_approved'
     | 'trust_granted'
-    | 'followed_post';
+    | 'followed_post'
+    | 'post_pending'
+    | 'post_declined';
   post_id: number | null;
   actor_handle: string | null;
   actor_avatar_url: string | null;

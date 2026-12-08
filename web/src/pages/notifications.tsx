@@ -111,6 +111,10 @@ export default function NotificationsPage() {
     if (notification.notification_type === "new_report") {
       return "/mod-dashboard?tab=reports";
     }
+    // ...and where the Approve / Decline buttons are (docs/mod-queue/).
+    if (notification.notification_type === "post_pending") {
+      return "/mod-dashboard?tab=pending";
+    }
     // A batch from a followed artist opens the artist; one artwork opens it.
     if (
       notification.notification_type === "followed_post" &&
@@ -165,6 +169,12 @@ export default function NotificationsPage() {
     }
     if (notification.notification_type === "post_approved") {
       return <span className="emoji">{"✅"}</span>;
+    }
+    if (
+      notification.notification_type === "post_pending" ||
+      notification.notification_type === "post_declined"
+    ) {
+      return <span className="emoji">{"🛡️"}</span>;
     }
     // Both report types share the shield, matching the app's single
     // moderation glyph (docs/report-artwork/ message 0002).
@@ -246,6 +256,13 @@ export default function NotificationsPage() {
       return `${actor} promoted "${title}" to ${category}`;
     } else if (notification.notification_type === "post_approved") {
       return `Your artwork "${title}" was approved by a moderator — it's now publicly released to the community`;
+    } else if (notification.notification_type === "post_pending") {
+      const count = notification.content_count ?? 1;
+      return count > 1
+        ? `${actor} has ${count} artworks awaiting approval`
+        : `${actor} has an artwork awaiting approval: "${title}"`;
+    } else if (notification.notification_type === "post_declined") {
+      return `Your artwork "${title}" was not approved for the public feeds — it stays on your profile`;
     } else if (notification.notification_type === "trust_granted") {
       return `${actor} granted you Trust — your posts are now auto-approved for public release`;
     } else if (notification.notification_type === "mod_hashtags_updated") {
@@ -299,7 +316,11 @@ export default function NotificationsPage() {
                 const isSystem = isSystemNotification(notification);
                 const isReport = isReportNotification(notification);
                 const href = cardHref(notification);
-                const actorSqid = isReport ? null : notification.actor_public_sqid;
+                // A decline comes from the system account, never a person.
+                const actorSqid =
+                  isReport || notification.notification_type === "post_declined"
+                    ? null
+                    : notification.actor_public_sqid;
                 // Report notifications about a user show that user's avatar in
                 // the thumbnail slot, tapping to their profile.
                 const targetUserSqid = isReport
