@@ -7779,6 +7779,17 @@
             ],
             "title": "Notes"
           },
+          "open_reports_on_target": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Reports On Target"
+          },
           "reason_code": {
             "title": "Reason Code",
             "type": "string"
@@ -7793,6 +7804,17 @@
               }
             ],
             "title": "Reporter Handle"
+          },
+          "reporter_public_sqid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reporter Public Sqid"
           },
           "status": {
             "enum": [
@@ -7935,6 +7957,28 @@
             ],
             "title": "Comment Body"
           },
+          "comment_deleted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment Deleted"
+          },
+          "comment_hidden_by_mod": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment Hidden By Mod"
+          },
           "post_art_url": {
             "anyOf": [
               {
@@ -7945,6 +7989,39 @@
               }
             ],
             "title": "Post Art Url"
+          },
+          "post_frame_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Frame Count"
+          },
+          "post_height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Height"
+          },
+          "post_hidden_by_mod": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Hidden By Mod"
           },
           "post_owner_handle": {
             "anyOf": [
@@ -7979,6 +8056,17 @@
             ],
             "title": "Post Public Sqid"
           },
+          "post_taken_down": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Taken Down"
+          },
           "post_title": {
             "anyOf": [
               {
@@ -7989,6 +8077,17 @@
               }
             ],
             "title": "Post Title"
+          },
+          "post_width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Width"
           },
           "user_avatar_url": {
             "anyOf": [
@@ -8001,6 +8100,18 @@
             ],
             "title": "User Avatar Url"
           },
+          "user_banned_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Banned Until"
+          },
           "user_handle": {
             "anyOf": [
               {
@@ -8011,6 +8122,17 @@
               }
             ],
             "title": "User Handle"
+          },
+          "user_hidden_by_mod": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Hidden By Mod"
           },
           "user_public_sqid": {
             "anyOf": [

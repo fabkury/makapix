@@ -1227,6 +1227,20 @@ class ReportTarget(BaseModel):
     user_handle: str | None = None
     user_public_sqid: str | None = None
     user_avatar_url: str | None = None
+    # Enough to play the thumbnail (docs/mod-queue/ 0002); post and comment
+    # targets.
+    post_width: int | None = None
+    post_height: int | None = None
+    post_frame_count: int | None = None
+    # What has already been done to the target (docs/mod-queue/ 0002). Null
+    # where the field does not apply to the target type.
+    post_hidden_by_mod: bool | None = None  # post and comment targets
+    post_taken_down: bool | None = None  # post and comment targets
+    comment_hidden_by_mod: bool | None = None
+    comment_deleted: bool | None = None  # by its author or a moderator
+    user_hidden_by_mod: bool | None = None
+    # Set while a ban is in force (year 9999 = permanent); null otherwise.
+    user_banned_until: datetime | None = None
 
 
 class Report(BaseModel):
@@ -1245,6 +1259,11 @@ class Report(BaseModel):
     # replaced). New resolutions store "take_down".
     action_taken: Literal["hide", "take_down", "delete", "ban", "none"] | None = None
     reporter_handle: str | None = None  # populated in moderator listings only
+    # Moderator listings only; null for a signed-out or reserved reporter.
+    reporter_public_sqid: str | None = None
+    # Moderator listings only: unresolved reports on this same target,
+    # this one included (0 once all are resolved).
+    open_reports_on_target: int | None = None
     # Moderator listings only; null when the target no longer exists.
     target: ReportTarget | None = None
     created_at: datetime

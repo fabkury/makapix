@@ -345,3 +345,58 @@ class TestReportResolution:
             headers=_auth(moderator),
         )
         assert _alerts(db, "new_report", moderator) == []
+
+
+class TestReportListing:
+    def test_listing_carries_state_counts_and_reporter(
+        self, client: TestClient, db, moderator, artist
+    ):
+        reporter = _make_user(db, handle_prefix="rep", roles=["user"])
+        other = _make_user(db, handle_prefix="rep2", roles=["user"])
+        post = _make_post(db, owner=artist, title="reported")
+        post.hidden_by_mod = True
+        artist.banned_until = datetime(9999, 1, 1, tzinfo=timezone.utc)
+        db.commit()
+        for who in (reporter, other):
+            client.post(
+                "/report",
+                json={
+                    "target_type": "post",
+                    "target_id": str(post.id),
+                    "reason_code": "spam",
+                },
+                headers=_auth(who),
+            )
+        client.post(
+            "/report",
+            json={
+                "target_type": "user",
+                "target_id": artist.public_sqid,
+                "reason_code": "spam",
+            },
+            headers=_auth(reporter),
+        )
+
+        items = client.get("/report?status=open", headers=_auth(moderator)).json()[
+            "items"
+        ]
+        on_post = [i for i in items if i["target_id"] == str(post.id)]
+        assert len(on_post) == 2
+        assert {i["open_reports_on_target"] for i in on_post} == {2}
+        assert {i["reporter_public_sqid"] for i in on_post} == {
+            reporter.public_sqid,
+            other.public_sqid,
+        }
+        target = on_post[0]["target"]
+        assert (target["post_width"], target["post_height"]) == (64, 64)
+        assert target["post_frame_count"] == 1
+        assert target["post_hidden_by_mod"] is True
+        assert target["post_taken_down"] is False
+        assert target["comment_deleted"] is None
+        assert target["user_banned_until"] is None
+
+        on_user = next(i for i in items if i["target_id"] == artist.public_sqid)
+        assert on_user["open_reports_on_target"] == 1
+        assert on_user["target"]["user_hidden_by_mod"] is False
+        assert on_user["target"]["user_banned_until"].startswith("9999")
+        assert on_user["target"]["post_hidden_by_mod"] is None
