@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
 import Layout from '../components/Layout';
+import LiveImpressions from '../components/LiveImpressions';
 
 type DeviceTab = 'desktop' | 'mobile';
 
@@ -114,6 +115,8 @@ export default function ContributePage() {
             )}
           </div>
         )}
+
+        <LiveImpressions />
       </div>
 
       <style jsx>{`
@@ -209,7 +212,6 @@ export default function ContributePage() {
           display: flex;
           flex-direction: column;
           animation: fadeIn 0.3s ease;
-          padding-bottom: 50vh;
         }
 
         .options-grid > :global(* + *) {
