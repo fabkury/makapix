@@ -68,5 +68,7 @@ Rules worth knowing before touching this:
 - A post uploaded hidden by its author is not in the queue and sends no
   alert; unhiding it later puts it in the queue without one.
 - A reserved account's pending posts send no alert (`app/reserved.py`).
-- The translations of the three new push keys were written by the server
-  team so the copy test passes; the app team was asked to review them.
+- The translations of the three new push keys are the app team's (`0003`).
+- The moderator `Report` listing also carries what the app asked for in
+  `0003`: the target's current state, `open_reports_on_target`,
+  `reporter_public_sqid` and the post's dimensions (`0002`).

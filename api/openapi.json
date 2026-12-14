@@ -2322,6 +2322,11 @@
             "title": "Allowed Dimensions",
             "type": "array"
           },
+          "live_impressions": {
+            "default": true,
+            "title": "Live Impressions",
+            "type": "boolean"
+          },
           "max_art_file_bytes_default": {
             "default": 5242880,
             "title": "Max Art File Bytes Default",
@@ -3258,6 +3263,62 @@
           "items"
         ],
         "title": "LineageParentsResponse",
+        "type": "object"
+      },
+      "LiveImpression": {
+        "description": "One showing of an artwork on a player, for the \"Live on players\" feed.\nDeliberately no member, Player name, id or key (docs/live-impressions/).",
+        "properties": {
+          "device_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Model"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "post": {
+            "$ref": "#/components/schemas/Post"
+          },
+          "shown_at": {
+            "format": "date-time",
+            "title": "Shown At",
+            "type": "string"
+          },
+          "web_player": {
+            "default": false,
+            "title": "Web Player",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "shown_at",
+          "post"
+        ],
+        "title": "LiveImpression",
+        "type": "object"
+      },
+      "LiveImpressionList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LiveImpression"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "LiveImpressionList",
         "type": "object"
       },
       "LoginRequest": {
@@ -17913,6 +17974,57 @@
         "summary": "Get License",
         "tags": [
           "Licenses"
+        ]
+      }
+    },
+    "/v1/live/impressions": {
+      "get": {
+        "description": "The newest showings of artworks on players, from the last 60 minutes,\nnewest first (signed-in members only).\n\nA row names the device model, never the member who owns the device.\nOnly artworks the Recent feed would show the caller are included. The\n`live.impressions` hint on the SSE stream says when to refetch.",
+        "operationId": "get_live_impressions_v1_live_impressions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveImpressionList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Live Impressions",
+        "tags": [
+          "Live"
         ]
       }
     },

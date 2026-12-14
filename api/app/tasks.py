@@ -652,6 +652,12 @@ def write_view_event(self, event_data: dict) -> None:
 
         db.commit()
 
+        # "Live on players" (docs/live-impressions/): open clients refetch.
+        if event_data["view_type"] == "impression":
+            from .services.live_impressions import hint_new_showing
+
+            hint_new_showing(db, viewer_user_id)
+
         logger.debug(f"Wrote deferred view event for post {post_id}")
 
     except Exception as e:

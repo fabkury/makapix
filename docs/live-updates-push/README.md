@@ -59,6 +59,7 @@ data: {"topic": "post.reactions", "post": "k3Xa"}
 | `feed.recent` | `author` (member sqid), `post` | A public artwork was newly listed: published, approved, or bumped | date-ordered feeds (Recent, Following if `author` is followed, a hashtag feed, that author's gallery) |
 | `feed.promoted` | — | The Recommended set changed | the Recommended feed |
 | `pulse` | — | Pulse has new activity | Pulse |
+| `live.impressions` | — | A player showed an artwork (added 2026-12-14, `docs/live-impressions/`; 5 s throttle) | the "Live on players" list |
 
 Rules:
 

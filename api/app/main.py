@@ -31,6 +31,7 @@ from .routers import (
     pmd,
     posts,
     pulse,
+    live as live_router,
     rate_limit,
     reactions,
     realtime,
@@ -311,6 +312,7 @@ _V1_ROUTERS = [
     realtime.router,
     me.router,
     pulse.router,
+    live_router.router,
 ]
 for _router in _V1_ROUTERS:
     app.include_router(_router, prefix="/v1")
