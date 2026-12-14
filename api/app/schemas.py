@@ -155,6 +155,9 @@ class Config(BaseModel):
     # Presence of this key is the clients' profile-banner launch signal
     # (docs/profile-banner/); its value is the banner_position range maximum.
     profile_banner_position_max: int = 100
+    # Presence of this key is the clients' "Live on players" launch signal
+    # (docs/live-impressions/): GET /live/impressions + the hint topic.
+    live_impressions: bool = True
     # NOTE: populated from vault.ALLOWED_SMALL_DIMENSIONS by the /config endpoint
     # (single source of truth). The default below mirrors it for constructibility.
     allowed_dimensions: list[tuple[int, int]] = [
@@ -1169,6 +1172,21 @@ class PulseCard(BaseModel):
     reputation: PulseReputation | None = None
     # likes: one entry per artwork in `posts`, same order (docs/pulse/ 0005)
     reactions: list[PulsePostReactions] | None = None
+
+
+class LiveImpression(BaseModel):
+    """One showing of an artwork on a player, for the "Live on players" feed.
+    Deliberately no member, Player name, id or key (docs/live-impressions/)."""
+
+    id: str  # opaque; unique per showing, stable across requests
+    shown_at: datetime
+    device_model: str | None = None  # as the player reports it
+    web_player: bool = False  # shown by the website's Web Player
+    post: Post
+
+
+class LiveImpressionList(BaseModel):
+    items: list[LiveImpression]
 
 
 class WidgetData(BaseModel):

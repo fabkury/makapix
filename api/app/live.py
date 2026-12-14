@@ -47,6 +47,7 @@ POST_COMMENTS = "post.comments"
 FEED_RECENT = "feed.recent"
 FEED_PROMOTED = "feed.promoted"
 PULSE = "pulse"
+LIVE_IMPRESSIONS = "live.impressions"  # docs/live-impressions/
 
 # Seconds between two hints for the same key.
 _WINDOWS = {
@@ -56,6 +57,7 @@ _WINDOWS = {
     FEED_RECENT: 10.0,
     FEED_PROMOTED: 10.0,
     PULSE: 10.0,
+    LIVE_IMPRESSIONS: 5.0,
 }
 # Handlers invalidate response caches right after their commit; a hint that
 # beat them to it would make clients refetch the stale page.
