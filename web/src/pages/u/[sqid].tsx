@@ -1314,7 +1314,7 @@ export default function UserProfilePage() {
           </div>
         </div>
 
-        {/* Bio Section - separate panel */}
+        {/* The bio, on a band across the window that sets it apart from the rest */}
         {profile.bio && !isEditing && (
           <div className="bio-section-wrapper">
             <div className="bio-section">
@@ -1749,22 +1749,15 @@ export default function UserProfilePage() {
           width: 100vw;
           margin-left: -50vw;
           margin-right: -50vw;
-          margin-bottom: 24px;
+          margin-bottom: 28px;
+          background: var(--bg-secondary);
+          border-block: 1px solid #2c2e3a;
         }
 
         .bio-section {
           max-width: calc(1024px + 48px);
           margin: 0 auto;
-          padding: 0 24px;
-        }
-
-        @media (max-width: 768px) {
-          .bio-section-wrapper {
-            border-radius: 0;
-          }
-          .bio-section {
-            padding: 16px;
-          }
+          padding: 18px 24px;
         }
 
         .handle-edit-row {
