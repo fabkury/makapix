@@ -1126,7 +1126,7 @@ function LicensesTab() {
       </p>
 
       <ul>
-        <li>Connects to Makapix Club via the MQTT backend on behalf of its owner.</li>
+        <li>Connects to the Makapix Club backend on behalf of its owner.</li>
         <li>Downloads and displays artworks from Makapix Club.</li>
         <li>Reports view data back to Makapix Club for the artworks it displays.</li>
       </ul>
