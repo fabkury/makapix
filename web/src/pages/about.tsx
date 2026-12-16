@@ -286,7 +286,7 @@ function FeaturesTab() {
     {
       icon: <IconBubble size={22} />,
       title: 'Community Engagement',
-      description: 'Receive reactions (likes, emojis) and comments from your audience',
+      description: 'Receive emoji reactions and comments from your audience',
     },
     {
       icon: <IconPencil size={22} />,

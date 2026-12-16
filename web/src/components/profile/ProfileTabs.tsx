@@ -1,14 +1,14 @@
 /**
- * ProfileTabs component - tab switching for gallery/favourites, with the grid's
+ * ProfileTabs component - tab switching for gallery/reacted, with the grid's
  * controls at the end of the row. Both tabs are visible to every viewer
- * (Favourites are public).
+ * (reactions are public).
  */
 import type { ReactNode } from 'react';
 import { IconBolt, IconGrid } from '../kit/icons';
 
 interface ProfileTabsProps {
-  activeTab: 'gallery' | 'favourites';
-  onTabChange: (tab: 'gallery' | 'favourites') => void;
+  activeTab: 'gallery' | 'reacted';
+  onTabChange: (tab: 'gallery' | 'reacted') => void;
   children?: ReactNode;
 }
 
@@ -25,11 +25,11 @@ export default function ProfileTabs({ activeTab, onTabChange, children }: Profil
       </button>
       <button
         type="button"
-        className={`tab ${activeTab === 'favourites' ? 'active' : ''}`}
-        aria-pressed={activeTab === 'favourites'}
-        onClick={() => onTabChange('favourites')}
+        className={`tab ${activeTab === 'reacted' ? 'active' : ''}`}
+        aria-pressed={activeTab === 'reacted'}
+        onClick={() => onTabChange('reacted')}
       >
-        <IconBolt /> Favourites
+        <IconBolt /> Reacted
       </button>
       <div className="tools">{children}</div>
 

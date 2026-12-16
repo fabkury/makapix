@@ -15,6 +15,7 @@ The website redesigned around the slogan **"We make pixels."**, artists first. S
 - **Artwork overlay:** the artwork is 384 px on wide windows. "Open" is a symbol, not a colored button.
 - **Profile:** the bio sits on a band that runs across the window. The tagline is not shown there; it introduces the member elsewhere (artwork page, user search).
 - **Profile banners show whole art pixels only**, never one cut in the middle (`docs/profile-banner/`).
+- **Say "reaction",** the Club's word for any emoji given to an artwork, not "like" or "favourite". A profile's two tabs are Gallery and Reacted.
 - **Very little text.**
 - **No palettes for now.** The server stores only the per-frame color count. A palette would mean re-processing the whole vault and widen the exposure to files with prohibitive numbers of colors.
 

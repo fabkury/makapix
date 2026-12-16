@@ -97,7 +97,7 @@ export default function UserProfilePage() {
   const [hasMoreReacted, setHasMoreReacted] = useState(true);
 
   // Tab state
-  const [activeTab, setActiveTab] = useState<'gallery' | 'favourites'>('gallery');
+  const [activeTab, setActiveTab] = useState<'gallery' | 'reacted'>('gallery');
   const [wpActive, setWpActive] = useState(false);
 
   // Badge overlay state
@@ -306,12 +306,12 @@ export default function UserProfilePage() {
     setHasMoreReacted(true);
   }, [sqid]);
 
-  // Set current channel for PlayerBar. On the Favourites tab, broadcast the
+  // Set current channel for PlayerBar. On the Reacted tab, broadcast the
   // reactions channel so the player fetches the target user's reacted-to
   // posts instead of their own posts.
   useEffect(() => {
     if (playerBarContext && profile && sqid && typeof sqid === 'string') {
-      if (activeTab === 'favourites') {
+      if (activeTab === 'reacted') {
         playerBarContext.setCurrentChannel({
           displayName: profile.handle,
           channelName: 'reactions',
@@ -390,7 +390,7 @@ export default function UserProfilePage() {
     }
   }, [profile, API_BASE_URL, buildApiQuery, filters.sortBy]);
 
-  // Load reacted posts (favourites)
+  // Load reacted posts
   const loadReactedPosts = useCallback(async (cursor: string | null = null) => {
     if (!profile) return;
     if (reactedLoadingRef.current || (cursor !== null && !hasMoreReactedRef.current)) return;
@@ -448,9 +448,9 @@ export default function UserProfilePage() {
     }
   }, [profile, loadPosts]);
 
-  // Load reacted posts when switching to favourites tab
+  // Load reacted posts when switching to the Reacted tab
   useEffect(() => {
-    if (profile && activeTab === 'favourites' && reactedPosts.length === 0) {
+    if (profile && activeTab === 'reacted' && reactedPosts.length === 0) {
       loadReactedPosts();
     }
   }, [profile, activeTab, reactedPosts.length, loadReactedPosts]);
@@ -468,8 +468,8 @@ export default function UserProfilePage() {
       hasMoreRef.current = true;
       setHasMore(true);
       loadPosts();
-      // Reset favourites too; the tab-load effect refetches when the list
-      // is empty and the favourites tab is active.
+      // Reset the reacted posts too; the tab-load effect refetches when the list
+      // is empty and the Reacted tab is active.
       setReactedPosts([]);
       setReactedNextCursor(null);
       reactedNextCursorRef.current = null;
@@ -479,7 +479,7 @@ export default function UserProfilePage() {
   }, [filters, profile, loadPosts]);
 
   // Handle tab change
-  const handleTabChange = (tab: 'gallery' | 'favourites') => {
+  const handleTabChange = (tab: 'gallery' | 'reacted') => {
     setActiveTab(tab);
   };
 
@@ -787,7 +787,7 @@ export default function UserProfilePage() {
         if (entries[0].isIntersecting) {
           if (activeTab === 'gallery' && hasMoreRef.current && !loadingRef.current) {
             loadPosts(nextCursorRef.current);
-          } else if (activeTab === 'favourites' && hasMoreReactedRef.current && !reactedLoadingRef.current) {
+          } else if (activeTab === 'reacted' && hasMoreReactedRef.current && !reactedLoadingRef.current) {
             loadReactedPosts(reactedNextCursorRef.current);
           }
         }
@@ -998,16 +998,16 @@ export default function UserProfilePage() {
           onClose={() => setWpActive(false)}
           buildApiQuery={buildApiQuery}
           baseParams={
-            activeTab === 'favourites'
+            activeTab === 'reacted'
               ? { reacted_by: profile.user_key }
               : { owner_id: profile.user_key }
           }
           channelName={
-            activeTab === 'favourites'
-              ? `@${profile.handle}'s Favourites`
+            activeTab === 'reacted'
+              ? `@${profile.handle}: Reacted`
               : `@${profile.handle}`
           }
-          channelContext={activeTab === 'favourites' ? profile.public_sqid : null}
+          channelContext={activeTab === 'reacted' ? profile.public_sqid : null}
         />
       )}
       {/* Profile banner (docs/profile-banner/): a chosen community artwork,
@@ -1318,7 +1318,7 @@ export default function UserProfilePage() {
                 setFollowListMode('following');
                 setShowFollowersOverlay(true);
               }}
-              onReactionsGivenClick={() => setActiveTab('favourites')}
+              onReactionsGivenClick={() => setActiveTab('reacted')}
               onPostsClick={canManagePosts ? () => router.push(`/u/${sqidForLinks}/posts`) : undefined}
               onViewsClick={canViewDashboard ? () => router.push(`/u/${sqidForLinks}/dashboard`) : undefined}
               actions={showMenu ? <ProfileMenu items={menuItems} /> : undefined}
@@ -1438,7 +1438,7 @@ export default function UserProfilePage() {
 
           {currentPosts.length === 0 && !postsLoading && (
             <div className="empty-state">
-              <p>{activeTab === 'gallery' ? 'No artworks yet' : 'No favourites yet'}</p>
+              <p>{activeTab === 'gallery' ? 'No artworks yet' : 'No reactions yet'}</p>
             </div>
           )}
 
