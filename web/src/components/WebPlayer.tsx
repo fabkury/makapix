@@ -1523,9 +1523,6 @@ export function WebPlayer({
             <button className="wp-menu-item wp-menu-disabled">
               Use as profile photo
             </button>
-            <button className="wp-menu-item wp-menu-disabled">
-              Add to my favorites
-            </button>
 
             <div className="wp-menu-sep" />
 

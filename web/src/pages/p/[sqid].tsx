@@ -2160,9 +2160,6 @@ export default function PostPage() {
                 Use as profile banner
               </button>
             )}
-            <button className="menu-item disabled" disabled>
-              Add to my favorites
-            </button>
 
             <div className="menu-divider" />
 
