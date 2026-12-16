@@ -85,6 +85,10 @@ Frontend must mirror in `DEVICE_LABELS` constant (`web/src/components/metrics/De
 
 A reserved account (`users.reserved`, e.g. the app-store review login) works normally for itself while everything it does is hidden from every other member and every count. One ORM-level filter does this (`api/app/reserved.py`) — **read `docs/reserved-accounts/README.md` before touching member-activity queries.** Raw `text()`/Core SELECTs and denormalized counters are NOT filtered and must exclude reserved accounts themselves; a new member-activity table goes in `_HIDDEN`.
 
+## Scaling Member Art
+
+Every member-submitted picture, anywhere on the site, shown at **95% of its native size or smaller is smoothed; larger than 95% is nearest neighbor**. `web/src/lib/artScaling.ts` applies this site-wide: a component only gives the picture `className="pixel-art"`. Never set `image-rendering` by size yourself.
+
 ## Vault Storage System
 
 Images are stored in a hash-based folder structure (2-level, 4,096 shards; see `api/app/vault.py:compute_storage_shard`):

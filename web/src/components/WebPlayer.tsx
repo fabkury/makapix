@@ -1358,7 +1358,7 @@ export function WebPlayer({
                     <img
                       src={avatarSrc}
                       alt={art.owner!.handle}
-                      className="wp-avatar"
+                      className="wp-avatar pixel-art"
                     />
                   ) : (
                     <div className="wp-avatar wp-avatar-placeholder">
