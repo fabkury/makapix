@@ -5,7 +5,7 @@ import Layout from '../../components/Layout';
 import CardGrid from '../../components/CardGrid';
 import PlayerBar from '../../components/PlayerBarDynamic';
 import { FilterButton } from '../../components/FilterButton';
-import { WPButton } from '../../components/WPButton';
+import FeedHeader from '../../components/FeedHeader';
 import { WebPlayer } from '../../components/WebPlayerDynamic';
 import { authenticatedFetch, clearTokens } from '../../lib/api';
 import { usePlayerBarOptional } from '../../contexts/PlayerBarContext';
@@ -219,12 +219,6 @@ export default function HashtagPage() {
         label="New artworks"
         onRefresh={() => loadPosts(hashtagName)}
       />
-      <FilterButton
-        onFilterChange={handleFilterChange}
-        initialFilters={filters}
-        isLoading={loading}
-      />
-      <WPButton onClick={() => setWpActive(true)} />
       <WebPlayer
         isActive={wpActive}
         onClose={() => setWpActive(false)}
@@ -234,14 +228,13 @@ export default function HashtagPage() {
       />
 
       <div className="feed-container">
-        <div className="hashtag-header">
-          <span className="hashtag-symbol">#</span>
-          <span className="hashtag-name">{hashtagName}</span>
-          {posts.length > 0 && (
-            <span className="post-count">{posts.length}+</span>
-          )}
-        </div>
-
+        <FeedHeader title={typeof tag === 'string' ? `#${tag}` : ''} onPlay={() => setWpActive(true)}>
+          <FilterButton
+            onFilterChange={handleFilterChange}
+            initialFilters={filters}
+            isLoading={loading}
+          />
+        </FeedHeader>
         {error && (
           <div className="error-message">
             <p>{error}</p>
@@ -260,7 +253,6 @@ export default function HashtagPage() {
 
         {posts.length === 0 && !loading && !error && hashtagName && (
           <div className="empty-state">
-            <span className="empty-icon">#</span>
             <p>No posts found with #{hashtagName}</p>
           </div>
         )}
@@ -290,7 +282,7 @@ export default function HashtagPage() {
             )}
             {!hasMore && (
               <div className="end-message">
-                <span>✨</span>
+                <span>That is all</span>
                 <div className="end-spacer" aria-hidden="true" />
               </div>
             )}
@@ -304,43 +296,6 @@ export default function HashtagPage() {
         .feed-container {
           width: 100%;
           min-height: calc(100vh - var(--header-offset));
-        }
-
-        .hashtag-header {
-          display: flex;
-          align-items: center;
-          padding: 24px;
-          background: var(--bg-secondary);
-          border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-        }
-
-        .hashtag-header > :global(* + *) {
-          margin-left: 8px;
-        }
-
-        .hashtag-symbol {
-          font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
-          font-weight: 700;
-          font-size: 2rem;
-          background: var(--accent-cyan);
-          -webkit-background-clip: text;
-          -webkit-text-fill-color: transparent;
-          background-clip: text;
-        }
-
-        .hashtag-name {
-          font-size: 1.5rem;
-          font-weight: 600;
-          color: var(--text-primary);
-        }
-
-        .post-count {
-          font-size: 0.9rem;
-          color: var(--text-muted);
-          background: var(--bg-tertiary);
-          padding: 4px 12px;
-          border-radius: 12px;
-          margin-left: auto;
         }
 
         .error-message {
@@ -428,7 +383,7 @@ export default function HashtagPage() {
 
         .end-message {
           color: var(--text-muted);
-          font-size: 1.5rem;
+          font-size: 0.95rem;
           display: flex;
           flex-direction: column;
           align-items: center;

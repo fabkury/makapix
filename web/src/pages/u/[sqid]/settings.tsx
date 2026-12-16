@@ -1,3 +1,4 @@
+import { IconShield } from '../../../components/kit/icons';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/router';
 import Layout from '../../../components/Layout';
@@ -355,7 +356,7 @@ export default function ContentSettingsPage() {
     return (
       <Layout title="Access Denied">
         <div className="error-container">
-          <span className="error-icon">🔒</span>
+          <span className="error-icon"><IconShield size={40} /></span>
           <h1>{error}</h1>
         </div>
         <style jsx>{`
@@ -466,7 +467,7 @@ export default function ContentSettingsPage() {
           <section className="settings-card">
             <h2>Displayed on lists</h2>
             <p className="section-intro">
-              Every artwork has a 📺 list of the members whose screens displayed it.
+              Every artwork has a list of the members whose screens displayed it.
             </p>
 
             <div className="tag-list">
@@ -488,7 +489,7 @@ export default function ContentSettingsPage() {
                   <span className="tag-desc">
                     When your player or the Web Player shows an artwork, other
                     members can see you in that artwork&apos;s Displayed on list.
-                    Turning this off also hides the 👁️ views and 📺 impressions
+                    Turning this off also hides the views and impressions
                     you gave (▲) from your profile; you still see them yourself.
                   </span>
                 </span>

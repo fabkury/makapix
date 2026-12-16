@@ -1,3 +1,4 @@
+import { IconAlertCircle, IconCheckCircle, IconClock } from '../components/kit/icons';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
@@ -63,7 +64,7 @@ export default function VerifyEmailPage() {
         <div className="card">
           {status === 'loading' && (
             <>
-              <div className="icon loading">⏳</div>
+              <div className="icon loading"><IconClock size={40} /></div>
               <h2>Verifying Your Email</h2>
               <p className="message">Please wait while we verify your email address...</p>
             </>
@@ -71,7 +72,7 @@ export default function VerifyEmailPage() {
 
           {status === 'success' && (
             <>
-              <div className="icon success">✅</div>
+              <div className="icon success"><IconCheckCircle size={40} /></div>
               <h2>Email Verified!</h2>
               <p className="message">{message}</p>
               
@@ -100,7 +101,7 @@ export default function VerifyEmailPage() {
 
           {status === 'error' && (
             <>
-              <div className="icon error">❌</div>
+              <div className="icon error"><IconAlertCircle size={40} /></div>
               <h2>Verification Failed</h2>
               <p className="error-message">{message}</p>
               <p className="hint">

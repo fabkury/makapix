@@ -2,6 +2,7 @@
  * Gift page placeholder - future premium feature for gifting tokens/items to users.
  */
 
+import { IconStar } from '../../../components/kit/icons';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
 import Layout from '../../../components/Layout';
@@ -14,7 +15,7 @@ export default function GiftPage() {
     <Layout title="Send Gift" description="Send a gift to this user">
       <div className="gift-container">
         <div className="gift-content">
-          <div className="gift-icon">🎁</div>
+          <div className="gift-icon"><IconStar size={40} /></div>
           <h1>Gifting Coming Soon</h1>
           <p className="description">
             The ability to send gifts to your favorite artists is coming in a future update.

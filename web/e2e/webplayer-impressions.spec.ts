@@ -100,7 +100,7 @@ test('web player fires one impression per appearance, no 30s re-fire', async ({
   await stubApis(page, views);
 
   await page.goto('/recent');
-  await page.getByRole('button', { name: 'Open Web Player' }).click();
+  await page.getByRole('button', { name: 'Play all' }).click();
   // Wait for the artwork to display, ticking the fake clock as we poll —
   // image loading runs in real time but any UI transition timers are frozen
   // until the clock advances.
@@ -108,7 +108,7 @@ test('web player fires one impression per appearance, no 30s re-fire', async ({
     .poll(
       async () => {
         await page.clock.runFor(500);
-        return page.getByText('Rotation Piece').first().isVisible();
+        return page.getByText('Rotation Piece').last().isVisible();
       },
       { timeout: 20_000 },
     )

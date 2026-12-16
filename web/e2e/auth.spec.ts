@@ -18,9 +18,7 @@ test.describe('auth page', () => {
 
   test('has a register/signup toggle', async ({ page }) => {
     // There should be a way to switch to register mode
-    const toggle = page.getByText(/don.*t have an account/i)
-      .or(page.getByText(/sign up/i))
-      .or(page.getByText(/register/i));
+    const toggle = page.locator('.tabs').getByText('Join free');
     await expect(toggle.first()).toBeVisible();
   });
 

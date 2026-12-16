@@ -1,12 +1,9 @@
 import { useState, useRef, useEffect } from "react";
-import { IconFilter, IconX } from "./kit/icons";
+import { IconSliders, IconX } from "./kit/icons";
 import { Slider } from "./kit/Slider";
 import { Select } from "./kit/Select";
 import { FilterConfig } from "../hooks/useFilters";
 
-// Delta-based scroll tracking to sync with Layout.tsx header hide/show
-const SCROLL_DELTA = 256; // Trigger hide/show after scrolling this much
-const SHOW_AT_TOP = 64;   // Always show when near the top
 
 // Badge values for base and size
 const BADGE_VALUES = [8, 16, 32, 64, 128] as const;
@@ -20,7 +17,6 @@ interface FilterButtonProps {
 
 export function FilterButton({ onFilterChange, initialFilters = {}, isLoading = false }: FilterButtonProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [isHidden, setIsHidden] = useState(false);
   const [showLoadingMessage, setShowLoadingMessage] = useState(false);
   // Applied filters (what's actually being used for queries)
   const [appliedFilters, setAppliedFilters] = useState<FilterConfig>({
@@ -94,60 +90,6 @@ export function FilterButton({ onFilterChange, initialFilters = {}, isLoading = 
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [isOpen, draftFilters, appliedFilters]);
 
-  // Delta-based scroll tracking to sync with header hide/show
-  const scrollAnchorRef = useRef(0);
-  const lastScrollYRef = useRef(0);
-
-  useEffect(() => {
-    let rafId: number | null = null;
-
-    const onScroll = () => {
-      if (rafId !== null) return;
-      rafId = window.requestAnimationFrame(() => {
-        rafId = null;
-        const y = window.scrollY || 0;
-        const lastY = lastScrollYRef.current;
-        const scrollingDown = y > lastY;
-        const scrollingUp = y < lastY;
-
-        setIsHidden((prev) => {
-          // Always show when near the top
-          if (y <= SHOW_AT_TOP) {
-            scrollAnchorRef.current = y;
-            return false;
-          }
-
-          if (scrollingDown && !prev) {
-            const scrolledDown = y - scrollAnchorRef.current;
-            if (scrolledDown >= SCROLL_DELTA) {
-              scrollAnchorRef.current = y;
-              return true;
-            }
-          } else if (scrollingUp && prev) {
-            const scrolledUp = scrollAnchorRef.current - y;
-            if (scrolledUp >= SCROLL_DELTA) {
-              scrollAnchorRef.current = y;
-              return false;
-            }
-          } else if (scrollingDown && prev) {
-            scrollAnchorRef.current = y;
-          } else if (scrollingUp && !prev) {
-            scrollAnchorRef.current = y;
-          }
-
-          return prev;
-        });
-
-        lastScrollYRef.current = y;
-      });
-    };
-
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      if (rafId !== null) window.cancelAnimationFrame(rafId);
-    };
-  }, []);
 
 
   // Update draft filter (does not apply until menu closes)
@@ -260,15 +202,17 @@ export function FilterButton({ onFilterChange, initialFilters = {}, isLoading = 
 
   return (
     <>
-      <div className={`filter-container ${isHidden && !isOpen ? 'is-hidden' : ''}`}>
-        {/* Round Floating Button */}
+      <div className="filter-container">
         <button
           ref={buttonRef}
+          type="button"
           onClick={() => setIsOpen(!isOpen)}
-          className={`filter-toggle ${isOpen ? 'is-open' : ''}`}
+          className="mx-btn filter-toggle"
           aria-label="Toggle filters"
+          aria-expanded={isOpen}
         >
-          {isOpen ? <IconX size={24} /> : <IconFilter size={24} />}
+          {isOpen ? <IconX /> : <IconSliders />}
+          Filter
           {hasActiveFilters && !isOpen && <span className="filter-badge" />}
         </button>
 
@@ -406,51 +350,19 @@ export function FilterButton({ onFilterChange, initialFilters = {}, isLoading = 
 
       <style jsx>{`
         .filter-container {
-          position: fixed;
-          top: calc(var(--header-offset) + 16px);
-          right: 16px;
-          z-index: 200;
-          transition: transform 200ms ease-out, opacity 200ms ease-out;
-        }
-
-        .filter-container.is-hidden {
-          transform: translateY(calc(-100% - var(--header-height) - 32px));
-          opacity: 0;
-          pointer-events: none;
+          display: flex;
         }
 
         .filter-toggle {
-          width: 56px;
-          height: 56px;
-          border-radius: 50%;
-          background: var(--accent-cyan);
-          color: white;
-          border: none;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          cursor: pointer;
-          transition: all var(--transition-fast);
           position: relative;
-        }
-
-        .filter-toggle:hover {
-          transform: scale(1.05);
-        }
-
-        .filter-toggle.is-open {
-          background: var(--bg-tertiary);
-          box-shadow: none;
+          flex: 1;
         }
 
         .filter-badge {
-          position: absolute;
-          top: 8px;
-          right: 8px;
-          width: 10px;
-          height: 10px;
-          background: var(--accent-cyan);
+          width: 8px;
+          height: 8px;
           border-radius: 50%;
+          background: var(--accent-cyan);
         }
 
         .filter-menu {
@@ -460,7 +372,9 @@ export function FilterButton({ onFilterChange, initialFilters = {}, isLoading = 
           width: 320px;
           max-width: 80vw;
           max-height: 50vh;
+          z-index: 200;
           background: var(--bg-secondary);
+          border-radius: 0 0 0 var(--radius-lg);
           border-left: 1px solid rgba(255, 255, 255, 0.1);
           overflow: hidden;
           box-shadow: -4px 0 20px rgba(0, 0, 0, 0.3);
@@ -627,18 +541,7 @@ export function FilterButton({ onFilterChange, initialFilters = {}, isLoading = 
           cursor: not-allowed;
         }
 
-        /* Mobile responsive */
         @media (max-width: 640px) {
-          .filter-container {
-            top: calc(var(--header-offset) + 8px);
-            right: 8px;
-          }
-
-          .filter-toggle {
-            width: 48px;
-            height: 48px;
-          }
-
           .filter-menu {
             width: 100%;
             max-width: 80vw;

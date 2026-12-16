@@ -5,7 +5,7 @@ import Layout from '../../components/Layout';
 import CardGrid from '../../components/CardGrid';
 import PlayerBar from '../../components/PlayerBarDynamic';
 import { FilterButton } from '../../components/FilterButton';
-import { WPButton } from '../../components/WPButton';
+import { IconAlertTriangle, IconBolt, IconBubble, IconCheckCircle, IconChevronDown, IconChevronRight, IconImage, IconLogOut, IconPencil, IconPlay, IconTv } from '../../components/kit/icons';
 import { WebPlayer } from '../../components/WebPlayerDynamic';
 import { authenticatedFetch, authenticatedRequestJson, authenticatedPostJson, clearTokens, logout } from '../../lib/api';
 import { usePlayerBarOptional } from '../../contexts/PlayerBarContext';
@@ -633,7 +633,6 @@ export default function UserProfilePage() {
     return (
       <Layout title="Not Found">
         <div className="error-container">
-          <span className="error-icon">😢</span>
           <h1>{error || 'User not found'}</h1>
           <Link href="/" className="back-link">← Back to Home</Link>
         </div>
@@ -667,12 +666,18 @@ export default function UserProfilePage() {
 
   return (
     <Layout title={user.handle} description={user.bio || `${user.handle}'s profile on Makapix Club`}>
-      <FilterButton
-        onFilterChange={handleFilterChange}
-        initialFilters={filters}
-        isLoading={loading}
-      />
-      {user && <WPButton onClick={() => setWpActive(true)} />}
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, padding: '12px 16px 0' }}>
+        {user && (
+          <button type="button" className="mx-btn" onClick={() => setWpActive(true)}>
+            <IconPlay /> Play all
+          </button>
+        )}
+        <FilterButton
+          onFilterChange={handleFilterChange}
+          initialFilters={filters}
+          isLoading={loading}
+        />
+      </div>
       {user && (
         <WebPlayer
           isActive={wpActive}
@@ -816,24 +821,24 @@ export default function UserProfilePage() {
               {!isEditing && isOwnProfile && (
                 <div className="profile-actions">
                   <Link href="/blog/write" className="write-blog-btn">
-                    ✍️ Write Blog
+                    <IconPencil /> Write Blog
                   </Link>
                   <Link href={`/u/${user.public_sqid}/player`} className="players-btn">
-                    📺 Players
+                    <IconTv /> Players
                   </Link>
                   <button 
                     className="edit-profile-btn"
                     onClick={handleEditClick}
                     aria-label="Edit profile"
                   >
-                    ✏️
+                    <IconPencil />
                   </button>
                   <button 
                     className="logout-btn"
                     onClick={handleLogout}
                     aria-label="Log out"
                   >
-                    🚪
+                    <IconLogOut />
                   </button>
                 </div>
               )}
@@ -847,7 +852,7 @@ export default function UserProfilePage() {
                       aria-label="Edit profile"
                       title="Edit profile"
                     >
-                      ✏️
+                      <IconPencil />
                     </button>
                   )}
                 </div>
@@ -880,7 +885,7 @@ export default function UserProfilePage() {
                     aria-label="Distrust user"
                     title="Distrust"
                   >
-                    ⚠️
+                    <IconAlertTriangle />
                   </button>
                 ) : (
                   <button 
@@ -899,7 +904,7 @@ export default function UserProfilePage() {
                     aria-label="Unban user"
                     title="Unban"
                   >
-                    ✅
+                    <IconCheckCircle />
                   </button>
                 ) : (
                   <button 
@@ -927,7 +932,7 @@ export default function UserProfilePage() {
                   onClick={() => setIsBlogPostsCollapsed(!isBlogPostsCollapsed)}
                   aria-label={isBlogPostsCollapsed ? 'Expand blog posts' : 'Collapse blog posts'}
                 >
-                  {isBlogPostsCollapsed ? '▶' : '▼'}
+                  {isBlogPostsCollapsed ? <IconChevronRight /> : <IconChevronDown />}
                 </button>
               </div>
               {!isBlogPostsCollapsed && (
@@ -946,9 +951,9 @@ export default function UserProfilePage() {
                             {new Date(displayDate).toLocaleDateString()}
                           </span>
                           <span className="meta-separator">•</span>
-                          <span className="blog-post-item-reactions">⚡ {reactionCount}</span>
+                          <span className="blog-post-item-reactions"><IconBolt /> {reactionCount}</span>
                           <span className="meta-separator">•</span>
-                          <span className="blog-post-item-comments">💬 {commentCount}</span>
+                          <span className="blog-post-item-comments"><IconBubble /> {commentCount}</span>
                         </div>
                       </Link>
                     );
@@ -969,7 +974,7 @@ export default function UserProfilePage() {
 
           {posts.length === 0 && !postsLoading && (
             <div className="empty-state">
-              <span className="empty-icon">🎨</span>
+              <span className="empty-icon"><IconImage size={40} /></span>
               <p>No artworks yet</p>
             </div>
           )}

@@ -7,6 +7,30 @@ import SPOReactionUsersOverlay from "../../components/SPOReactionUsersOverlay";
 import SPOImpressionUsersOverlay from "../../components/SPOImpressionUsersOverlay";
 import StatsPanel from "../../components/StatsPanel";
 import PlayerBar from "../../components/PlayerBarDynamic";
+import ArtStage from "../../components/ArtStage";
+import FollowArtist from "../../components/profile/FollowArtist";
+import MoreByArtist from "../../components/MoreByArtist";
+import SiteFooter from "../../components/SiteFooter";
+import {
+  IconBolt,
+  IconBubble,
+  IconChart,
+  IconCheck,
+  IconChevronDown,
+  IconChevronLeft,
+  IconChevronRight,
+  IconEye,
+  IconFlag,
+  IconLink,
+  IconMoreVertical,
+  IconPencil,
+  IconRemix,
+  IconShield,
+  IconStar,
+  IconTrash,
+  IconTv,
+  IconX,
+} from "../../components/kit/icons";
 import {
   authenticatedFetch,
   authenticatedRequestJson,
@@ -96,6 +120,7 @@ interface Post {
     handle: string;
     display_name: string;
     public_sqid: string;
+    user_key?: string;
     avatar_url?: string | null;
   };
 }
@@ -594,7 +619,7 @@ export default function PostPage() {
 
   // Swipe handlers
   const handleSwipeLeft = async () => {
-    if (!navContext || !isMobile) return;
+    if (!navContext) return;
 
     const nextIndex = navContext.currentIndex + 1;
 
@@ -619,7 +644,7 @@ export default function PostPage() {
   };
 
   const handleSwipeRight = async () => {
-    if (!navContext || !isMobile) return;
+    if (!navContext) return;
 
     const prevIndex = navContext.currentIndex - 1;
 
@@ -642,6 +667,30 @@ export default function PostPage() {
     },
     isMobile && !!navContext,
   );
+
+  // Arrow keys step through the grid this page was opened from
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || isEditing || isEditingModTags) return;
+      if ((e.target as HTMLElement).closest?.("input, textarea, select, [role=dialog]")) return;
+      if (e.key === "ArrowRight") void handleSwipeLeft();
+      if (e.key === "ArrowLeft") void handleSwipeRight();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
+
+  const [linkCopied, setLinkCopied] = useState(false);
+  const handleCopyLink = async () => {
+    if (!post) return;
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/p/${post.public_sqid}`);
+      setLinkCopied(true);
+      window.setTimeout(() => setLinkCopied(false), 2000);
+    } catch {
+      // The address bar still has it
+    }
+  };
 
   // Reset image error when post changes
   useEffect(() => {
@@ -1384,7 +1433,7 @@ export default function PostPage() {
     }
 
     const confirmed = confirm(
-      "⚠️ PERMANENT DELETE ⚠️\n\n" +
+      "PERMANENT DELETE\n\n" +
         "This will permanently delete this artwork and cannot be undone.\n\n" +
         "Are you absolutely sure you want to proceed?",
     );
@@ -1462,10 +1511,9 @@ export default function PostPage() {
     return (
       <Layout title="Not Found">
         <div className="error-container">
-          <span className="error-icon">😢</span>
           <h1>{error || "Post not found"}</h1>
           <Link href="/" className="back-link">
-            ← Back to Home
+            Back to the Club
           </Link>
         </div>
         <style jsx>{`
@@ -1499,24 +1547,96 @@ export default function PostPage() {
   return (
     <Layout title={post.title} description={post.description || post.title}>
       <div className="post-page">
-        <div className="post-container">
-          {!imageError ? (
-            <img
-              src={ensureCompatibleArtUrl(post.art_url, post.frame_count)}
-              alt={post.title}
-              className="artwork-image pixel-art"
-              onError={() => {
-                setImageError(true);
-              }}
-            />
+        <div className="stage-box">
+          {imageError ? (
+            <div className="image-error-message">Image not available</div>
           ) : (
-            <div className="image-error-message">
-              <span className="error-icon">🖼️</span>
-              <p>Image not available</p>
+            <ArtStage
+              art={post}
+              maxHeight={(h) => Math.max(h - 200, 384)}
+              onError={() => setImageError(true)}
+            />
+          )}
+          {navContext && navContext.currentIndex > 0 && (
+            <button
+              type="button"
+              className="mx-btn step previous"
+              onClick={() => void handleSwipeRight()}
+              aria-label="Previous artwork"
+            >
+              <IconChevronLeft size={28} />
+            </button>
+          )}
+          {navContext &&
+            (navContext.currentIndex < navContext.posts.length - 1 ||
+              navContext.cursor) && (
+              <button
+                type="button"
+                className="mx-btn step next"
+                onClick={() => void handleSwipeLeft()}
+                aria-label="Next artwork"
+              >
+                <IconChevronRight size={28} />
+              </button>
+            )}
+        </div>
+
+        <dl className="post-tech-info">
+          <div>
+            <dt>canvas</dt>
+            <dd>
+              {post.width} × {post.height}
+            </dd>
+          </div>
+          <div>
+            <dt>{(post.frame_count ?? 1) === 1 ? "frame" : "frames"}</dt>
+            <dd
+              className={
+                (post.frame_count ?? 1) > 256 ? "frame-count-warn" : undefined
+              }
+            >
+              {post.frame_count ?? 1}
+            </dd>
+          </div>
+          {post.total_duration_ms != null && (
+            <div>
+              <dt>loop</dt>
+              <dd>{formatDurationSeconds(post.total_duration_ms)}</dd>
             </div>
           )}
+          {post.unique_colors != null && (
+            <div>
+              <dt>colors / frame</dt>
+              <dd>≤ {post.unique_colors}</dd>
+            </div>
+          )}
+          <div>
+            <dt>
+              {(
+                post.files?.find((f) => f.is_native)?.format || "png"
+              ).toUpperCase()}{" "}
+              file
+            </dt>
+            <dd>
+              {formatFileSizeCompact(
+                post.files?.find((f) => f.is_native)?.file_bytes || 0,
+              )}
+            </dd>
+          </div>
+          <div>
+            <dt>posted</dt>
+            <dd>{formatDateTime(post.created_at)}</dd>
+          </div>
+          {wasArtworkReplaced(post) && post.artwork_modified_at && (
+            <div>
+              <dt>updated</dt>
+              <dd>{formatDateTime(post.artwork_modified_at)}</dd>
+            </div>
+          )}
+        </dl>
 
-          <div className="post-info">
+        <div className="post-container">
+          <div className="post-main">
             {isOwner && isEditing ? (
               <div className="edit-field">
                 <label htmlFor="edit-title">Title</label>
@@ -1534,44 +1654,6 @@ export default function PostPage() {
             ) : (
               <h1 className="post-title">{post.title}</h1>
             )}
-
-            <div className="post-tech-info">
-              {formatDateTime(post.created_at)}
-              {wasArtworkReplaced(post) && post.artwork_modified_at && (
-                <>
-                  <span className="tech-separator">•</span>
-                  Updated {formatDateTime(post.artwork_modified_at)}
-                </>
-              )}
-              <span className="tech-separator">•</span>
-              <span
-                className={
-                  (post.frame_count ?? 1) > 256 ? "frame-count-warn" : undefined
-                }
-              >
-                {post.frame_count ?? 1}
-              </span>
-              ×({post.width}×{post.height})
-              {post.total_duration_ms != null && (
-                <>
-                  <span className="tech-separator">•</span>
-                  {formatDurationSeconds(post.total_duration_ms)}
-                </>
-              )}
-              {post.unique_colors != null && (
-                <>
-                  <span className="tech-separator">•</span>
-                  {`≤ ${post.unique_colors} colors / frame`}
-                </>
-              )}
-              <span className="tech-separator">•</span>
-              {formatFileSizeCompact(
-                post.files?.find((f) => f.is_native)?.file_bytes || 0,
-              )}{" "}
-              {(
-                post.files?.find((f) => f.is_native)?.format || "png"
-              ).toUpperCase()}
-            </div>
 
             <div className="post-info-header">
               {post.owner ? (
@@ -1609,6 +1691,10 @@ export default function PostPage() {
                 <span className="post-info-author" />
               )}
 
+              {post.owner?.public_sqid && currentUser && !isOwner && (
+                <FollowArtist sqid={post.owner.public_sqid} apiBaseUrl={API_BASE_URL} />
+              )}
+
               <div className="post-info-stats">
                 <button
                   type="button"
@@ -1617,7 +1703,7 @@ export default function PostPage() {
                   title="See who reacted"
                   aria-label="See who reacted"
                 >
-                  <span className="stat-icon">⚡</span>
+                  <IconBolt />
                   <span className="stat-count">
                     {widgetData
                       ? Object.values(widgetData.reactions.totals).reduce(
@@ -1628,13 +1714,13 @@ export default function PostPage() {
                   </span>
                 </button>
                 <div className="stat-item">
-                  <span className="stat-icon">💬</span>
+                  <IconBubble />
                   <span className="stat-count">
                     {widgetData?.comments.length ?? 0}
                   </span>
                 </div>
                 <div className="stat-item" title="Views">
-                  <span className="stat-icon">👁</span>
+                  <IconEye />
                   <span className="stat-count">
                     {widgetData?.views_count ?? 0}
                   </span>
@@ -1646,19 +1732,10 @@ export default function PostPage() {
                   title="See where this was displayed"
                   aria-label="See where this was displayed"
                 >
-                  <span className="stat-icon">📺</span>
+                  <IconTv />
                   <span className="stat-count">
                     {widgetData?.impressions_count ?? 0}
                   </span>
-                </button>
-                <button
-                  ref={moreButtonRef}
-                  type="button"
-                  className="more-button"
-                  onClick={handleMoreMenuToggle}
-                  aria-label="More options"
-                >
-                  &#8942;
                 </button>
               </div>
             </div>
@@ -1675,7 +1752,7 @@ export default function PostPage() {
                   <Link
                     key={tag}
                     href={`/hashtags/${encodeURIComponent(tag)}`}
-                    className="hashtag"
+                    className="hashtag mx-pill"
                   >
                     #{tag}
                     {/* Mod-owned marker, visible to moderators and the artist only (D2) */}
@@ -1686,34 +1763,13 @@ export default function PostPage() {
                           title="Added by moderators"
                         >
                           {" "}
-                          🛡️
+                          <IconShield size={13} />
                         </span>
                       )}
                   </Link>
                 ))}
               </div>
             )}
-
-            {/* License badge */}
-            <div className="license-section">
-              {post.license ? (
-                <a
-                  href={post.license.canonical_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="license-link"
-                  title={post.license.title}
-                >
-                  <img
-                    src={post.license.badge_path}
-                    alt={post.license.identifier}
-                    className="license-badge"
-                  />
-                </a>
-              ) : (
-                <span className="license-text">All rights reserved</span>
-              )}
-            </div>
 
             {/* Lineage (docs/artwork-provenance/): the Remix badge is public;
                 tapping a pill opens the login-gated parents/children lists */}
@@ -1726,7 +1782,7 @@ export default function PostPage() {
                     onClick={() => openLineagePanel("parents")}
                     title="This artwork is a remix — view its sources"
                   >
-                    ↻ Remix of {post.parent_count}{" "}
+                    <IconRemix size={14} /> Remix of {post.parent_count}{" "}
                     {post.parent_count === 1 ? "artwork" : "artworks"}
                   </button>
                 )}
@@ -1737,7 +1793,7 @@ export default function PostPage() {
                     onClick={() => openLineagePanel("children")}
                     title="View remixes of this artwork"
                   >
-                    🎨 {post.child_count}{" "}
+                    <IconRemix size={14} /> {post.child_count}{" "}
                     {post.child_count === 1 ? "remix" : "remixes"}
                   </button>
                 )}
@@ -1775,8 +1831,8 @@ export default function PostPage() {
                         ) : (
                           <span className="lineage-muted">
                             {slot.state === "deleted"
-                              ? "🪦 Deleted artwork"
-                              : "🔒 Unavailable artwork"}
+                              ? "Deleted artwork"
+                              : "Unavailable artwork"}
                           </span>
                         )}
                       </div>
@@ -1888,7 +1944,7 @@ export default function PostPage() {
                     <div className="mod-tags-readonly">
                       {(post.mod_hashtags ?? []).map((tag) => (
                         <span key={tag} className="mod-tag-chip">
-                          🛡️ #{tag}
+                          <IconShield size={13} /> #{tag}
                         </span>
                       ))}
                       <span className="field-hint">
@@ -1923,7 +1979,7 @@ export default function PostPage() {
                     className="action-button save"
                     disabled={isSaving}
                   >
-                    {isSaving ? "Saving..." : "💾 Save Changes"}
+                    {isSaving ? "Saving..." : "Save changes"}
                   </button>
                   <button
                     onClick={handleCancelEdit}
@@ -1987,7 +2043,7 @@ export default function PostPage() {
                     className="action-button save"
                     disabled={isSavingModTags}
                   >
-                    {isSavingModTags ? "Saving..." : "🛡️ Save Mod Hashtags"}
+                    {isSavingModTags ? "Saving..." : "Save mod hashtags"}
                   </button>
                   <button
                     onClick={() => {
@@ -2003,8 +2059,6 @@ export default function PostPage() {
               </div>
             )}
 
-            {/* Reactions and comments: part of the same panel, set off by a
-                hairline only */}
             <div className="post-discussion">
               <CommentsAndReactions
                 contentType="artwork"
@@ -2017,8 +2071,49 @@ export default function PostPage() {
               />
             </div>
           </div>
+
+          <aside className="post-side">
+            <div className="post-actions">
+              <button type="button" className="mx-btn" onClick={() => void handleCopyLink()}>
+                <IconLink /> {linkCopied ? "Link copied" : "Copy link"}
+              </button>
+              <button type="button" className="mx-btn" onClick={handleMoreMenuToggle} ref={moreButtonRef} aria-label="More options">
+                <IconMoreVertical /> More
+              </button>
+            </div>
+            <div>
+              <h2 className="side-title">License</h2>
+              {post.license ? (
+                <a
+                  href={post.license.canonical_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="license-link"
+                  title={post.license.title}
+                >
+                  <img
+                    src={post.license.badge_path}
+                    alt={post.license.identifier}
+                    className="license-badge"
+                  />
+                </a>
+              ) : (
+                <span className="license-text">All rights reserved</span>
+              )}
+            </div>
+          </aside>
         </div>
+
+        {post.owner && (
+          <MoreByArtist
+            key={post.owner.public_sqid}
+            artist={post.owner}
+            exceptId={post.id}
+            apiBaseUrl={API_BASE_URL}
+          />
+        )}
       </div>
+      <SiteFooter />
 
       <BannerDialog
         open={showBannerDialog}
@@ -2078,7 +2173,7 @@ export default function PostPage() {
               >
                 <span>Share</span>
                 <span className="submenu-arrow">
-                  {activeSubMenu === "share" ? "▼" : "▶"}
+                  {activeSubMenu === "share" ? <IconChevronDown size={14} /> : <IconChevronRight size={14} />}
                 </span>
               </button>
               {activeSubMenu === "share" && (
@@ -2108,7 +2203,7 @@ export default function PostPage() {
               >
                 <span>Download</span>
                 <span className="submenu-arrow">
-                  {activeSubMenu === "download" ? "▼" : "▶"}
+                  {activeSubMenu === "download" ? <IconChevronDown size={14} /> : <IconChevronRight size={14} />}
                 </span>
               </button>
               {activeSubMenu === "download" && (
@@ -2136,7 +2231,7 @@ export default function PostPage() {
                     >
                       <span>Alternative format</span>
                       <span className="submenu-arrow">
-                        {showFormatSubPanel ? "▼" : "▶"}
+                        {showFormatSubPanel ? <IconChevronDown size={14} /> : <IconChevronRight size={14} />}
                       </span>
                     </button>
                     {showFormatSubPanel &&
@@ -2185,11 +2280,11 @@ export default function PostPage() {
                     handleEditClick();
                   }}
                 >
-                  ✏️ Edit details
+                  <IconPencil /> Edit details
                 </button>
                 {mkpxEnabled && (
                   <button className="menu-item" onClick={handleAttachMkpxClick}>
-                    📎{" "}
+                    <IconLink />{" "}
                     {post.has_mkpx
                       ? "Replace layers file…"
                       : "Attach layers file…"}
@@ -2200,7 +2295,7 @@ export default function PostPage() {
                     className="menu-item"
                     onClick={() => void handleDetachMkpx()}
                   >
-                    📎 Remove layers file
+                    <IconLink /> Remove layers file
                   </button>
                 )}
                 <button
@@ -2210,7 +2305,7 @@ export default function PostPage() {
                     setShowStats(true);
                   }}
                 >
-                  📈 Statistics
+                  <IconChart /> Statistics
                 </button>
                 <button
                   className="menu-item"
@@ -2219,7 +2314,7 @@ export default function PostPage() {
                     void handleHide();
                   }}
                 >
-                  {post.hidden_by_user ? "👁️ Unhide" : "🙈 Hide"}
+                  <IconEye /> {post.hidden_by_user ? "Unhide" : "Hide"}
                 </button>
                 <button
                   className="menu-item danger"
@@ -2228,7 +2323,7 @@ export default function PostPage() {
                     void handleDelete();
                   }}
                 >
-                  🗑️ Delete
+                  <IconTrash /> Delete
                 </button>
               </>
             )}
@@ -2245,7 +2340,7 @@ export default function PostPage() {
                       setShowStats(true);
                     }}
                   >
-                    📈 Statistics
+                    <IconChart /> Statistics
                   </button>
                 )}
                 <button
@@ -2255,7 +2350,7 @@ export default function PostPage() {
                     void handleModHide();
                   }}
                 >
-                  {post.hidden_by_mod ? "👁️ Unhide (Mod)" : "🙈 Hide (Mod)"}
+                  <IconEye /> {post.hidden_by_mod ? "Unhide (Mod)" : "Hide (Mod)"}
                 </button>
                 <button
                   className="menu-item"
@@ -2264,7 +2359,7 @@ export default function PostPage() {
                     void handlePromote();
                   }}
                 >
-                  {post.promoted ? "⬇️ Demote" : "⭐ Promote"}
+                  <IconStar /> {post.promoted ? "Demote" : "Promote"}
                 </button>
                 <button
                   className="menu-item"
@@ -2273,7 +2368,7 @@ export default function PostPage() {
                     handleEditModTagsClick();
                   }}
                 >
-                  🛡️ Edit mod hashtags
+                  <IconShield /> Edit mod hashtags
                 </button>
                 {!post.public_visibility && (
                   <button
@@ -2283,7 +2378,7 @@ export default function PostPage() {
                       void handleApprovePublicVisibility();
                     }}
                   >
-                    ✅ Approve public visibility
+                    <IconCheck /> Approve public visibility
                   </button>
                 )}
                 {!post.public_visibility && !post.public_declined && (
@@ -2294,7 +2389,7 @@ export default function PostPage() {
                       void handleDeclinePublicVisibility();
                     }}
                   >
-                    🚫 Decline public visibility
+                    <IconX /> Decline public visibility
                   </button>
                 )}
                 {(post.hidden_by_mod || post.hidden_by_user) && (
@@ -2305,7 +2400,7 @@ export default function PostPage() {
                       void handlePermanentDelete();
                     }}
                   >
-                    🗑️ Delete permanently
+                    <IconTrash /> Delete permanently
                   </button>
                 )}
               </>
@@ -2322,7 +2417,7 @@ export default function PostPage() {
                     setShowReportDialog(true);
                   }}
                 >
-                  🚩 Report
+                  <IconFlag /> Report
                 </button>
               </>
             )}
@@ -2370,87 +2465,112 @@ export default function PostPage() {
       />
 
       <style jsx>{`
-        .post-page {
-          padding: 24px;
+        .stage-box {
+          position: relative;
+          background: #000;
         }
-
-        /* Clamp both the artwork and the content below it to 512 CSS pixels max */
-        .post-container {
-          width: 100%;
-          max-width: 512px;
-          margin: 0 auto;
-          box-sizing: border-box;
+        .stage-box :global(.step) {
+          position: absolute;
+          top: 50%;
+          width: 52px;
+          height: 52px;
+          margin-top: -26px;
+          padding: 0;
+          border-radius: 50%;
         }
-
-        .artwork-image {
-          display: block;
-          width: 100%;
-          height: auto;
-          margin-bottom: 24px;
-          image-rendering: -webkit-optimize-contrast !important;
-          image-rendering: -moz-crisp-edges !important;
-          image-rendering: crisp-edges !important;
-          image-rendering: pixelated !important;
-          -ms-interpolation-mode: nearest-neighbor !important;
+        .stage-box :global(.step.previous) {
+          left: 16px;
         }
-
+        .stage-box :global(.step.next) {
+          right: 16px;
+        }
         .image-error-message {
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          padding: 3rem 2rem;
-          margin-bottom: 24px;
-          background: var(--bg-secondary);
-          border-radius: 12px;
+          padding: 96px 24px;
           color: var(--text-secondary);
           text-align: center;
         }
 
-        .image-error-message .error-icon {
-          font-size: 3rem;
-          margin-bottom: 1rem;
-          opacity: 0.5;
+        .post-tech-info {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: center;
+          padding: 0 8px;
+          border-bottom: 1px solid #2c2e3a;
+          font-variant-numeric: tabular-nums;
         }
-
-        .image-error-message p {
+        .post-tech-info div {
+          display: flex;
+          flex-direction: column-reverse;
+          padding: 11px 18px;
+          line-height: 1.35;
+        }
+        .post-tech-info dt {
+          color: var(--text-muted);
+          font-size: 13px;
+        }
+        .post-tech-info dd {
           margin: 0;
-          font-size: 1rem;
+          font-size: 15px;
+          font-weight: 700;
+          white-space: nowrap;
         }
 
-        .post-info {
-          background: var(--bg-secondary);
-          border-radius: 12px;
-          padding: 24px;
-          margin-bottom: 24px;
+        .post-container {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) 280px;
+          gap: 32px 64px;
+          max-width: 1104px;
+          margin: 0 auto;
+          padding: 34px var(--page-pad) 56px;
+        }
+        .post-side {
+          display: flex;
+          flex-direction: column;
+          gap: 26px;
+        }
+        .post-actions {
+          display: grid;
+          gap: 8px;
+        }
+        .post-actions :global(.mx-btn) {
+          justify-content: flex-start;
+        }
+        .side-title {
+          margin-bottom: 10px;
+          color: var(--text-secondary);
+          font-family: inherit;
+          font-stretch: 100%;
+          font-size: 15px;
+          font-weight: 700;
+          letter-spacing: 0;
         }
 
         .post-title {
-          font-size: 1.75rem;
-          font-weight: 700;
+          margin-bottom: 18px;
+          font-size: clamp(28px, 3.6vw, 46px);
           color: var(--text-primary);
-          margin-bottom: 12px;
+          overflow-wrap: anywhere;
         }
 
         .post-info-header {
           display: flex;
+          flex-wrap: wrap;
           align-items: center;
-          justify-content: space-between;
-          gap: 12px;
-          margin-bottom: 16px;
+          gap: 12px 18px;
+          margin-bottom: 20px;
         }
 
-        .post-info-author {
+        .post-info-header :global(.post-info-author) {
           display: flex;
           align-items: center;
-          gap: 8px;
+          gap: 10px;
           color: var(--text-primary);
           min-width: 0;
           flex-shrink: 1;
         }
 
-        .post-info-author:hover .post-info-handle {
-          color: var(--accent-cyan);
+        .post-info-header :global(.post-info-author:hover) .post-info-handle {
+          text-decoration: underline;
         }
 
         .post-info-avatar {
@@ -2471,9 +2591,9 @@ export default function PostPage() {
         }
 
         .post-info-handle {
-          font-size: 0.95rem;
-          font-weight: 500;
-          color: var(--accent-cyan);
+          font-size: 1rem;
+          font-weight: 600;
+          color: var(--text-primary);
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
@@ -2483,21 +2603,24 @@ export default function PostPage() {
         .post-info-stats {
           display: flex;
           align-items: center;
-          gap: 12px;
+          gap: 14px;
           flex-shrink: 0;
-          color: var(--text-secondary);
+          margin-left: auto;
+          color: var(--text-primary);
+          font-weight: 600;
         }
 
         .stat-item {
           display: inline-flex;
           align-items: center;
-          gap: 4px;
-          font-size: 0.9rem;
+          gap: 6px;
+          font-size: 0.95rem;
           background: transparent;
           border: none;
           color: inherit;
           padding: 4px 2px;
           font-family: inherit;
+          font-weight: 600;
         }
 
         .stat-reactions {
@@ -2510,43 +2633,14 @@ export default function PostPage() {
           background: rgba(255, 255, 255, 0.08);
         }
 
-        .stat-icon {
-          font-size: 1rem;
-          line-height: 1;
-        }
 
         .stat-count {
           font-variant-numeric: tabular-nums;
         }
 
-        .more-button {
-          background: transparent;
-          border: none;
-          color: var(--text-primary);
-          font-size: 1.25rem;
-          line-height: 1;
-          cursor: pointer;
-          padding: 4px 6px;
-          border-radius: 4px;
-          transition: background var(--transition-fast);
-        }
 
-        .more-button:hover {
-          background: rgba(255, 255, 255, 0.08);
-        }
 
-        .post-tech-info {
-          font-size: 0.8rem;
-          color: var(--text-muted);
-          margin-bottom: 16px;
-          font-variant-numeric: tabular-nums;
-          text-align: center;
-        }
 
-        .tech-separator {
-          margin: 0 8px;
-          opacity: 0.5;
-        }
 
         .frame-count-warn {
           color: #ff8080;
@@ -2576,19 +2670,6 @@ export default function PostPage() {
           margin: 4px;
         }
 
-        .hashtag {
-          background: linear-gradient(
-            135deg,
-            rgba(0, 212, 255, 0.2),
-            rgba(0, 212, 255, 0.2)
-          );
-          color: var(--accent-cyan);
-          padding: 6px 14px;
-          border-radius: 20px;
-          font-size: 0.85rem;
-          font-weight: 500;
-          transition: all var(--transition-fast);
-        }
 
         .mod-tag-marker {
           font-size: 0.75rem;
@@ -2626,19 +2707,7 @@ export default function PostPage() {
           border-color: var(--accent-cyan);
         }
 
-        .hashtag:hover {
-          background: linear-gradient(
-            135deg,
-            rgba(0, 212, 255, 0.4),
-            rgba(0, 212, 255, 0.4)
-          );
-        }
 
-        .license-section {
-          margin-top: 16px;
-          padding-top: 16px;
-          border-top: 1px solid rgba(255, 255, 255, 0.05);
-        }
 
         .license-link {
           display: inline-block;
@@ -2672,8 +2741,8 @@ export default function PostPage() {
           font-size: 0.8rem;
           padding: 4px 12px;
           border-radius: 12px;
-          border: 1px solid rgba(168, 85, 247, 0.35);
-          background: rgba(168, 85, 247, 0.12);
+          border: 1px solid #2c2e3a;
+          background: transparent;
           color: var(--text-secondary, #cbd5e1);
           cursor: pointer;
           transition: all var(--transition-fast);
@@ -2681,7 +2750,7 @@ export default function PostPage() {
 
         .lineage-pill:hover,
         .lineage-pill.active {
-          background: rgba(168, 85, 247, 0.25);
+          background: var(--bg-tertiary);
           color: #fff;
         }
 
@@ -2915,20 +2984,26 @@ export default function PostPage() {
           border-top: 1px solid rgba(255, 255, 255, 0.05);
         }
 
-        @media (max-width: 640px) {
-          .post-page {
-            padding: 16px;
-          }
-        }
 
-        /* Below the .post-container max-width, pull the PBS out to the
-           viewport edges and square its corners (reactions and comments are
-           inside it). The artwork above intentionally keeps its side padding. */
-        @media (max-width: 512px) {
-          .post-info {
-            margin-left: -16px;
-            margin-right: -16px;
-            border-radius: 0;
+        @media (max-width: 820px) {
+          .post-container {
+            grid-template-columns: minmax(0, 1fr);
+            padding-top: 22px;
+          }
+          .post-tech-info {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+          }
+          .post-tech-info div {
+            padding: 9px 8px;
+          }
+          .post-tech-info dd {
+            font-size: 14px;
+            white-space: normal;
+          }
+          /* Swiping does this there */
+          .stage-box :global(.step) {
+            display: none;
           }
         }
       `}</style>
@@ -2941,9 +3016,9 @@ export default function PostPage() {
 
         .more-menu {
           position: fixed;
-          background: #1a1a24;
-          border: 1px solid rgba(255, 255, 255, 0.15);
-          border-radius: 8px;
+          background: #08090c;
+          border: 2px solid #2c2e3a;
+          border-radius: 14px;
           box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
           min-width: 200px;
           padding: 4px 0;

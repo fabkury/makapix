@@ -1,3 +1,4 @@
+import { IconAlertTriangle } from './kit/icons';
 import { useState } from 'react';
 import { registerPlayer, Player } from '../lib/api';
 
@@ -105,7 +106,7 @@ export default function RegisterPlayerModal({
 
           {error && (
             <div className="error-message">
-              <span className="error-icon">⚠</span>
+              <span className="error-icon"><IconAlertTriangle size={40} /></span>
               <span>{error}</span>
             </div>
           )}

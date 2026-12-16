@@ -4,7 +4,7 @@ import { useRouter } from 'next/router';
 import Layout from '../components/Layout';
 import CardGrid from '../components/CardGrid';
 import PlayerBar from '../components/PlayerBarDynamic';
-import { WPButton } from '../components/WPButton';
+import FeedHeader from '../components/FeedHeader';
 import { WebPlayer } from '../components/WebPlayerDynamic';
 import { authenticatedFetch, clearTokens } from '../lib/api';
 import { usePlayerBarOptional } from '../contexts/PlayerBarContext';
@@ -192,7 +192,6 @@ export default function RecommendedPage() {
         label="Recommended changed"
         onRefresh={() => loadPosts()}
       />
-      <WPButton onClick={() => setWpActive(true)} noFilter />
       <WebPlayer
         isActive={wpActive}
         onClose={() => setWpActive(false)}
@@ -201,6 +200,7 @@ export default function RecommendedPage() {
         channelName="Promoted Artworks"
       />
       <div className="feed-container">
+        <FeedHeader title="Recommended" icon="recommended" onPlay={() => setWpActive(true)} />
         {error && (
           <div className="error-message">
             <p>{error}</p>
@@ -212,7 +212,6 @@ export default function RecommendedPage() {
 
         {posts.length === 0 && !loading && !error && (
           <div className="empty-state">
-            <span className="empty-icon">⭐</span>
             <p>No recommended posts yet. Check back later!</p>
           </div>
         )}
@@ -235,7 +234,7 @@ export default function RecommendedPage() {
             )}
             {!hasMore && (
               <div className="end-message">
-                <span>✨</span>
+                <span>That is all</span>
                 <div className="end-spacer" aria-hidden="true" />
               </div>
             )}
@@ -319,7 +318,7 @@ export default function RecommendedPage() {
 
         .end-message {
           color: var(--text-muted);
-          font-size: 1.5rem;
+          font-size: 0.95rem;
           display: flex;
           flex-direction: column;
           align-items: center;

@@ -4,7 +4,7 @@ export default function Document() {
   return (
     <Html
       lang="en"
-      style={{ backgroundColor: '#000000' }}
+      style={{ backgroundColor: '#0e0f13' }}
       // In development, some tooling can inject extra attributes into the SSR HTML
       // (e.g. "data-cursor-ref"), which can trigger noisy hydration warnings.
       // We don't want these to obscure real issues during local/dev work.
@@ -38,6 +38,13 @@ export default function Document() {
 })();`,
           }}
         />
+        {/* A signed-in member's header differs from a visitor's, and the server cannot
+            tell them apart: mark it before the first paint (see Layout.tsx). */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{if(localStorage.getItem('access_token'))document.documentElement.setAttribute('data-member','')}catch(e){}`,
+          }}
+        />
         {/* Favicons */}
         <link rel="icon" href="/favicon.ico" sizes="any" />
         <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
@@ -50,12 +57,12 @@ export default function Document() {
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         {/* Load fonts via link tag instead of CSS @import for better performance */}
         <link
-          href="https://fonts.googleapis.com/css2?family=Noto+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Open+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..900&family=Noto+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Open+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap"
           rel="stylesheet"
           crossOrigin="anonymous"
         />
       </Head>
-      <body style={{ backgroundColor: '#000000' }} suppressHydrationWarning>
+      <body style={{ backgroundColor: '#0e0f13' }} suppressHydrationWarning>
         <Main />
         <NextScript />
       </body>

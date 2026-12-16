@@ -5,7 +5,7 @@ import Layout from '../components/Layout';
 import CardGrid from '../components/CardGrid';
 import PlayerBar from '../components/PlayerBarDynamic';
 import { FilterButton } from '../components/FilterButton';
-import { WPButton } from '../components/WPButton';
+import FeedHeader from '../components/FeedHeader';
 import { WebPlayer } from '../components/WebPlayerDynamic';
 import { authenticatedFetch, clearTokens } from '../lib/api';
 import { usePlayerBarOptional } from '../contexts/PlayerBarContext';
@@ -256,12 +256,6 @@ export default function RecentPage() {
         label="New artworks"
         onRefresh={() => loadPosts()}
       />
-      <FilterButton
-        onFilterChange={handleFilterChange}
-        initialFilters={filters}
-        isLoading={loading}
-      />
-      {isAuthenticated && <WPButton onClick={() => setWpActive(true)} />}
       <WebPlayer
         isActive={wpActive}
         onClose={() => setWpActive(false)}
@@ -271,6 +265,13 @@ export default function RecentPage() {
       />
 
       <div className="feed-container">
+        <FeedHeader title="Recent" icon="recent" onPlay={() => setWpActive(true)}>
+          <FilterButton
+            onFilterChange={handleFilterChange}
+            initialFilters={filters}
+            isLoading={loading}
+          />
+        </FeedHeader>
         {error && (
           <div className="error-message">
             <p>{error}</p>
@@ -289,7 +290,6 @@ export default function RecentPage() {
 
         {posts.length === 0 && !loading && !error && (
           <div className="empty-state">
-            <span className="empty-icon">🐣</span>
             <p>No recent posts yet. Check back later!</p>
           </div>
         )}
@@ -313,7 +313,7 @@ export default function RecentPage() {
             )}
             {!hasMore && (
               <div className="end-message">
-                <span>✨</span>
+                <span>That is all</span>
                 <div className="end-spacer" aria-hidden="true" />
               </div>
             )}
@@ -411,7 +411,7 @@ export default function RecentPage() {
 
         .end-message {
           color: var(--text-muted);
-          font-size: 1.5rem;
+          font-size: 0.95rem;
           display: flex;
           flex-direction: column;
           align-items: center;

@@ -3,6 +3,7 @@
  * "following") the members they follow.
  */
 
+import { IconUser } from '../kit/icons';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import { authenticatedFetch } from '../../lib/api';
@@ -57,7 +58,7 @@ export default function FollowersOverlay({
     <div className="followers-overlay" onClick={onClose}>
       <div className="followers-modal" onClick={(e) => e.stopPropagation()}>
         <div className="followers-header">
-          <h2>👤 {mode === 'following' ? 'Following' : 'Followers'}{!loading && ` (${total})`}</h2>
+          <h2><IconUser /> {mode === 'following' ? 'Following' : 'Followers'}{!loading && ` (${total})`}</h2>
           <button className="close-btn" onClick={onClose}>×</button>
         </div>
 
@@ -90,7 +91,7 @@ export default function FollowersOverlay({
                   height={32}
                 />
               ) : (
-                <span className="follower-avatar-placeholder">👤</span>
+                <span className="follower-avatar-placeholder"><IconUser /></span>
               )}
               <span className="follower-handle">@{follower.handle}</span>
             </div>

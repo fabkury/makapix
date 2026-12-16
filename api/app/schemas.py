@@ -2083,6 +2083,33 @@ class TopHashtagsResponse(BaseModel):
     cached_until: datetime
 
 
+class ArtColors(BaseModel):
+    """Colors read from an artwork, for a page built around it."""
+
+    ground: str  # "#rrggbb", the color that meets the artwork's left and right edges
+    ink: str  # Text on that ground; from the artwork when it is legible (7:1)
+    accents: list[str]  # One to four colors, most vivid first
+    # False when the outermost pixels flicker, so a page should not extend them
+    steady_sides: bool
+
+
+class FrontPageHero(BaseModel):
+    post: Post
+    colors: ArtColors
+
+
+class FrontPage(BaseModel):
+    """What the welcome page shows (docs/site-revamp/)."""
+
+    # The hero of the moment, then a work by another artist for the artist
+    # guide. Empty when nothing in Recommended qualifies.
+    heroes: list[FrontPageHero]
+    changes_at: datetime  # When the next hero takes over
+    strip: list[Post]
+    wall: list[Post]  # Square works of 128, 64, 32 and 16 px, largest first
+    recommended_plays: int  # Lifetime plays of recommended art on players
+
+
 class SearchResultUser(BaseModel):
     """Search result: user."""
 

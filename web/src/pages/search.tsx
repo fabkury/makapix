@@ -2,6 +2,8 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import Layout from '../components/Layout';
+import ClubIcon from '../components/kit/ClubIcon';
+import { IconHash, IconImage, IconUser, IconX } from '../components/kit/icons';
 import CardGrid from '../components/CardGrid';
 import HashtagPanel from '../components/HashtagPanel';
 import { authenticatedFetch, clearTokens } from '../lib/api';
@@ -137,19 +139,19 @@ export default function SearchPage() {
               className={`tab-button ${activeTab === 'search' ? 'active' : ''}`}
               onClick={() => handleTabChange('search')}
             >
-              🔍 Search
+              <IconImage /> Artworks
             </button>
             <button
               className={`tab-button ${activeTab === 'hashtags' ? 'active' : ''}`}
               onClick={() => handleTabChange('hashtags')}
             >
-              # Hashtags
+              <IconHash /> Hashtags
             </button>
             <button
               className={`tab-button ${activeTab === 'users' ? 'active' : ''}`}
               onClick={() => handleTabChange('users')}
             >
-              👥 Users
+              <IconUser /> Users
             </button>
           </div>
         </div>
@@ -183,7 +185,7 @@ export default function SearchPage() {
 
         .tabs-nav {
           display: flex;
-          max-width: 1200px;
+          max-width: 1024px;
           margin: 0 auto;
           padding: 0 16px;
         }
@@ -193,10 +195,14 @@ export default function SearchPage() {
           padding: 16px 24px;
           background: transparent;
           border: none;
-          border-bottom: 3px solid transparent;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 9px;
+          border-bottom: 4px solid transparent;
           color: var(--text-secondary);
           font-size: 1rem;
-          font-weight: 500;
+          font-weight: 700;
           cursor: pointer;
           transition: all var(--transition-fast);
           text-align: center;
@@ -208,9 +214,8 @@ export default function SearchPage() {
         }
 
         .tab-button.active {
-          color: var(--accent-cyan);
+          color: var(--text-primary);
           border-bottom-color: var(--accent-cyan);
-          background: var(--bg-secondary);
         }
 
         .tabs-content {
@@ -353,7 +358,7 @@ function SearchTab({ API_BASE_URL, router }: { API_BASE_URL: string; router: any
     <>
       <div className="search-header">
         <div className="search-input-wrapper">
-          <span className="search-icon">🔍</span>
+          <span className="search-icon"><ClubIcon name="search" size={28} /></span>
           <input
             ref={inputRef}
             type="text"
@@ -374,14 +379,12 @@ function SearchTab({ API_BASE_URL, router }: { API_BASE_URL: string; router: any
 
       {results.length === 0 && !loading && query.trim() && (
         <div className="empty-state">
-          <span className="empty-icon">🔍</span>
           <p>No results found for &quot;{query}&quot;</p>
         </div>
       )}
 
       {results.length === 0 && !query.trim() && (
         <div className="empty-state">
-          <span className="empty-icon">🔍</span>
           <p>Start typing to search</p>
         </div>
       )}
@@ -399,7 +402,7 @@ function SearchTab({ API_BASE_URL, router }: { API_BASE_URL: string; router: any
                   {result.user.avatar_url ? (
                     <img src={result.user.avatar_url} alt="" className="avatar-image" />
                   ) : (
-                    <span className="avatar-placeholder">👤</span>
+                    <span className="avatar-placeholder"><IconUser size={22} /></span>
                   )}
                 </div>
                 <div className="user-info">
@@ -508,7 +511,7 @@ function SearchTab({ API_BASE_URL, router }: { API_BASE_URL: string; router: any
           display: flex;
           flex-wrap: wrap;
           margin: -6px auto 24px;
-          max-width: 1200px;
+          max-width: 1024px;
         }
 
         .user-results > :global(*) {
@@ -627,7 +630,7 @@ function HashtagsTab({ API_BASE_URL, router }: { API_BASE_URL: string; router: a
         <div className="controls">
           <form onSubmit={handleSearchSubmit} className="search-form">
             <div className="search-box">
-              <span className="search-icon">🔍</span>
+              <span className="search-icon"><ClubIcon name="search" size={28} /></span>
               <input
                 type="text"
                 placeholder="Search hashtags... (press Enter)"
@@ -644,7 +647,7 @@ function HashtagsTab({ API_BASE_URL, router }: { API_BASE_URL: string; router: a
                     setSubmittedQuery('');
                   }}
                 >
-                  ✕
+                  <IconX />
                 </button>
               )}
             </div>
@@ -942,7 +945,7 @@ function UsersTab({ API_BASE_URL, router }: { API_BASE_URL: string; router: any 
       <div className="users-content">
         <div className="controls">
           <div className="search-box">
-            <span className="search-icon">🔍</span>
+            <span className="search-icon"><ClubIcon name="search" size={28} /></span>
             <input
               type="text"
               placeholder="Search users..."
@@ -955,7 +958,7 @@ function UsersTab({ API_BASE_URL, router }: { API_BASE_URL: string; router: any 
                 className="clear-search"
                 onClick={() => setSearchQuery('')}
               >
-                ✕
+                <IconX />
               </button>
             )}
           </div>
@@ -984,7 +987,6 @@ function UsersTab({ API_BASE_URL, router }: { API_BASE_URL: string; router: any 
 
         {error && (
           <div className="error-message">
-            <span className="error-icon">⚠️</span>
             <p>{error}</p>
             <button onClick={() => fetchUsers()} className="retry-button">
               Retry
@@ -1000,9 +1002,6 @@ function UsersTab({ API_BASE_URL, router }: { API_BASE_URL: string; router: any 
 
         {!loading && !error && users.length === 0 && (
           <div className="empty-state">
-            <div className="empty-icon-container">
-              <span className="empty-icon">👥</span>
-            </div>
             {debouncedQuery ? (
               <>
                 <h2>No users found</h2>
@@ -1017,7 +1016,7 @@ function UsersTab({ API_BASE_URL, router }: { API_BASE_URL: string; router: any 
               <>
                 <h2>No users yet</h2>
                 <Link href="/" className="browse-link">
-                  Browse Recent Art →
+                  Browse Recent
                 </Link>
               </>
             )}
@@ -1056,7 +1055,7 @@ function UsersTab({ API_BASE_URL, router }: { API_BASE_URL: string; router: any 
                     <div className="user-info">
                       <span className="user-handle">{user.handle}</span>
                       {user.reputation > 0 && (
-                        <span className="user-reputation">⭐ {user.reputation}</span>
+                        <span className="user-reputation">{user.reputation}</span>
                       )}
                     </div>
                   </Link>
@@ -1084,7 +1083,7 @@ function UsersTab({ API_BASE_URL, router }: { API_BASE_URL: string; router: any 
           width: 100%;
           min-height: calc(100vh - var(--header-offset) - 60px);
           padding: 24px;
-          max-width: 1200px;
+          max-width: 1024px;
           margin: 0 auto;
         }
 

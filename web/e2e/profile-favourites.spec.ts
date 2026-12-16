@@ -157,8 +157,8 @@ test.describe('profile Favourites tab', () => {
     await installStubs(page);
     await page.goto(`/u/${TARGET_SQID}`);
 
-    const galleryTab = page.getByRole('button', { name: '🖼️' });
-    const favouritesTab = page.getByRole('button', { name: '⚡' });
+    const galleryTab = page.getByRole('button', { name: 'Gallery' });
+    const favouritesTab = page.getByRole('button', { name: 'Favourites' });
     await expect(galleryTab).toBeVisible();
     await expect(favouritesTab).toBeVisible();
   });
@@ -168,7 +168,7 @@ test.describe('profile Favourites tab', () => {
     await installStubs(page);
     await page.goto(`/u/${TARGET_SQID}`);
 
-    await expect(page.getByRole('button', { name: '⚡' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Favourites' })).toBeVisible();
   });
 
   test('switching to Favourites loads the reacted-posts feed', async ({ page }) => {
@@ -179,7 +179,7 @@ test.describe('profile Favourites tab', () => {
       (r) => /\/api\/post\?.*reacted_by=/.test(r.url()) && r.status() === 200,
     );
     await page.goto(`/u/${TARGET_SQID}`);
-    await page.getByRole('button', { name: '⚡' }).click();
+    await page.getByRole('button', { name: 'Favourites' }).click();
     const resp = await waitForReacted;
     const body = await resp.json();
     expect(body.items).toHaveLength(3);
@@ -192,7 +192,7 @@ test.describe('profile Favourites tab', () => {
       (r) => /\/api\/post\?.*reacted_by=/.test(r.url()) && r.status() === 200,
     );
     await page.goto(`/u/${TARGET_SQID}`);
-    await page.getByRole('button', { name: '⚡' }).click();
+    await page.getByRole('button', { name: 'Favourites' }).click();
     const resp = await waitForReacted;
     const body = await resp.json();
     expect(body.items).toEqual([]);
@@ -228,7 +228,7 @@ test.describe('PlayerBar channel wiring', () => {
     expect(galleryCmd.user_sqid).toBe(TARGET_SQID);
 
     // Switch to Favourites.
-    await page.getByRole('button', { name: '⚡' }).click();
+    await page.getByRole('button', { name: 'Favourites' }).click();
 
     // Click Send again → reactions channel command.
     await sendBtn.click();

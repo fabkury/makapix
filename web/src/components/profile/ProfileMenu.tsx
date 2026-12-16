@@ -8,12 +8,13 @@
  * conditional logic and pass it in. Renders nothing when `items` is empty.
  */
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, type ReactNode } from 'react';
 import Link from 'next/link';
+import { IconMoreVertical } from '../kit/icons';
 
 export interface ProfileMenuItem {
   key: string;
-  icon: string;
+  icon: ReactNode;
   label: string;
   href?: string; // renders a Link
   onClick?: () => void; // renders a button
@@ -59,7 +60,7 @@ export default function ProfileMenu({ items }: ProfileMenuProps) {
         aria-label="Profile actions"
         onClick={() => setOpen((v) => !v)}
       >
-        ⋮
+        <IconMoreVertical size={20} />
       </button>
 
       {open && (
@@ -132,9 +133,9 @@ export default function ProfileMenu({ items }: ProfileMenuProps) {
           display: flex;
           flex-direction: column;
           padding: 6px;
-          background: var(--bg-secondary);
-          border: 1px solid rgba(255, 255, 255, 0.15);
-          border-radius: 10px;
+          background: #08090c;
+          border: 2px solid #2c2e3a;
+          border-radius: var(--radius-lg);
           box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
         }
 
@@ -161,9 +162,10 @@ export default function ProfileMenu({ items }: ProfileMenuProps) {
           color: var(--danger);
         }
         .menu-dropdown :global(.menu-item-icon) {
-          font-size: 1.05rem;
-          width: 1.5rem;
+          display: flex;
+          width: 30px;
           flex-shrink: 0;
+          color: var(--text-muted);
         }
         .menu-dropdown :global(.menu-item-label) {
           flex: 1;

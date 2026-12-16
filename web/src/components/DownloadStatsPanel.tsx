@@ -1,3 +1,4 @@
+import { IconAlertTriangle, IconChart, IconStar } from './kit/icons';
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { authenticatedFetch } from '../lib/api';
@@ -103,7 +104,7 @@ export default function DownloadStatsPanel() {
   if (error || !stats) {
     return (
       <div className="metrics-error">
-        <div className="error-icon">⚠️</div>
+        <div className="error-icon"><IconAlertTriangle size={40} /></div>
         <div>{error || 'No data'}</div>
       </div>
     );
@@ -158,7 +159,7 @@ export default function DownloadStatsPanel() {
 
       {/* Daily trend chart */}
       <div className="metrics-section">
-        <h3>📈 Downloads (Last {stats.window_days} Days)</h3>
+        <h3><IconChart /> Downloads (Last {stats.window_days} Days)</h3>
         <div className="trend-chart">
           {stats.daily_downloads.map((day, index) => {
             const height = (day.count / maxDaily) * 100;
@@ -194,7 +195,7 @@ export default function DownloadStatsPanel() {
 
       {/* Top artworks table */}
       <div className="metrics-section">
-        <h3>🏆 Top Downloaded Artworks</h3>
+        <h3><IconStar /> Top Downloaded Artworks</h3>
         {stats.top_artworks.length === 0 ? (
           <div className="empty">
             No downloads recorded yet in this window. The rollup runs daily —

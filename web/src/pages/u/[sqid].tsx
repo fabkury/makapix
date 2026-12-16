@@ -1,11 +1,23 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import {
+  IconChart,
+  IconCheck,
+  IconFlag,
+  IconGear,
+  IconGrid,
+  IconLogOut,
+  IconPencil,
+  IconPlay,
+  IconShield,
+  IconTv,
+  IconX,
+} from '../../components/kit/icons';
 import Layout from '../../components/Layout';
 import CardGrid from '../../components/CardGrid';
 import PlayerBar from '../../components/PlayerBarDynamic';
 import { FilterButton } from '../../components/FilterButton';
-import { WPButton } from '../../components/WPButton';
 import { WebPlayer } from '../../components/WebPlayerDynamic';
 import {
   authenticatedFetch,
@@ -817,7 +829,6 @@ export default function UserProfilePage() {
     return (
       <Layout title="Not Found">
         <div className="error-container">
-          <span className="error-icon">😢</span>
           <h1>{error || 'User not found'}</h1>
           <Link href="/" className="back-link">← Back to Home</Link>
         </div>
@@ -869,7 +880,7 @@ export default function UserProfilePage() {
     // Artist Dashboard — always available when the menu is shown.
     menuItems.push({
       key: 'dashboard',
-      icon: '📊',
+      icon: <IconChart />,
       label: 'Artist Dashboard',
       href: `/u/${sqidForLinks}/dashboard`,
     });
@@ -877,7 +888,7 @@ export default function UserProfilePage() {
     if (isSelf || (isModerator && !isOwner)) {
       menuItems.push({
         key: 'posts',
-        icon: '🗂️',
+        icon: <IconGrid />,
         label: 'Post Management',
         href: `/u/${sqidForLinks}/posts`,
       });
@@ -886,7 +897,7 @@ export default function UserProfilePage() {
     if (isModerator && (isSelf || !isOwner)) {
       menuItems.push({
         key: 'manage',
-        icon: '🛠️',
+        icon: <IconShield />,
         label: 'User Management',
         href: `/u/${sqidForLinks}/manage`,
       });
@@ -895,19 +906,19 @@ export default function UserProfilePage() {
     if (isSelf) {
       menuItems.push({
         key: 'players',
-        icon: '📺',
+        icon: <IconTv />,
         label: 'Manage Players',
         href: `/u/${sqidForLinks}/player`,
       });
       menuItems.push({
         key: 'settings',
-        icon: '⚙️',
+        icon: <IconGear />,
         label: 'User Settings',
         href: `/u/${sqidForLinks}/settings`,
       });
       menuItems.push({
         key: 'edit',
-        icon: '✏️',
+        icon: <IconPencil />,
         label: 'Edit Profile',
         onClick: handleEditClick,
       });
@@ -916,7 +927,7 @@ export default function UserProfilePage() {
     if (isModerator && !isSelf && (isViewerOwner || !targetIsModerator)) {
       menuItems.push({
         key: 'edit-user',
-        icon: '✏️',
+        icon: <IconPencil />,
         label: 'Edit User',
         onClick: handleEditClick,
       });
@@ -925,7 +936,7 @@ export default function UserProfilePage() {
     if (isSelf) {
       menuItems.push({
         key: 'logout',
-        icon: '🚪',
+        icon: <IconLogOut />,
         label: 'Log Out',
         onClick: handleLogout,
         danger: true,
@@ -939,7 +950,7 @@ export default function UserProfilePage() {
   if (!isSelf && moderationEnabled) {
     menuItems.push({
       key: 'report-user',
-      icon: '🚩',
+      icon: <IconFlag />,
       label: 'Report user',
       onClick: () => setShowReportDialog(true),
     });
@@ -948,13 +959,13 @@ export default function UserProfilePage() {
         isBlocked
           ? {
               key: 'unblock-user',
-              icon: '✅',
+              icon: <IconCheck />,
               label: 'Unblock user',
               onClick: handleUnblockUser,
             }
           : {
               key: 'block-user',
-              icon: '🚫',
+              icon: <IconX />,
               label: 'Block user',
               onClick: handleBlockUser,
               danger: true,
@@ -970,14 +981,6 @@ export default function UserProfilePage() {
 
   return (
     <Layout title={profile.handle} description={profile.bio || `${profile.handle}'s profile on Makapix Club`}>
-      <FilterButton
-        onFilterChange={handleFilterChange}
-        initialFilters={filters}
-        isLoading={loading}
-      />
-      {isAuthenticated && profile && (
-        <WPButton onClick={() => setWpActive(true)} />
-      )}
       {profile && (
         <WebPlayer
           isActive={wpActive}
@@ -1400,7 +1403,18 @@ export default function UserProfilePage() {
 
         {/* Tabs */}
         {!isBlocked && (
-          <ProfileTabs activeTab={activeTab} onTabChange={handleTabChange} isAuthenticated={isAuthenticated} />
+          <ProfileTabs activeTab={activeTab} onTabChange={handleTabChange}>
+            {isAuthenticated && (
+              <button type="button" className="mx-btn" onClick={() => setWpActive(true)} title="Web Player">
+                <IconPlay /> Play all
+              </button>
+            )}
+            <FilterButton
+              onFilterChange={handleFilterChange}
+              initialFilters={filters}
+              isLoading={loading}
+            />
+          </ProfileTabs>
         )}
 
         {/* Artworks Section */}
@@ -1415,7 +1429,6 @@ export default function UserProfilePage() {
 
           {currentPosts.length === 0 && !postsLoading && (
             <div className="empty-state">
-              <span className="empty-icon">{activeTab === 'gallery' ? '🎨' : '⚡'}</span>
               <p>{activeTab === 'gallery' ? 'No artworks yet' : 'No favourites yet'}</p>
             </div>
           )}
@@ -1440,7 +1453,7 @@ export default function UserProfilePage() {
               )}
               {!currentHasMore && (
                 <div className="end-message">
-                  <span>✨</span>
+                  <span>That is all</span>
                   <div className="end-spacer" aria-hidden="true" />
                 </div>
               )}
@@ -1477,7 +1490,7 @@ export default function UserProfilePage() {
 
       <style jsx>{`
         .profile-container {
-          max-width: 1200px;
+          max-width: calc(1024px + 48px);
           margin: 0 auto;
           padding: 0 24px 24px 24px;
         }
@@ -1495,7 +1508,7 @@ export default function UserProfilePage() {
         }
 
         .profile-header {
-          max-width: 1200px;
+          max-width: calc(1024px + 48px);
           margin: 0 auto;
           padding: 24px;
         }
@@ -1503,7 +1516,7 @@ export default function UserProfilePage() {
         .profile-banner {
           position: relative;
           width: 100%;
-          height: 220px;
+          height: 256px;
           overflow: hidden;
           background: var(--bg-secondary);
         }
@@ -1520,18 +1533,6 @@ export default function UserProfilePage() {
           height: 100%;
           object-fit: cover;
           image-rendering: pixelated;
-        }
-
-        /* Fade the artwork into the page where the avatar overlaps it */
-        .profile-banner::after {
-          content: '';
-          position: absolute;
-          left: 0;
-          right: 0;
-          bottom: 0;
-          height: 96px;
-          background: linear-gradient(to bottom, transparent, var(--bg-primary));
-          pointer-events: none;
         }
 
         .banner-edit-btn {
@@ -1558,7 +1559,7 @@ export default function UserProfilePage() {
         .profile-banner-add {
           display: block;
           width: calc(100% - 48px);
-          max-width: 1152px;
+          max-width: 1024px;
           margin: 16px auto 0;
           padding: 20px;
           background: transparent;
@@ -1591,10 +1592,7 @@ export default function UserProfilePage() {
 
         @media (max-width: 768px) {
           .profile-banner {
-            height: 140px;
-          }
-          .profile-banner::after {
-            height: 64px;
+            height: 160px;
           }
           .profile-header.with-banner .avatar-container {
             margin-top: -48px;
@@ -1629,7 +1627,7 @@ export default function UserProfilePage() {
           height: 128px;
           border-radius: 0;
           object-fit: cover;
-          border: 3px solid var(--bg-tertiary);
+          box-shadow: 0 0 0 6px var(--bg-primary);
           image-rendering: pixelated;
         }
 
@@ -1738,18 +1736,17 @@ export default function UserProfilePage() {
         }
 
         .display-name {
-          font-size: 1.75rem;
-          font-weight: 700;
+          font-size: clamp(28px, 3.6vw, 46px);
           color: var(--text-primary);
           margin: 0;
+          overflow-wrap: anywhere;
           line-height: 1.2;
         }
 
         .tagline {
           font-size: 0.95rem;
           color: var(--accent-cyan);
-          margin: 0 0 12px 0;
-          font-style: italic;
+          margin: 4px 0 12px 0;
         }
 
         .bio-section-wrapper {
@@ -1760,15 +1757,12 @@ export default function UserProfilePage() {
           margin-left: -50vw;
           margin-right: -50vw;
           margin-bottom: 24px;
-          background: rgba(255, 255, 255, 0.05);
-          border-top: 1px solid rgba(255, 255, 255, 0.1);
-          border-bottom: 1px solid rgba(255, 255, 255, 0.1);
         }
 
         .bio-section {
-          max-width: 1200px;
+          max-width: calc(1024px + 48px);
           margin: 0 auto;
-          padding: 16px 24px;
+          padding: 0 24px;
         }
 
         @media (max-width: 768px) {
@@ -2226,7 +2220,7 @@ export default function UserProfilePage() {
 
         .end-message {
           color: var(--text-muted);
-          font-size: 1.5rem;
+          font-size: 0.95rem;
           display: flex;
           flex-direction: column;
           align-items: center;

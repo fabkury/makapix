@@ -1,3 +1,4 @@
+import { IconBolt, IconBook, IconBubble, IconDownload, IconEye, IconImage, IconTrash, IconTv } from '../kit/icons';
 import { useState, useMemo, useRef, useEffect } from 'react';
 import Image from 'next/image';
 import { ensureCompatibleArtUrl } from '../../utils/imageCompat';
@@ -343,7 +344,7 @@ export function PostTable({
                 onClick={() => handleSort('hidden_by_user')}
                 className="sortable"
               >
-                👁️
+                <IconEye />
                 <SortIndicator column="hidden_by_user" />
                 <div
                   className="resize-handle"
@@ -422,7 +423,7 @@ export function PostTable({
                 className="sortable"
                 title="Frames"
               >
-                🖼️
+                <IconImage />
                 <SortIndicator column="frame_count" />
                 <div
                   className="resize-handle"
@@ -437,7 +438,7 @@ export function PostTable({
                 className="sortable"
                 title="Format"
               >
-                📄
+                <IconBook />
                 <SortIndicator column="file_format" />
                 <div
                   className="resize-handle"
@@ -452,7 +453,7 @@ export function PostTable({
                 className="sortable"
                 title="File size"
               >
-                💾
+                <IconDownload />
                 <SortIndicator column="file_bytes" />
                 <div
                   className="resize-handle"
@@ -497,7 +498,7 @@ export function PostTable({
                 className="sortable"
                 title="Reactions"
               >
-                ⚡
+                <IconBolt />
                 <SortIndicator column="reaction_count" />
                 <div
                   className="resize-handle"
@@ -512,7 +513,7 @@ export function PostTable({
                 className="sortable"
                 title="Comments"
               >
-                💬
+                <IconBubble />
                 <SortIndicator column="comment_count" />
                 <div
                   className="resize-handle"
@@ -527,7 +528,7 @@ export function PostTable({
                 className="sortable"
                 title="Views"
               >
-                👁️
+                <IconEye />
                 <SortIndicator column="view_count" />
                 <div
                   className="resize-handle"
@@ -542,7 +543,7 @@ export function PostTable({
                 className="sortable"
                 title="Impressions"
               >
-                📺
+                <IconTv />
                 <SortIndicator column="impression_count" />
                 <div
                   className="resize-handle"
@@ -552,7 +553,7 @@ export function PostTable({
               </th>
               {/* Delete */}
               <th style={{ width: `${columnWidths.delete}px` }} title="Delete">
-                🗑️
+                <IconTrash />
               </th>
             </tr>
           </thead>
@@ -574,7 +575,7 @@ export function PostTable({
                     onClick={() => onToggleHide(post.id)}
                     title={post.hidden_by_user ? 'Unhide post' : 'Hide post'}
                   >
-                    {post.hidden_by_user ? '🙈' : '👁️'}
+                    {post.hidden_by_user ? <IconEye /> : <IconEye />}
                   </button>
                 </td>
                 {/* Thumbnail */}
@@ -643,7 +644,7 @@ export function PostTable({
                     onClick={() => handleDeleteClick(post.id)}
                     title="Delete post"
                   >
-                    🗑️
+                    <IconTrash />
                   </button>
                 </td>
               </tr>

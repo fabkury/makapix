@@ -1,3 +1,4 @@
+import { IconCheckCircle } from '../components/kit/icons';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
@@ -84,7 +85,7 @@ const API_BASE_URL = typeof window !== 'undefined'
       <div className="page-container">
         {success ? (
           <div className="card">
-            <div className="icon">✅</div>
+            <div className="icon"><IconCheckCircle size={40} /></div>
             <h2>Password Reset Complete</h2>
             <p className="message">
               Your password has been successfully reset. 

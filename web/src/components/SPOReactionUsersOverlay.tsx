@@ -1,3 +1,4 @@
+import { IconX } from './kit/icons';
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -135,7 +136,7 @@ export default function SPOReactionUsersOverlay({
                 lineHeight: 1,
               }}
             >
-              ✕
+              <IconX />
             </button>
           </div>
 

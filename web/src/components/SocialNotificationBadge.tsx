@@ -1,17 +1,14 @@
 /**
  * Social Notification Badge Component.
  *
- * Displays a notification bell icon with an unread count badge.
+ * Displays a notification icon with an unread count badge.
  * Links to the notifications page.
  */
 
 import Link from "next/link";
 import { useRouter } from "next/router";
+import ClubIcon from "./kit/ClubIcon";
 import { useSocialNotificationsSafe } from "../contexts/SocialNotificationsContext";
-
-const SRCSET_ENABLED = "/button/social-notification/btn001-social-notification-enabled-32px-1x.png 1x, /button/social-notification/btn001-social-notification-enabled-40px-1_25x.png 1.25x, /button/social-notification/btn001-social-notification-enabled-48px-1_5x.png 1.5x, /button/social-notification/btn001-social-notification-enabled-56px-1_75x.png 1.75x, /button/social-notification/btn001-social-notification-enabled-64px-2x.png 2x, /button/social-notification/btn001-social-notification-enabled-72px-2_25x.png 2.25x, /button/social-notification/btn001-social-notification-enabled-80px-2_5x.png 2.5x, /button/social-notification/btn001-social-notification-enabled-88px-2_75x.png 2.75x, /button/social-notification/btn001-social-notification-enabled-96px-3x.png 3x, /button/social-notification/btn001-social-notification-enabled-104px-3_25x.png 3.25x, /button/social-notification/btn001-social-notification-enabled-112px-3_5x.png 3.5x, /button/social-notification/btn001-social-notification-enabled-128px-4x.png 4x";
-
-const SRCSET_DISABLED = "/button/social-notification/btn001-social-notification-disabled-32px-1x.png 1x, /button/social-notification/btn001-social-notification-disabled-40px-1_25x.png 1.25x, /button/social-notification/btn001-social-notification-disabled-48px-1_5x.png 1.5x, /button/social-notification/btn001-social-notification-disabled-56px-1_75x.png 1.75x, /button/social-notification/btn001-social-notification-disabled-64px-2x.png 2x, /button/social-notification/btn001-social-notification-disabled-72px-2_25x.png 2.25x, /button/social-notification/btn001-social-notification-disabled-80px-2_5x.png 2.5x, /button/social-notification/btn001-social-notification-disabled-88px-2_75x.png 2.75x, /button/social-notification/btn001-social-notification-disabled-96px-3x.png 3x, /button/social-notification/btn001-social-notification-disabled-104px-3_25x.png 3.25x, /button/social-notification/btn001-social-notification-disabled-112px-3_5x.png 3.5x, /button/social-notification/btn001-social-notification-disabled-128px-4x.png 4x";
 
 export default function SocialNotificationBadge() {
   const router = useRouter();
@@ -30,17 +27,7 @@ export default function SocialNotificationBadge() {
         suppressHydrationWarning
       >
         <div className="notification-icon">
-          <img
-            src={unreadCount > 0
-              ? "/button/social-notification/btn001-social-notification-enabled-32px-1x.png"
-              : "/button/social-notification/btn001-social-notification-disabled-32px-1x.png"}
-            srcSet={unreadCount > 0 ? SRCSET_ENABLED : SRCSET_DISABLED}
-            alt=""
-            width={32}
-            height={32}
-            className="notification-img"
-            aria-hidden="true"
-          />
+          <ClubIcon name={unreadCount > 0 ? 'notifications' : 'notifications-off'} />
           {unreadCount > 0 && (
             <span className="badge" aria-hidden="true">
               {displayCount}
@@ -62,16 +49,16 @@ export default function SocialNotificationBadge() {
           height: 32px;
         }
 
-        .notification-icon img {
+        .notification-icon :global(img) {
           display: block;
           transition: filter var(--transition-fast);
         }
 
-        .notification-link:hover .notification-icon img {
+        .notification-link:hover .notification-icon :global(img) {
           filter: brightness(1.2);
         }
 
-        .notification-link.active .notification-icon img {
+        .notification-link.active .notification-icon :global(img) {
           filter: brightness(1.3) drop-shadow(0 0 4px rgba(0, 212, 255, 0.6));
         }
 
@@ -84,7 +71,7 @@ export default function SocialNotificationBadge() {
           padding: 0 5px;
           border-radius: 9px;
           background: var(--accent-cyan);
-          color: white;
+          color: #0e0f13;
           font-size: 11px;
           font-weight: 700;
           line-height: 18px;
