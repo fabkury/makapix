@@ -405,3 +405,11 @@ export function IconLogOut(props: IconProps) {
     </svg>
   );
 }
+
+export function IconExpand(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M14.5 3.5h6v6M20.5 3.5l-7 7M9.5 20.5h-6v-6M3.5 20.5l7-7" />
+    </svg>
+  );
+}

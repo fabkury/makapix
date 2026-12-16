@@ -35,6 +35,7 @@ import {
   IconChevronDown,
   IconChevronLeft,
   IconChevronRight,
+  IconExpand,
   IconEye,
   IconMoreVertical,
   IconTv,
@@ -135,8 +136,9 @@ const POST_HEADER_HEIGHT = 44;
 const META_MIN_HEIGHT = 136;
 /** From this width on there is room for arrows beside the artwork. */
 const WIDE = 821;
+/** The artwork's square: three times 128, six times 64. */
+const ARTWORK_SIZE = 384;
 
-/** The artwork's square. Steps of 128 keep standard canvases at whole multiples. */
 function computeSelectedTargetRect(): {
   x: number;
   y: number;
@@ -147,10 +149,8 @@ function computeSelectedTargetRect(): {
   const bar = document.querySelector(".player-bar") ? PLAYER_BAR_HEIGHT : 0;
   const room = vv.height - bar;
   const wide = vv.width >= WIDE;
-  const size = wide
-    ? ([768, 512].find((s) => s + POST_HEADER_HEIGHT + META_MIN_HEIGHT <= room) ??
-      384)
-    : Math.min(vv.width, Math.max(384, room - POST_HEADER_HEIGHT - 320));
+  // A phone's own width is close enough to that to use all of it
+  const size = wide ? ARTWORK_SIZE : Math.min(vv.width, 480);
   // Pinned to the top of the viewport on phones, a little lower where there is room
   const top = wide
     ? Math.max(
@@ -327,6 +327,8 @@ const postHeaderLeftStyles: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
   gap: "8px",
+  flex: "0 1 auto",
+  minWidth: 0,
 };
 
 const postHeaderRightStyles: React.CSSProperties = {
@@ -349,12 +351,15 @@ const postAuthorHandleStyles: React.CSSProperties = {
   fontSize: "14px",
   fontWeight: 500,
   color: "#e8e8f0",
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
 };
 
 const postReactionCountStyles: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
-  gap: "6px",
+  gap: "4px",
   fontFamily:
     "'Noto Sans', 'Open Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
   fontSize: "14px",
@@ -365,7 +370,7 @@ const postReactionCountStyles: React.CSSProperties = {
 const postCommentCountStyles: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
-  gap: "6px",
+  gap: "4px",
   fontFamily:
     "'Noto Sans', 'Open Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
   fontSize: "14px",
@@ -376,7 +381,7 @@ const postCommentCountStyles: React.CSSProperties = {
 const postViewCountStyles: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
-  gap: "6px",
+  gap: "4px",
   fontFamily:
     "'Noto Sans', 'Open Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
   fontSize: "14px",
@@ -398,7 +403,23 @@ const metaAreaStyles: React.CSSProperties = {
   zIndex: 20001,
 };
 
+const openButtonStyles: React.CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  flex: "none",
+  width: 36,
+  height: 36,
+  margin: "-6px 0",
+  borderRadius: "50%",
+  color: "#e8e8f0",
+  background: "rgba(255, 255, 255, 0.08)",
+  cursor: "pointer",
+};
+
 const titleRowStyles: React.CSSProperties = {
+  flex: 1,
+  minWidth: 0,
   fontSize: 22,
   lineHeight: 1.15,
   color: "#e8e8f0",
@@ -418,9 +439,9 @@ const reactionButtonStyles: React.CSSProperties = {
   alignItems: "center",
   justifyContent: "center",
   gap: 7,
-  minWidth: 44,
-  minHeight: 40,
-  padding: "0 12px",
+  minWidth: 42,
+  minHeight: 38,
+  padding: "0 10px",
   borderRadius: 999,
   color: "#e8e8f0",
   background: "rgba(255, 255, 255, 0.08)",
@@ -475,8 +496,7 @@ const moreButtonStyles: React.CSSProperties = {
   color: "#e8e8f0",
   fontSize: "18px",
   cursor: "pointer",
-  padding: "4px 8px",
-  marginLeft: "8px",
+  padding: "4px 0 4px 4px",
   borderRadius: "4px",
   lineHeight: 1,
 };
@@ -1636,6 +1656,7 @@ export default function SelectedPostOverlay({
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
+          gap: 10,
           padding: targetRect.x > 0 ? 0 : "0 12px",
           zIndex: 20001,
           pointerEvents: "auto",
@@ -1664,6 +1685,7 @@ export default function SelectedPostOverlay({
                   display: "flex",
                   alignItems: "center",
                   gap: "8px",
+                  minWidth: 0,
                   cursor: "pointer",
                   pointerEvents: "auto",
                 }}
@@ -1777,7 +1799,7 @@ export default function SelectedPostOverlay({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ duration: reduceMotion ? 0 : 0.2 }}
-                style={{ display: "flex", alignItems: "center", gap: "12px" }}
+                style={{ display: "flex", alignItems: "center", gap: "9px" }}
               >
                 <div
                   style={{ ...postReactionCountStyles, cursor: "pointer" }}
@@ -1786,7 +1808,7 @@ export default function SelectedPostOverlay({
                     setShowReactionUsersOverlay(true);
                   }}
                 >
-                  <IconBolt />
+                  <IconBolt size={16} />
                   <span>{totalReactions}</span>
                 </div>
                 <div
@@ -1796,11 +1818,11 @@ export default function SelectedPostOverlay({
                     setShowCommentsOverlay(true);
                   }}
                 >
-                  <IconBubble />
+                  <IconBubble size={16} />
                   <span>{totalComments}</span>
                 </div>
                 <div style={postViewCountStyles} title="Views">
-                  <IconEye />
+                  <IconEye size={16} />
                   <span>{widgetData?.views_count ?? 0}</span>
                 </div>
                 <div
@@ -1811,7 +1833,7 @@ export default function SelectedPostOverlay({
                     setShowImpressionUsersOverlay(true);
                   }}
                 >
-                  <IconTv />
+                  <IconTv size={16} />
                   <span>{widgetData?.impressions_count ?? 0}</span>
                 </div>
                 <button
@@ -2461,7 +2483,21 @@ export default function SelectedPostOverlay({
             exit={{ opacity: 0 }}
             transition={{ duration: reduceMotion ? 0 : 0.2 }}
           >
-            <h2 style={titleRowStyles}>{post.title}</h2>
+            <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
+              <h2 style={titleRowStyles}>{post.title}</h2>
+              <button
+                type="button"
+                style={openButtonStyles}
+                aria-label="Open artwork"
+                title="Open artwork"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onNavigateToPost(selectedIndex);
+                }}
+              >
+                <IconExpand />
+              </button>
+            </div>
 
             <div style={technicalInfoRowStyles}>
               {formatDateTime(post.created_at)}
@@ -2541,17 +2577,6 @@ export default function SelectedPostOverlay({
                 {totalComments > 0 && (
                   <span style={reactionCountStyles}>{totalComments}</span>
                 )}
-              </button>
-              <button
-                type="button"
-                className="mx-btn primary"
-                style={targetRect.x > 0 ? { marginLeft: "auto" } : { width: "100%" }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onNavigateToPost(selectedIndex);
-                }}
-              >
-                Open artwork
               </button>
             </div>
 
