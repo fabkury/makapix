@@ -1,4 +1,6 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/router';
 import Layout from './Layout';
 import SiteFooter from './SiteFooter';
 
@@ -7,6 +9,11 @@ export interface Chapter {
   title: string;
   body: ReactNode;
 }
+
+const GUIDES = [
+  { href: '/guide/artists', label: 'For artists' },
+  { href: '/guide/makers', label: 'For makers' },
+];
 
 interface GuidePageProps {
   title: string;
@@ -18,6 +25,7 @@ interface GuidePageProps {
 
 /** A guide: a cover, chapters beside a table of contents, one page. */
 export default function GuidePage({ title, description, cover, chapters, after }: GuidePageProps) {
+  const { pathname } = useRouter();
   const [current, setCurrent] = useState(0);
   const body = useRef<HTMLDivElement>(null);
 
@@ -39,18 +47,27 @@ export default function GuidePage({ title, description, cover, chapters, after }
     <Layout title={title} description={description}>
       {cover}
       <div className="guide">
-        <nav aria-label="Chapters">
-          <ol>
-            {chapters.map((chapter, i) => (
-              <li key={chapter.id}>
-                <a href={`#${chapter.id}`} className={i === current ? 'on' : undefined}>
-                  <i>{i + 1}</i>
-                  {chapter.title}
-                </a>
-              </li>
+        <div className="side">
+          <nav className="switch" aria-label="Guides">
+            {GUIDES.map(({ href, label }) => (
+              <Link key={href} href={href} aria-current={pathname === href ? 'page' : undefined}>
+                {label}
+              </Link>
             ))}
-          </ol>
-        </nav>
+          </nav>
+          <nav className="contents" aria-label="Chapters">
+            <ol>
+              {chapters.map((chapter, i) => (
+                <li key={chapter.id}>
+                  <a href={`#${chapter.id}`} className={i === current ? 'on' : undefined}>
+                    <i>{i + 1}</i>
+                    {chapter.title}
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </nav>
+        </div>
         <div className="chapters" ref={body}>
           {chapters.map((chapter) => (
             <section key={chapter.id} id={chapter.id}>
@@ -71,7 +88,7 @@ export default function GuidePage({ title, description, cover, chapters, after }
           margin: 0 auto;
           padding: 48px var(--page-pad) 80px;
         }
-        nav {
+        .side {
           position: sticky;
           top: 76px;
           align-self: start;
@@ -81,7 +98,32 @@ export default function GuidePage({ title, description, cover, chapters, after }
           list-style: none;
           border-top: 1px solid #2c2e3a;
         }
-        nav a {
+        .switch {
+          display: flex;
+          gap: 4px;
+          margin-bottom: 20px;
+          padding: 4px;
+          border-radius: var(--radius);
+          background: var(--bg-secondary);
+        }
+        .switch :global(a) {
+          flex: 1;
+          padding: 9px 8px;
+          border-radius: 7px;
+          color: var(--text-secondary);
+          font-size: 15px;
+          font-weight: 600;
+          text-align: center;
+          text-decoration: none;
+        }
+        .switch :global(a:hover) {
+          color: var(--text-primary);
+        }
+        .switch :global(a[aria-current]) {
+          background: var(--text-primary);
+          color: var(--bg-primary);
+        }
+        .contents a {
           display: flex;
           gap: 12px;
           padding: 10px 0;
@@ -91,18 +133,18 @@ export default function GuidePage({ title, description, cover, chapters, after }
           line-height: 1.3;
           text-decoration: none;
         }
-        nav i {
+        .contents i {
           width: 1.5em;
           border-radius: 6px;
           font-style: normal;
           font-weight: 800;
           text-align: center;
         }
-        nav a:hover,
-        nav a.on {
+        .contents a:hover,
+        .contents a.on {
           color: var(--text-primary);
         }
-        nav a.on i {
+        .contents a.on i {
           background: var(--text-primary);
           color: var(--bg-primary);
         }
@@ -171,7 +213,12 @@ export default function GuidePage({ title, description, cover, chapters, after }
           overflow-x: auto;
           border-radius: var(--radius);
           background: #17181f;
-          font: 14px/1.6 ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+          font:
+            14px/1.6 ui-monospace,
+            'SF Mono',
+            Menlo,
+            Consolas,
+            monospace;
         }
         .chapters :global(code) {
           font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
@@ -181,7 +228,7 @@ export default function GuidePage({ title, description, cover, chapters, after }
           .guide {
             grid-template-columns: minmax(0, 1fr);
           }
-          nav {
+          .side {
             position: static;
           }
         }

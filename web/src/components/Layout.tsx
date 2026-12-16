@@ -35,7 +35,7 @@ const MEMBER_NAV: NavItem[] = [
 const VISITOR_NAV: NavItem[] = [
   { href: '/recommended', icon: 'recommended', label: 'Recommended', matchPaths: ['/recommended'] },
   { href: '/players', icon: 'player', label: 'Players', matchPaths: ['/players'] },
-  { href: '/guide/artists', icon: 'contribute', label: 'Guides', matchPaths: ['/guide'] },
+  { href: '/guide', icon: 'contribute', label: 'Guides', matchPaths: ['/guide'] },
 ];
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;

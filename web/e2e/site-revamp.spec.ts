@@ -165,8 +165,21 @@ test('both guides are one click from the welcome page', async ({ page }) => {
   await page.goto('/welcome');
   await page.getByRole('link', { name: /I want to build/ }).click();
   await expect(page).toHaveURL(/\/guide\/makers$/);
+});
+
+test('"Guides" leads to both guides, and each guide to the other', async ({ page }) => {
+  await page.goto('/about');
   await page.locator('header .nav-item', { hasText: 'Guides' }).click();
+  await expect(page).toHaveURL(/\/guide$/);
+  await expect(page.locator('header .nav-item-active')).toHaveText('Guides');
+  await expect(page.getByRole('link', { name: /I want to draw/ })).toHaveAttribute('href', '/guide/artists');
+  await page.getByRole('link', { name: /I want to build/ }).click();
+  await expect(page).toHaveURL(/\/guide\/makers$/);
+  await page.getByRole('link', { name: 'For artists' }).click();
   await expect(page).toHaveURL(/\/guide\/artists$/);
+  await expect(page.getByRole('link', { name: 'For artists' })).toHaveAttribute('aria-current', 'page');
+  await page.getByRole('link', { name: 'For makers' }).click();
+  await expect(page).toHaveURL(/\/guide\/makers$/);
 });
 
 test('Join free opens the form for new members', async ({ page }) => {

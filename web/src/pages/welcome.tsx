@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import GuideDoors from '../components/GuideDoors';
 import Layout from '../components/Layout';
 import ArtStage from '../components/ArtStage';
 import EditorBand from '../components/EditorBand';
@@ -7,7 +8,6 @@ import LedCompare from '../components/LedCompare';
 import PlayersGallery from '../components/PlayersGallery';
 import SiteFooter from '../components/SiteFooter';
 import Slogan from '../components/brand/Slogan';
-import { BuildSymbol, DrawSymbol } from '../components/brand/Symbols';
 import { IconPause, IconPlay } from '../components/kit/icons';
 import { useArtOverlay } from '../hooks/useArtOverlay';
 import { useFrontPage, type FrontPagePost } from '../hooks/useFrontPage';
@@ -413,22 +413,7 @@ export default function WelcomePage() {
           </div>
         </section>
 
-        <section className="doors" aria-label="Guides">
-          <Link href="/guide/artists">
-            <DrawSymbol />
-            <span>
-              <h2>I want to draw</h2>
-              <p>From first pixel to someone&rsquo;s desk.</p>
-            </span>
-          </Link>
-          <Link href="/guide/makers">
-            <BuildSymbol />
-            <span>
-              <h2>I want to build</h2>
-              <p>From bare board to a live display.</p>
-            </span>
-          </Link>
-        </section>
+        <GuideDoors />
 
         <section className="close on-color">
           <h2>Come in, we are open!</h2>
@@ -575,42 +560,6 @@ export default function WelcomePage() {
           text-underline-offset: 0.2em;
         }
 
-        .doors {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          border-top: 1px solid #2c2e3a;
-        }
-        .doors :global(a) {
-          display: flex;
-          align-items: center;
-          gap: clamp(20px, 3vw, 48px);
-          padding: clamp(32px, 5vw, 80px) var(--page-pad);
-          color: var(--text-primary);
-          text-decoration: none;
-        }
-        .doors :global(a + a) {
-          border-left: 1px solid #2c2e3a;
-        }
-        .doors :global(a:hover) {
-          background: var(--bg-secondary);
-        }
-        .doors :global(.club-symbol) {
-          flex: none;
-          width: clamp(110px, 13vw, 190px);
-          transition: transform 0.25s;
-        }
-        .doors :global(a:hover .club-symbol) {
-          transform: translateY(-6px);
-        }
-        .doors h2 {
-          font-size: clamp(26px, 3.1vw, 46px);
-        }
-        .doors p {
-          margin-top: 10px;
-          color: var(--text-secondary);
-          font-size: 18px;
-        }
-
         .close {
           padding: clamp(56px, 8vw, 116px) var(--page-pad);
           text-align: center;
@@ -653,21 +602,15 @@ export default function WelcomePage() {
           .go :global(.mx-btn:first-child) {
             flex: 1 0 100%;
           }
-          .facts,
-          .doors {
+          .facts {
             grid-template-columns: minmax(0, 1fr);
-          }
-          .doors :global(a + a) {
-            border-top: 1px solid #2c2e3a;
-            border-left: 0;
           }
           .count :global(a) {
             margin-left: 0;
           }
         }
         @media (prefers-reduced-motion: reduce) {
-          .on-color,
-          .doors :global(.club-symbol) {
+          .on-color {
             transition: none;
           }
         }
