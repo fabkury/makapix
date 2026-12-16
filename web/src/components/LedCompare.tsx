@@ -40,7 +40,7 @@ export default function LedCompare({ art }: { art: StageArt }) {
           } as React.CSSProperties
         }
       >
-        <img src={src} alt={art.title} className="pixel-art" />
+        <img src={src} alt={art.title} className="pixel-art drawn" />
         <div className="lit">{['spill', 'halo', 'lamp', 'core'].map(layer)}</div>
         <input
           type="range"
@@ -71,6 +71,10 @@ export default function LedCompare({ art }: { art: StageArt }) {
           width: 100%;
           height: 100%;
         }
+        /* A little dimmer, so the lit side stands out */
+        .compare :global(.drawn) {
+          filter: brightness(0.9);
+        }
         .lit {
           position: absolute;
           inset: 0;
@@ -96,8 +100,8 @@ export default function LedCompare({ art }: { art: StageArt }) {
             var(--lamp);
           -webkit-mask: var(--dot);
           mask: var(--dot);
-          filter: blur(calc(var(--lamp) * 0.22)) saturate(1.45) brightness(1.1);
-          opacity: 0.75;
+          /* Lighter than the color of the lamp: the same hue, at a higher HSV value */
+          filter: blur(calc(var(--lamp) * 0.22)) brightness(1.25);
         }
         .lit :global(.lamp) {
           --dot: radial-gradient(circle closest-side at center, #000 54%, transparent 72%) 0 0 / var(--lamp)
