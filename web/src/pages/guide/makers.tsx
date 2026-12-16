@@ -319,9 +319,6 @@ Authorization: Bearer mpx_live_…
     body: (
       <ul>
         <li>
-          <b>Smaller?</b> Smooth it at 95% of its size or less.
-        </li>
-        <li>
           <b>Don&rsquo;t crop or stretch.</b> Not all art is square: center it and leave the rest black.
         </li>
         <li>
