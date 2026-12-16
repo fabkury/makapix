@@ -27,7 +27,7 @@ export default function SocialNotificationBadge() {
         suppressHydrationWarning
       >
         <div className="notification-icon">
-          <ClubIcon name={unreadCount > 0 ? 'notifications' : 'notifications-off'} />
+          <ClubIcon name={unreadCount > 0 ? 'notifications' : 'notifications-off'} trim />
           {unreadCount > 0 && (
             <span className="badge" aria-hidden="true">
               {displayCount}
@@ -45,8 +45,6 @@ export default function SocialNotificationBadge() {
 
         .notification-icon {
           position: relative;
-          width: 32px;
-          height: 32px;
         }
 
         .notification-icon :global(img) {

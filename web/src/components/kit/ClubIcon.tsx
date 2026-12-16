@@ -37,20 +37,41 @@ const WIDTHS: [number, string][] = [
 
 export type ClubIconName = keyof typeof ASSETS | 'pulse';
 
+// Empty space beside each drawing, left and right, in its 128 px file
+const SIDES: Partial<Record<ClubIconName, [number, number]>> = {
+  contribute: [9, 12],
+  logo: [17, 17],
+  notifications: [13, 13],
+  'notifications-off': [13, 13],
+  // An emoji, so this depends on the device
+  pulse: [20, 18],
+  recommended: [3, 3],
+  search: [9, 13],
+};
+
 interface ClubIconProps {
   name: ClubIconName;
   size?: number;
   className?: string;
+  /** Take the empty space beside the drawing away, to set icons evenly in a row. */
+  trim?: boolean;
 }
 
-export default function ClubIcon({ name, size = 32, className = '' }: ClubIconProps) {
+export default function ClubIcon({ name, size = 32, className = '', trim = false }: ClubIconProps) {
+  const [left, right] = (trim && SIDES[name]) || [0, 0];
+  const margins = trim
+    ? {
+        marginLeft: `calc(var(--icon-size, ${size}px) * ${-left / 128})`,
+        marginRight: `calc(var(--icon-size, ${size}px) * ${-right / 128})`,
+      }
+    : undefined;
   if (name === 'pulse') {
     // No drawn button yet
     return (
       <span
         className={`club-icon ${className}`}
         aria-hidden="true"
-        style={{ fontSize: size * 0.75, width: size, height: size, lineHeight: `${size}px`, textAlign: 'center' }}
+        style={{ fontSize: size * 0.75, width: size, height: size, lineHeight: `${size}px`, textAlign: 'center', ...margins }}
       >
         🔥
       </span>
@@ -65,6 +86,7 @@ export default function ClubIcon({ name, size = 32, className = '' }: ClubIconPr
       sizes={`${size}px`}
       width={size}
       height={size}
+      style={margins}
       alt=""
       aria-hidden="true"
     />

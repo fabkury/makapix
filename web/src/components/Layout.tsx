@@ -342,8 +342,8 @@ export default function Layout({ children, title, description }: LayoutProps) {
                 aria-expanded={menuOpen}
                 onClick={() => setMenuOpen((v) => !v)}
               >
-                <ClubIcon name="logo" size={64} className="logo" />
-                <IconChevronDown size={14} />
+                <ClubIcon name="logo" size={64} className="logo" trim />
+                {!isLoggedIn && <IconChevronDown size={14} />}
               </button>
 
               {isLoggedIn && publicSqid && (
@@ -391,7 +391,7 @@ export default function Layout({ children, title, description }: LayoutProps) {
                     aria-label={item.label}
                     aria-current={active ? 'page' : undefined}
                   >
-                    <ClubIcon name={item.icon} />
+                    <ClubIcon name={item.icon} trim />
                     <span className="nav-label">{item.label}</span>
                   </Link>
                 );
@@ -499,18 +499,27 @@ export default function Layout({ children, title, description }: LayoutProps) {
           /* The border is part of the header's height: the page starts right below it */
           height: calc(var(--header-height) - 1px);
           padding: 0 var(--page-pad);
+          /* From one button to the next, on both sides of the header. Half of it
+             is padding on each button, so the buttons are easy to hit. */
+          --bar-gap: 26px;
+          --icon-size: 32px;
+        }
+        .header-top-row :global(.club-icon:not(.logo)) {
+          flex: none;
+          width: var(--icon-size) !important;
+          height: var(--icon-size) !important;
         }
 
         .header-left {
           display: flex;
           align-items: center;
-          gap: 12px;
+          gap: var(--bar-gap);
         }
         .logo-link {
           display: flex;
           align-items: center;
           height: 56px;
-          margin-left: -8px;
+          --icon-size: 64px;
           color: var(--text-muted);
         }
         .logo-link:hover,
@@ -518,15 +527,15 @@ export default function Layout({ children, title, description }: LayoutProps) {
           color: var(--text-primary);
         }
         .logo-link :global(svg) {
-          margin-left: -4px;
+          margin-left: 5px;
         }
         .header-left :global(a.user-profile-link),
         .header-left :global(a.mod-dashboard-link) {
           display: flex;
           align-items: center;
           justify-content: center;
-          width: 32px;
-          height: 32px;
+          width: var(--icon-size);
+          height: var(--icon-size);
           color: var(--text-secondary);
         }
         .header-left :global(a.user-profile-link) {
@@ -537,13 +546,16 @@ export default function Layout({ children, title, description }: LayoutProps) {
         .header-left :global(a.user-profile-link.active) {
           box-shadow: 0 0 0 2px var(--accent-cyan);
         }
+        .header-left :global(a.mod-dashboard-link) {
+          width: 16px;
+        }
         .header-left :global(a.mod-dashboard-link:hover),
         .header-left :global(a.mod-dashboard-link.active) {
           color: var(--accent-cyan);
         }
         .user-avatar {
-          width: 32px;
-          height: 32px;
+          width: 100%;
+          height: 100%;
           object-fit: cover;
           border-radius: 50%;
         }
@@ -551,8 +563,9 @@ export default function Layout({ children, title, description }: LayoutProps) {
         .nav {
           display: flex;
           align-items: center;
-          gap: 2px;
           margin-left: auto;
+          /* The last button's half gap is not part of the page's margin */
+          margin-right: calc(var(--bar-gap) / -2);
         }
         .nav :global(a.nav-item) {
           position: relative;
@@ -560,7 +573,7 @@ export default function Layout({ children, title, description }: LayoutProps) {
           align-items: center;
           gap: 8px;
           height: 46px;
-          padding: 0 12px;
+          padding: 0 calc(var(--bar-gap) / 2);
           border-radius: var(--radius);
           color: var(--text-secondary);
           font-size: 15px;
@@ -578,8 +591,8 @@ export default function Layout({ children, title, description }: LayoutProps) {
         .nav :global(a.nav-item-active::after) {
           content: '';
           position: absolute;
-          left: 12px;
-          right: 12px;
+          left: calc(var(--bar-gap) / 2);
+          right: calc(var(--bar-gap) / 2);
           bottom: -5px;
           height: 3px;
           border-radius: 3px 3px 0 0;
@@ -590,7 +603,7 @@ export default function Layout({ children, title, description }: LayoutProps) {
           display: flex;
           align-items: center;
           gap: 4px;
-          margin-left: 14px;
+          margin-left: calc(var(--bar-gap) / 2 + 14px);
         }
         .header-join :global(a.log-in) {
           padding: 10px 12px;
@@ -641,23 +654,23 @@ export default function Layout({ children, title, description }: LayoutProps) {
         }
 
         @media (max-width: 1060px) {
+          .header-top-row {
+            --bar-gap: 16px;
+            --icon-size: 28px;
+          }
           .nav :global(a.nav-item) {
             gap: 6px;
-            padding: 0 8px;
             font-size: 14px;
-          }
-          .nav :global(a.nav-item .club-icon) {
-            width: 26px;
-            height: 26px;
           }
         }
 
         @media (max-width: 820px) {
           .header-top-row {
-            padding: 0 10px 0 12px;
+            padding: 0 12px;
+            --bar-gap: clamp(8px, 5.6vw - 8px, 20px);
           }
-          .header-left {
-            gap: 8px;
+          .logo-link {
+            --icon-size: 56px;
           }
           .logo-link :global(.logo) {
             width: 56px;
@@ -672,24 +685,8 @@ export default function Layout({ children, title, description }: LayoutProps) {
           }
 
           /* Members: one row, as in the app */
-          .header-member .nav {
-            gap: 0;
-          }
-          .header-member .nav :global(a.nav-item) {
-            justify-content: center;
-            width: clamp(34px, 10.4vw, 44px);
-            padding: 0;
-          }
           .header-member .nav :global(.nav-label) {
             display: none;
-          }
-          .nav :global(a.nav-item .club-icon) {
-            width: 28px;
-            height: 28px;
-          }
-          .header-member .nav :global(a.nav-item-active::after) {
-            left: 6px;
-            right: 6px;
           }
 
           /* Visitors: the names matter more than the height */
@@ -705,9 +702,9 @@ export default function Layout({ children, title, description }: LayoutProps) {
           }
           .header-visitor .nav {
             order: 1;
-            width: calc(100% + 22px);
+            width: calc(100% + 24px);
             height: 48px;
-            margin: 0 -10px 0 -12px;
+            margin: 0 -12px;
             border-top: 1px solid #2c2e3a;
           }
           .header-visitor .nav :global(a.nav-item) {

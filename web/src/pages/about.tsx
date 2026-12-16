@@ -93,7 +93,7 @@ export default function AboutPage() {
           height: auto;
           padding: 8px;
           margin-bottom: 32px;
-          justify-content: center;
+          justify-content: safe center;
           background: rgba(255, 255, 255, 0.05);
           border-radius: 12px;
         }
@@ -129,15 +129,17 @@ export default function AboutPage() {
 
           .about-container :global(.tabs-list) {
             padding: 6px;
+            overflow-x: auto;
           }
 
           .about-container :global(.tabs-list) > :global(* + *) {
-            margin-left: 6px;
+            margin-left: 0;
           }
 
           .about-container :global(.tab-trigger) {
-            padding: 8px 12px;
-            font-size: 0.9rem;
+            flex: 1 0 auto;
+            padding: 8px 5px;
+            font-size: clamp(0.75rem, 3.6vw, 0.9rem);
           }
         }
       `}</style>

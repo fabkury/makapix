@@ -78,6 +78,41 @@ test('member header follows the order of the app', async ({ page }) => {
   ]);
 });
 
+for (const width of [1440, 1000, 390, 320]) {
+  test(`header buttons are evenly spaced at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await seedAuthToken(page);
+    await page.route(/\/api\/auth\/me/, (route) => route.fulfill({ status: 500, json: {} }));
+    await page.goto('/recommended');
+    await expect(page.locator('header .nav-item')).toHaveCount(5);
+    const { left, right } = await page.evaluate(() => {
+      // From the margin box of one icon to the next: drawings have empty sides
+      const box = (el: Element) => {
+        const r = el.getBoundingClientRect();
+        const s = getComputedStyle(el);
+        return { from: r.left - parseFloat(s.marginLeft), to: r.right + parseFloat(s.marginRight) };
+      };
+      const gaps = (boxes: { from: number; to: number }[]) => boxes.slice(1).map((b, i) => b.from - boxes[i].to);
+      const all = (selector: string) => Array.from(document.querySelectorAll(selector));
+      return {
+        left: gaps(all('header .logo, header .user-profile-link, header .notification-icon .club-icon').map(box)),
+        right: gaps(
+          all('header .nav-item').map((item) => {
+            const label = item.querySelector('.nav-label')!;
+            const icon = box(item.querySelector('.club-icon')!);
+            return { from: icon.from, to: label.getClientRects().length ? label.getBoundingClientRect().right : icon.to };
+          }),
+        ),
+      };
+    });
+    expect(left).toHaveLength(2);
+    expect(right).toHaveLength(4);
+    const gaps = [...left, ...right];
+    expect(Math.max(...gaps) - Math.min(...gaps), gaps.join(' ')).toBeLessThan(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  });
+}
+
 test('a visitor is only offered pages that open', async ({ page }) => {
   await page.goto('/recommended');
   await expect(page.locator('header .nav-item')).toHaveText(['Recommended', 'Players', 'Guides']);

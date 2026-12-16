@@ -2,6 +2,7 @@
 
 - **2026-12-16** Scaling rule live on production (PR #336).
 - **2026-12-16** Prototype approved over four rounds. The full website is built and running on development. Not on production.
+- **2026-12-16** First polish round on development: smaller overlay, round avatars, even header spacing, taglines off the profile, the bio band, whole-pixel banners.
 
 ## Open
 
