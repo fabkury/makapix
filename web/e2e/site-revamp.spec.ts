@@ -173,3 +173,33 @@ test('Join free opens the form for new members', async ({ page }) => {
   await page.goto('/auth?mode=register');
   await expect(page.getByRole('button', { name: 'Create account' })).toBeVisible();
 });
+
+for (const width of [1280, 320]) {
+  test(`size rules compare the canvases at one scale, ${width} px wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/size_rules');
+    const squares = page.locator('figure .size > a img, figure .size > .box');
+    await expect(squares).toHaveCount(6);
+    const { sides, labels } = await page.evaluate(() => ({
+      sides: Array.from(document.querySelectorAll('figure .size > a img, figure .size > .box')).map((el) => {
+        const r = el.getBoundingClientRect();
+        return { width: r.width, height: r.height, left: r.left, right: r.right };
+      }),
+      labels: Array.from(document.querySelectorAll('figure .label')).map((el) => {
+        const r = el.getBoundingClientRect();
+        return { left: r.left, right: r.right };
+      }),
+    }));
+    const scale = sides[5].width / 256;
+    [8, 16, 32, 64, 128, 256].forEach((n, i) => {
+      expect(sides[i].width).toBeCloseTo(n * scale, 0);
+      expect(sides[i].height).toBeCloseTo(n * scale, 0);
+    });
+    for (const row of [sides, labels]) {
+      row.slice(1).forEach((b, i) => expect(b.left).toBeGreaterThan(row[i].right));
+    }
+    expect(sides[5].right).toBeLessThanOrEqual(width - 15);
+    // Every small size, rotations included (api/app/vault.py)
+    await expect(page.locator('.groups li')).toHaveCount(14);
+  });
+}
