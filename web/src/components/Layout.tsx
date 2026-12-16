@@ -349,7 +349,7 @@ export default function Layout({ children, title, description }: LayoutProps) {
               {isLoggedIn && publicSqid && (
                 <Link
                   href={`/u/${publicSqid}`}
-                  className={`user-profile-link ${router.pathname === '/u/[sqid]' && router.query.sqid === publicSqid ? 'active' : ''}`}
+                  className="user-profile-link"
                   aria-label="My Profile"
                   suppressHydrationWarning
                 >
@@ -541,10 +541,6 @@ export default function Layout({ children, title, description }: LayoutProps) {
         .header-left :global(a.user-profile-link) {
           border-radius: 50%;
           background: var(--bg-tertiary);
-        }
-        .header-left :global(a.user-profile-link:hover),
-        .header-left :global(a.user-profile-link.active) {
-          box-shadow: 0 0 0 2px var(--accent-cyan);
         }
         .header-left :global(a.mod-dashboard-link) {
           width: 16px;
