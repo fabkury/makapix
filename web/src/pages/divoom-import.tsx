@@ -1162,6 +1162,7 @@ export default function DivoomImportPage() {
               2. Choose artworks ({allItems.length} artworks)
               {selectedIds.size > 0 && <span className="selection-badge">{selectedIds.size} selected</span>}
             </h2>
+            <div className="hint duplicates-note">Duplicated artworks are automatically declined by the server when uploading.</div>
             {!divoomSession ? (
               <div className="muted">Sign in above to load your uploads.</div>
             ) : (
@@ -1900,6 +1901,10 @@ export default function DivoomImportPage() {
           grid-column: 1 / -1;
           color: var(--text-muted);
           font-size: 0.85rem;
+        }
+
+        .duplicates-note {
+          margin-bottom: 12px;
         }
 
         .status {
