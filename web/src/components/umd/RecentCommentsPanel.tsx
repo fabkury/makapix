@@ -156,7 +156,7 @@ export default function RecentCommentsPanel({ sqid }: RecentCommentsPanelProps) 
                       <img
                         src={ensureCompatibleArtUrl(comment.post_art_url)}
                         alt="Artwork"
-                        className="comment-artwork"
+                        className="comment-artwork pixel-art"
                       />
                     )}
                     <div className="comment-details">

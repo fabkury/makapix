@@ -439,7 +439,7 @@ export default function NewAccountWelcomePage() {
                   <img 
                     src={getAvatarUrl(pendingAvatarUrl)} 
                     alt="Avatar" 
-                    className="avatar-preview"
+                    className="avatar-preview pixel-art"
                   />
                 ) : (
                   <div className="avatar-placeholder">

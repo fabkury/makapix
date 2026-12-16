@@ -5,6 +5,7 @@ import Head from 'next/head';
 import '../styles/globals.css';
 import { getAccessToken, isTokenExpired, refreshAccessToken, wasRecentlyLoggedOut } from '../lib/api';
 import { usePageViewTracking } from '../hooks/usePageViewTracking';
+import { installArtScaling } from '../lib/artScaling';
 import { PlayerBarProvider } from '../contexts/PlayerBarContext';
 import { SocialNotificationsProvider } from '../contexts/SocialNotificationsContext';
 
@@ -69,6 +70,9 @@ export default function App({ Component, pageProps }: AppProps) {
 
   // Track page views for analytics
   usePageViewTracking();
+
+  // Smooth when scaled down, crisp when scaled up, for every member picture
+  useEffect(() => installArtScaling(), []);
 
   // Track the session from localStorage
   useEffect(() => {

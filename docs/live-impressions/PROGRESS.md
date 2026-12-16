@@ -13,3 +13,11 @@
   Web Player rows and 401 signed out; in a headless browser on the public
   dev URL new rows slid in without a reload (desktop and phone widths) and a
   row opened its artwork.
+- **2026-12-14** — **PR #335 merged and deployed to prod.** Checked
+  read-only with the smoke account and natural Player traffic: `/config`
+  carries `live_impressions: true`, the stream delivered 4 hints in 45 s,
+  the list returned rows a few seconds old (p3a, pixel-jukebox-64x64,
+  orbit-station-5x240), 401 signed out. `0002` sent. Open: the app team's
+  `0003` (ack + version); they may ask for simulated showings on dev
+  (queue `write_view_event` tasks with `view_type="impression"` from the
+  dev worker).

@@ -76,11 +76,13 @@ body.has-player-bar {
   min-height: 100%;
 }
 
-/* Pixel art images - crisp nearest neighbor scaling */
+/* Pixel art images - crisp nearest neighbor scaling. This is the default until
+   lib/artScaling.ts has measured the picture: shown at 95% of its native size or
+   smaller, it is smoothed instead. */
 .pixel-art,
 img[data-pixel-art="true"],
 .artwork-image,
-/* Avatars: always render with crisp nearest-neighbor (pixelated) interpolation */
+/* Avatars follow the same rule */
 img.avatar,
 img.user-avatar,
 img.avatar-image,
