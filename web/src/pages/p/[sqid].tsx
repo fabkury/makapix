@@ -8,7 +8,6 @@ import SPOImpressionUsersOverlay from "../../components/SPOImpressionUsersOverla
 import StatsPanel from "../../components/StatsPanel";
 import PlayerBar from "../../components/PlayerBarDynamic";
 import ArtStage from "../../components/ArtStage";
-import FollowArtist from "../../components/profile/FollowArtist";
 import MoreByArtist from "../../components/MoreByArtist";
 import SiteFooter from "../../components/SiteFooter";
 import {
@@ -1697,10 +1696,6 @@ export default function PostPage() {
                 </Link>
               ) : (
                 <span className="post-info-author" />
-              )}
-
-              {post.owner?.public_sqid && currentUser && !isOwner && (
-                <FollowArtist sqid={post.owner.public_sqid} apiBaseUrl={API_BASE_URL} />
               )}
 
               <div className="post-info-stats">
