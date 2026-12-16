@@ -1138,7 +1138,7 @@ export default function UserProfilePage() {
                       className="edit-tagline-input"
                       value={editTagline}
                       onChange={(e) => setEditTagline(e.target.value)}
-                      placeholder="Tagline (appears under your name)"
+                      placeholder="Tagline (shown with your name around the Club)"
                       maxLength={100}
                     />
 
@@ -1270,9 +1270,6 @@ export default function UserProfilePage() {
                       badges={profile.tag_badges || []}
                       onAreaClick={() => setShowBadgesOverlay(true)}
                     />
-                    {profile.tagline && (
-                      <p className="tagline">{profile.tagline}</p>
-                    )}
                   </>
                 )}
               </div>
@@ -1744,11 +1741,6 @@ export default function UserProfilePage() {
           line-height: 1.2;
         }
 
-        .tagline {
-          font-size: 0.95rem;
-          color: var(--accent-cyan);
-          margin: 4px 0 12px 0;
-        }
 
         .bio-section-wrapper {
           position: relative;

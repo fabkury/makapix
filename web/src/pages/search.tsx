@@ -33,7 +33,7 @@ interface Post {
 interface User {
   id: string;
   handle: string;
-  display_name: string;
+  tagline?: string | null;
   public_sqid: string;
   avatar_url?: string;
   reputation: number;
@@ -73,6 +73,7 @@ interface UserDirectory {
   public_sqid: string;
   handle: string;
   bio: string | null;
+  tagline?: string | null;
   avatar_url: string | null;
   reputation: number;
   created_at: string;
@@ -407,7 +408,7 @@ function SearchTab({ API_BASE_URL, router }: { API_BASE_URL: string; router: any
                 </div>
                 <div className="user-info">
                   <span className="user-handle">@{result.user.handle}</span>
-                  <span className="user-name">{result.user.display_name}</span>
+                  {result.user.tagline && <span className="user-tagline">{result.user.tagline}</span>}
                 </div>
               </Link>
             ))}
@@ -561,6 +562,7 @@ function SearchTab({ API_BASE_URL, router }: { API_BASE_URL: string; router: any
         .user-info {
           display: flex;
           flex-direction: column;
+          min-width: 0;
         }
 
         .user-handle {
@@ -569,9 +571,12 @@ function SearchTab({ API_BASE_URL, router }: { API_BASE_URL: string; router: any
           color: var(--accent-cyan);
         }
 
-        .user-name {
-          font-size: 0.8rem;
-          color: var(--text-muted);
+        .user-tagline {
+          overflow: hidden;
+          color: var(--text-secondary);
+          font-size: 0.85rem;
+          text-overflow: ellipsis;
+          white-space: nowrap;
         }
 
         .load-more-container {
@@ -1054,6 +1059,7 @@ function UsersTab({ API_BASE_URL, router }: { API_BASE_URL: string; router: any 
                     </div>
                     <div className="user-info">
                       <span className="user-handle">{user.handle}</span>
+                      {user.tagline && <span className="user-tagline">{user.tagline}</span>}
                       {user.reputation > 0 && (
                         <span className="user-reputation">{user.reputation}</span>
                       )}
@@ -1287,6 +1293,14 @@ function UsersTab({ API_BASE_URL, router }: { API_BASE_URL: string; router: any 
 
         .browse-link:hover {
           transform: translateY(-2px);
+        }
+
+        .user-tagline {
+          overflow: hidden;
+          color: var(--text-secondary);
+          font-size: 0.85rem;
+          text-overflow: ellipsis;
+          white-space: nowrap;
         }
 
         .users-count {

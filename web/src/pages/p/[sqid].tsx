@@ -121,6 +121,7 @@ interface Post {
     display_name: string;
     public_sqid: string;
     user_key?: string;
+    tagline?: string | null;
     avatar_url?: string | null;
   };
 }
@@ -1683,8 +1684,15 @@ export default function PostPage() {
                       </svg>
                     </div>
                   )}
-                  <span className="post-info-handle">
-                    {post.owner.display_name || post.owner.handle}
+                  <span className="post-info-name">
+                    <span className="post-info-handle">
+                      {post.owner.display_name || post.owner.handle}
+                    </span>
+                    {post.owner.tagline && (
+                      <span className="post-info-tagline">
+                        {post.owner.tagline}
+                      </span>
+                    )}
                   </span>
                 </Link>
               ) : (
@@ -2588,6 +2596,21 @@ export default function PostPage() {
           align-items: center;
           justify-content: center;
           color: var(--text-muted);
+        }
+
+        .post-info-name {
+          display: flex;
+          flex-direction: column;
+          min-width: 0;
+          line-height: 1.3;
+        }
+
+        .post-info-tagline {
+          overflow: hidden;
+          color: var(--text-secondary);
+          font-size: 0.85rem;
+          text-overflow: ellipsis;
+          white-space: nowrap;
         }
 
         .post-info-handle {
