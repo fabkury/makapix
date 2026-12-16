@@ -314,7 +314,7 @@ function FeaturesTab() {
     {
       icon: <IconLink size={22} />,
       title: 'MQTT + HTTP API',
-      description: 'Connect microcontrollers via MQTT for real-time updates, HTTP for downloads',
+      description: 'Connect microcontrollers via MQTT or the HTTPS API',
     },
     {
       icon: <IconSliders size={22} />,
