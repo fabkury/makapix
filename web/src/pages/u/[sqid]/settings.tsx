@@ -728,7 +728,7 @@ export default function ContentSettingsPage() {
         .block-avatar {
           width: 36px;
           height: 36px;
-          border-radius: 8px;
+          border-radius: 50%;
           object-fit: cover;
           flex-shrink: 0;
           image-rendering: pixelated;

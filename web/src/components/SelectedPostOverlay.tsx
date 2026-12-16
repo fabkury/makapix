@@ -340,7 +340,7 @@ const postHeaderRightStyles: React.CSSProperties = {
 const postAuthorAvatarStyles: React.CSSProperties = {
   width: 32,
   height: 32,
-  borderRadius: 0,
+  borderRadius: "50%",
   objectFit: "cover",
   imageRendering: "pixelated",
 };

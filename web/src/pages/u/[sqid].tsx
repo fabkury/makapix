@@ -1625,7 +1625,7 @@ export default function UserProfilePage() {
         .avatar {
           width: 128px;
           height: 128px;
-          border-radius: 0;
+          border-radius: 50%;
           object-fit: cover;
           box-shadow: 0 0 0 6px var(--bg-primary);
           image-rendering: pixelated;
@@ -1646,6 +1646,7 @@ export default function UserProfilePage() {
           cursor: pointer;
           opacity: 0;
           transition: opacity var(--transition-fast), background var(--transition-fast);
+          border-radius: 50%;
         }
 
         .avatar-container:hover .avatar-dropzone {
@@ -1687,7 +1688,7 @@ export default function UserProfilePage() {
         .avatar-placeholder {
           width: 128px;
           height: 128px;
-          border-radius: 0;
+          border-radius: 50%;
           background: var(--accent-cyan);
           display: flex;
           align-items: center;

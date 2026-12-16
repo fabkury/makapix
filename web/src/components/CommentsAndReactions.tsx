@@ -863,6 +863,7 @@ export default function CommentsAndReactions({
           color: var(--text-muted);
           font-size: 13px;
           line-height: 1;
+          border-radius: 50%;
         }
 
         .makapix-comment-avatar img {

@@ -609,6 +609,7 @@ export default function PulsePage() {
           align-items: center;
           justify-content: center;
           font-size: 18px;
+          border-radius: 50%;
         }
 
         .pulse-card :global(a.pulse-avatar img) {

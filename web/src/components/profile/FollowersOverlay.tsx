@@ -185,6 +185,7 @@ export default function FollowersOverlay({
           justify-content: center;
           font-size: 1.2rem;
           flex-shrink: 0;
+          border-radius: 50%;
         }
         .follower-handle {
           color: var(--text-primary);

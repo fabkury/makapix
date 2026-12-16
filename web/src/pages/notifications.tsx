@@ -419,7 +419,7 @@ export default function NotificationsPage() {
                           alt=""
                           width={64}
                           height={64}
-                          className="notification-artwork pixel-art"
+                          className="notification-artwork notification-avatar pixel-art"
                         />
                       </span>
                     )}
@@ -429,7 +429,7 @@ export default function NotificationsPage() {
                         alt=""
                         width={64}
                         height={64}
-                        className="notification-artwork pixel-art"
+                        className="notification-artwork notification-avatar pixel-art"
                         aria-hidden="true"
                       />
                     )}
@@ -566,6 +566,10 @@ export default function NotificationsPage() {
 
         .notification-icon .emoji {
           font-size: 16px;
+        }
+
+        .notification-item :global(.notification-avatar) {
+          border-radius: 50%;
         }
 
         .notification-icon .actor-avatar {

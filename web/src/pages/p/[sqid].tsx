@@ -2576,7 +2576,7 @@ export default function PostPage() {
         .post-info-avatar {
           width: 32px;
           height: 32px;
-          border-radius: 0;
+          border-radius: 50%;
           object-fit: cover;
           image-rendering: pixelated;
           flex-shrink: 0;

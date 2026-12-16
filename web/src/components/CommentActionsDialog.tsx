@@ -443,6 +443,7 @@ export default function CommentActionsDialog({
           justify-content: center;
           flex-shrink: 0;
           overflow: hidden;
+          border-radius: 50%;
         }
         .cad-avatar img {
           width: 100%;

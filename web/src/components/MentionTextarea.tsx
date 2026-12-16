@@ -406,7 +406,7 @@ export default function MentionTextarea({
         .mention-avatar {
           width: 24px;
           height: 24px;
-          border-radius: 4px;
+          border-radius: 50%;
           object-fit: cover;
           flex-shrink: 0;
           margin-right: 10px;

@@ -170,6 +170,7 @@ export default function SPOReactionUsersOverlay({
                     style={{
                       width: 32,
                       height: 32,
+                      borderRadius: '50%',
                       background: '#1a1a24',
                       display: 'flex',
                       alignItems: 'center',
@@ -264,6 +265,7 @@ export default function SPOReactionUsersOverlay({
                         style={{
                           width: 32,
                           height: 32,
+                          borderRadius: '50%',
                           background: '#1a1a24',
                           display: 'flex',
                           alignItems: 'center',

@@ -246,7 +246,7 @@ export default function SPOCommentsOverlay({
             width: 32,
             height: 32,
             marginRight: 8,
-            borderRadius: 0,
+            borderRadius: '50%',
             background: '#1a1a24',
             display: 'flex',
             alignItems: 'center',
@@ -267,7 +267,7 @@ export default function SPOCommentsOverlay({
                   width: '100%',
                   height: '100%',
                   objectFit: 'cover',
-                  borderRadius: 0,
+                  borderRadius: '50%',
                   imageRendering: 'pixelated',
                 }}
               />

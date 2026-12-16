@@ -529,6 +529,7 @@ export default function Layout({ children, title, description }: LayoutProps) {
           color: var(--text-secondary);
         }
         .header-left :global(a.user-profile-link) {
+          border-radius: 50%;
           background: var(--bg-tertiary);
         }
         .header-left :global(a.user-profile-link:hover),
@@ -543,6 +544,7 @@ export default function Layout({ children, title, description }: LayoutProps) {
           width: 32px;
           height: 32px;
           object-fit: cover;
+          border-radius: 50%;
         }
 
         .nav {
