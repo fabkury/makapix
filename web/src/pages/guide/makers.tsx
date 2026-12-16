@@ -314,26 +314,6 @@ Authorization: Bearer mpx_live_…
     ),
   },
   {
-    id: 'show',
-    title: 'Show it properly',
-    body: (
-      <ul>
-        <li>
-          <b>Don&rsquo;t crop or stretch.</b> Not all art is square: center it and leave the rest black.
-        </li>
-        <li>
-          <b>Keep each frame&rsquo;s timing.</b> It is in the file, and frames differ.
-        </li>
-        <li>
-          <b>Transparent?</b> Put it on black.
-        </li>
-        <li>
-          <b>Next one?</b> After 30 seconds, or once the animation has played in full.
-        </li>
-      </ul>
-    ),
-  },
-  {
     id: 'tell',
     title: 'Tell the artist',
     body: (
