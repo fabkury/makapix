@@ -28,6 +28,7 @@ import {
   unblockUser,
 } from '../../lib/api';
 import ReportDialog from '../../components/ReportDialog';
+import BannerArt from '../../components/profile/BannerArt';
 import BannerDialog from '../../components/profile/BannerDialog';
 import { ensureCompatibleArtUrl } from '../../utils/imageCompat';
 import { usePlayerBarOptional } from '../../contexts/PlayerBarContext';
@@ -105,6 +106,14 @@ export default function UserProfilePage() {
   const [followListMode, setFollowListMode] = useState<'followers' | 'following'>('followers');
 
   // Edit mode state
+  const [isNarrow, setIsNarrow] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 768px)');
+    const update = () => setIsNarrow(query.matches);
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
   const [isEditing, setIsEditing] = useState(false);
   const [editHandle, setEditHandle] = useState('');
   const [editBio, setEditBio] = useState('');
@@ -977,6 +986,8 @@ export default function UserProfilePage() {
 
   // Blocked profiles never show a banner (the server already withholds it).
   const banner = isBlocked ? null : (profile.banner ?? null);
+  // Give or take half an art pixel: the banner shows whole ones
+  const bannerHeight = isNarrow ? 160 : 256;
   const canEditBanner = isEditing && profile.is_own_profile;
 
   return (
@@ -999,46 +1010,47 @@ export default function UserProfilePage() {
           channelContext={activeTab === 'favourites' ? profile.public_sqid : null}
         />
       )}
+      {/* Profile banner (docs/profile-banner/): a chosen community artwork,
+          in whole art pixels; tapping it opens the artwork's page */}
+      {banner && (
+        <div className="profile-banner">
+          <Link
+            href={`/p/${banner.post_sqid}`}
+            className="profile-banner-link"
+            title={`"${banner.title}" by ${banner.owner_handle}`}
+            aria-label={`Banner artwork: ${banner.title} by ${banner.owner_handle}`}
+          >
+            <BannerArt
+              src={ensureCompatibleArtUrl(banner.art_url, banner.frame_count)}
+              width={banner.width}
+              height={banner.height}
+              position={banner.position}
+              wishedHeight={bannerHeight}
+            />
+          </Link>
+          {canEditBanner && (
+            <button
+              type="button"
+              className="banner-edit-btn"
+              onClick={() => setShowBannerDialog(true)}
+            >
+              Change banner
+            </button>
+          )}
+        </div>
+      )}
+      {!banner && canEditBanner && (
+        <button
+          type="button"
+          className="profile-banner-add"
+          onClick={() => setShowBannerDialog(true)}
+        >
+          Add a profile banner
+        </button>
+      )}
       <div className="profile-container">
         {/* Profile Header */}
         <div className="profile-header-wrapper">
-          {/* Profile banner (docs/profile-banner/): a chosen community artwork,
-              cover-cropped; tapping it opens the artwork's page */}
-          {banner && (
-            <div className="profile-banner">
-              <Link
-                href={`/p/${banner.post_sqid}`}
-                className="profile-banner-link"
-                title={`"${banner.title}" by ${banner.owner_handle}`}
-                aria-label={`Banner artwork: ${banner.title} by ${banner.owner_handle}`}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={ensureCompatibleArtUrl(banner.art_url, banner.frame_count)}
-                  alt=""
-                  style={{ objectPosition: `50% ${banner.position}%` }}
-                />
-              </Link>
-              {canEditBanner && (
-                <button
-                  type="button"
-                  className="banner-edit-btn"
-                  onClick={() => setShowBannerDialog(true)}
-                >
-                  Change banner
-                </button>
-              )}
-            </div>
-          )}
-          {!banner && canEditBanner && (
-            <button
-              type="button"
-              className="profile-banner-add"
-              onClick={() => setShowBannerDialog(true)}
-            >
-              Add a profile banner
-            </button>
-          )}
           <div className={`profile-header ${banner ? 'with-banner' : ''}`}>
             {/* Identity Row: Avatar + Info + Desktop Action Buttons */}
             <div className="identity-row">
@@ -1512,24 +1524,6 @@ export default function UserProfilePage() {
 
         .profile-banner {
           position: relative;
-          width: 100%;
-          height: 256px;
-          overflow: hidden;
-          background: var(--bg-secondary);
-        }
-
-        .profile-banner :global(.profile-banner-link) {
-          display: block;
-          width: 100%;
-          height: 100%;
-        }
-
-        .profile-banner img {
-          display: block;
-          width: 100%;
-          height: 100%;
-          object-fit: cover;
-          image-rendering: pixelated;
         }
 
         .banner-edit-btn {
@@ -1588,9 +1582,6 @@ export default function UserProfilePage() {
         }
 
         @media (max-width: 768px) {
-          .profile-banner {
-            height: 160px;
-          }
           .profile-header.with-banner .avatar-container {
             margin-top: -48px;
           }

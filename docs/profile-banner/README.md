@@ -14,12 +14,13 @@ Tests: `api/tests/test_profile_banner.py`.
 | B1 | The banner is any community artwork: the member's own, or another member's. |
 | B2 | No banner chosen = no header art. Nothing is picked automatically and no pattern is generated. (The app drops its automatic backdrop.) |
 | B3 | Animated artworks are allowed and the banner plays them. |
-| B4 | The artwork is cover-cropped (scaled to fill the width, crisp pixels, centered horizontally). The member picks the vertical focus, an integer 0 (top) to 100 (bottom), default 50. |
+| B4 | The artwork fills the width with crisp pixels, centered horizontally. The member picks the vertical focus, an integer 0 (top) to 100 (bottom), default 50. |
 | B5 | The banner is a live reference, not a copy. When the artwork stops being showable the banner disappears; if that is undone it comes back. |
 | B6 | Choosing happens in two places: "Use as profile banner" on every artwork, and a picker in profile edit (My artworks, Reacted, Highlights) with reposition and remove. |
 | B7 | Tapping the banner opens the artwork's page. No always-visible credit label. |
 | B8 | The artist of someone else's artwork gets a `profile_banner` notification, once per member and artwork. |
 | B9 | Another member's artwork must be approved for public release. The member's own artwork only has to be showable (pending approval is fine, as on their gallery). No per-artist opt-out; blocking the member is the way out. |
+| B10 | (2026-12-16, website) A banner only shows whole art pixels: none is cut in the middle. |
 
 ## When a banner shows
 
@@ -72,8 +73,10 @@ clients' launch signal.
 
 ## Rendering
 
-`object-fit: cover; object-position: 50% {position}%; image-rendering:
-pixelated`. Only the vertical axis is adjustable; when the artwork is wider
-than the banner area the crop is horizontal and `position` has no visible
-effect. The website's banner is 220 px high (140 px on phones) across the
-full window width, with the avatar straddling its lower edge.
+`web/src/components/profile/BannerArt.tsx`. Only the vertical part is
+adjustable. The artwork fills the window's width, so all its columns show; an
+artwork too flat to reach the height loses whole columns at the sides instead.
+The height is the nearest whole number of rows to 256 px (160 px on phones),
+which puts it half an art pixel above or below that at most. `position` picks
+the first row: 0 the top rows, 100 the bottom ones. The avatar straddles the
+lower edge. The app still crops its own way.

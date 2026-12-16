@@ -15,7 +15,8 @@
  * give a member's picture `className="pixel-art"` (or any other
  * `image-rendering: pixelated`) and the rule takes it from there. Pictures that
  * do not ask for crisp rendering, and the site's own same-origin assets (logos,
- * badges, buttons), are left alone.
+ * badges, buttons), are left alone. Transforms are not seen here: a picture
+ * enlarged by one says by how much in `data-enlarged`.
  */
 
 export const SMOOTH_AT_OR_BELOW = 0.95;
@@ -34,7 +35,7 @@ export function displayScale(img: HTMLImageElement): number {
         : fit === 'none'
           ? 1
           : Math.max(w / nw, h / nh); // cover; fill keeps its larger axis crisp
-  return scale * (window.devicePixelRatio || 1);
+  return scale * (Number(img.dataset.enlarged) || 1) * (window.devicePixelRatio || 1);
 }
 
 function isSiteAsset(img: HTMLImageElement): boolean {

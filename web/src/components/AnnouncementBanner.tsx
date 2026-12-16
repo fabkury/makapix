@@ -43,7 +43,7 @@ export default function AnnouncementBanner() {
       return;
     }
     const update = () =>
-      root.style.setProperty('--banner-height', `${el.offsetHeight}px`);
+      root.style.setProperty('--banner-height', `${Math.ceil(el.getBoundingClientRect().height)}px`);
     update();
     const observer = new ResizeObserver(update);
     observer.observe(el);
@@ -88,7 +88,8 @@ export default function AnnouncementBanner() {
           color: #16151c;
           font-size: 15px;
           font-weight: 600;
-          line-height: 1.3;
+          /* Whole pixels: the page starts where this ends */
+          line-height: 20px;
           text-align: center;
         }
         .announcement-banner :global(a.announcement-link) {
@@ -111,6 +112,7 @@ export default function AnnouncementBanner() {
           .announcement-banner {
             padding-left: 16px;
             font-size: 14px;
+            line-height: 18px;
             text-align: left;
           }
         }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Button from "../kit/Button";
 import { Slider } from "../kit/Slider";
+import BannerArt, { type BannerCrop } from "./BannerArt";
 import {
   authenticatedFetch,
   removeProfileBanner,
@@ -50,6 +51,8 @@ interface FeedState {
   failed: boolean;
 }
 
+const PREVIEW_HEIGHT = 120;
+
 const EMPTY_FEED: FeedState = {
   items: [],
   cursor: null,
@@ -67,8 +70,8 @@ const TAB_LABELS: Record<PickerTab, string> = {
 /**
  * Choose, reposition or remove the profile banner (docs/profile-banner/).
  *
- * The banner is any community artwork, shown cover-cropped across the profile
- * header; the member sets the vertical focus by dragging the preview or with
+ * The banner is any community artwork, shown in whole art pixels across the
+ * profile header; the member sets the vertical focus by dragging the preview or with
  * the slider. Opened from an artwork's menu ("Use as profile banner") with
  * that artwork, or from profile edit with the picker.
  */
@@ -91,8 +94,7 @@ export default function BannerDialog({
     reacted: EMPTY_FEED,
   });
 
-  const frameRef = useRef<HTMLDivElement>(null);
-  const imgRef = useRef<HTMLImageElement>(null);
+  const cropRef = useRef<BannerCrop | null>(null);
   const dragRef = useRef<{ y: number; position: number } | null>(null);
 
   const initialSqid = initial?.postSqid ?? null;
@@ -190,14 +192,9 @@ export default function BannerDialog({
   };
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
-    const frame = frameRef.current;
-    const img = imgRef.current;
-    if (!drag || !frame || !img || !img.naturalWidth) return;
-    const shown = Math.max(
-      frame.clientHeight,
-      (frame.clientWidth * img.naturalHeight) / img.naturalWidth,
-    );
-    const travel = shown - frame.clientHeight;
+    const crop = cropRef.current;
+    if (!drag || !crop) return;
+    const travel = (e.currentTarget.clientHeight * crop.hiddenRows) / crop.rows;
     if (travel <= 0) return;
     const next = drag.position - ((e.clientY - drag.y) / travel) * 100;
     setPosition(Math.round(Math.min(100, Math.max(0, next))));
@@ -279,7 +276,6 @@ export default function BannerDialog({
         ) : (
           <>
             <div
-              ref={frameRef}
               className={`banner-frame ${candidate ? "has-art" : ""}`}
               onPointerDown={candidate ? onPointerDown : undefined}
               onPointerMove={candidate ? onPointerMove : undefined}
@@ -287,13 +283,13 @@ export default function BannerDialog({
               onPointerCancel={onPointerUp}
             >
               {candidate ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  ref={imgRef}
+                <BannerArt
                   src={candidate.artUrl}
-                  alt=""
-                  draggable={false}
-                  style={{ objectPosition: `50% ${position}%` }}
+                  position={position}
+                  wishedHeight={PREVIEW_HEIGHT}
+                  onCrop={(crop) => {
+                    cropRef.current = crop;
+                  }}
                 />
               ) : (
                 <span className="banner-empty">Pick an artwork below</span>
@@ -457,13 +453,11 @@ export default function BannerDialog({
           user-select: none;
         }
         .banner-frame.has-art {
+          /* The banner sets its own height: whole rows of art pixels */
+          aspect-ratio: auto;
           cursor: ns-resize;
         }
-        .banner-frame img {
-          width: 100%;
-          height: 100%;
-          object-fit: cover;
-          image-rendering: pixelated;
+        .banner-frame :global(.banner-art) {
           pointer-events: none;
         }
         .banner-empty {

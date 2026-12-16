@@ -496,7 +496,8 @@ export default function Layout({ children, title, description }: LayoutProps) {
           display: flex;
           align-items: center;
           justify-content: space-between;
-          height: var(--header-height);
+          /* The border is part of the header's height: the page starts right below it */
+          height: calc(var(--header-height) - 1px);
           padding: 0 var(--page-pad);
         }
 
