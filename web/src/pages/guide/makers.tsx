@@ -319,10 +319,6 @@ Authorization: Bearer mpx_live_…
     body: (
       <ul>
         <li>
-          <b>Larger?</b> Nearest neighbor, whole numbers. On a 720-pixel screen, 64 × 64 art is shown 11 times larger,
-          with a thin border.
-        </li>
-        <li>
           <b>Smaller?</b> Smooth it at 95% of its size or less.
         </li>
         <li>
