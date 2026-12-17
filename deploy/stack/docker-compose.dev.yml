@@ -172,6 +172,8 @@ services:
       caddy.@needpass.not.header: "Cookie *mpx_dev_gate=${DEV_GATE_COOKIE:?set it in .env.dev, e.g. openssl rand -hex 32}*"
       caddy.handle_2.basicauth: "@needpass"
       caddy.handle_2.basicauth.developer: "$$2a$$14$$HuDhfHqjGJJ3Mm9pamHDwum90R/HrCWVDRuTrc92pk.gy83XHCT.a"
+      caddy.handle_2.basicauth.divoom_fans: "$$2a$$14$$zL57ZklRKyQXh9oU8vl5dehvGnbKwBnCC2p9SlMecIY5vmz93miWi"
+      caddy.handle_2.basicauth.test_user: "$$2a$$14$$eK5iB0kb6ssHOcFKepdQq.YBQsGgzikGbkfSKxyHl/4TBPXMCZ4de"
       caddy.handle_2.reverse_proxy: "{{upstreams 3000}}"
       caddy.handle_2.reverse_proxy.header_down: "+Set-Cookie \"mpx_dev_gate=${DEV_GATE_COOKIE}; Path=/; HttpOnly; Secure; SameSite=Lax\""
     deploy:
