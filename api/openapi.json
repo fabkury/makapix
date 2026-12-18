@@ -3358,7 +3358,7 @@
         "type": "object"
       },
       "LiveImpression": {
-        "description": "One showing of an artwork on a player, for the \"Live on players\" feed.\nDeliberately no member, Player name, id or key (docs/live-impressions/).",
+        "description": "A device's latest showing of an artwork, for the \"Live on players\" feed.\nDeliberately no member, Player name, id or key (docs/live-impressions/).",
         "properties": {
           "device_model": {
             "anyOf": [
@@ -18096,7 +18096,7 @@
     },
     "/v1/live/impressions": {
       "get": {
-        "description": "The newest showings of artworks on players, from the last 60 minutes,\nnewest first (signed-in members only).\n\nA row names the device model, never the member who owns the device.\nOnly artworks the Recent feed would show the caller are included. The\n`live.impressions` hint on the SSE stream says when to refetch.",
+        "description": "The newest showings of artworks on players, from the last 60 minutes,\nnewest first (signed-in members only).\n\nOne row per device and artwork: a device that shows the same artwork\nagain moves its row to the top (same `id`, newer `shown_at`) instead of\nadding one. At most 3 rows per device, its most recent artworks.\n\nA row names the device model, never the member who owns the device.\nOnly artworks the Recent feed would show the caller are included. The\n`live.impressions` hint on the SSE stream says when to refetch.",
         "operationId": "get_live_impressions_v1_live_impressions_get",
         "parameters": [
           {

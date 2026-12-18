@@ -17,6 +17,7 @@ devices are displaying the Club's artworks right now.
 | D3 | **Scrolling feed**: thumbnail + one sentence, newest on top. Tapping a row opens the artwork. |
 | D4 | Title **"Live on players"**, with a pulsing live dot. |
 | D5 | Website and app both; the app team was sent the contract before the build (`messages/0001`). |
+| D6 | **One device cannot fill the list** (owner, 2026-12-18, after a p3a looped one artwork every 30 s all night and took all 20 rows). One row per device and artwork in the window (a repeat moves the row to the top: same `id`, newer `shown_at`); at most 3 rows per device; no hint for a repeat. Server-only; the app was told in `messages/0004`. Impressions are still all recorded and counted. |
 
 Taken without a question: signed-in members only (the Contribute page
 already requires sign-in; hints are members-only); only artworks the viewer
@@ -29,8 +30,11 @@ could see in the Recent feed; a 60-minute window.
 - `GET /v1/config` → `live_impressions: true` (feature gate).
 - `GET /v1/live/impressions?limit=20` → `{"items": [{id, shown_at,
   device_model, web_player, post}]}`, newest first, last 60 minutes.
+  Since `0004` (D6): one row per (device, artwork), ≤3 per device; `id` is a
+  salted hash of the row, stable while the row stays in the window.
 - Hint topic `live.impressions` on the SSE stream (`?hints=1`), at most one
-  per 5 s; clients refetch the list while the section is on screen.
+  per 5 s, and none for a repeat (D6); clients refetch the list while the
+  section is on screen.
 
 ## Server pieces
 
