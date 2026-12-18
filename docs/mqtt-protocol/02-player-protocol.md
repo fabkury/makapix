@@ -655,7 +655,7 @@ Players send periodic status updates to `makapix/player/{player_key}/status` wit
 On receiving a status update, the server:
 - Updates `Player.connection_status` in the database
 - Updates `Player.last_seen_at` to current UTC time
-- Updates `Player.current_post_id` if provided
+- Updates `Player.current_post_id` if provided. A value that is not an integer naming an existing post is stored as null (and logged, at most hourly per player); the rest of the update is still applied
 - Updates `Player.firmware_version` if provided
 
 ### Recommended Behavior
