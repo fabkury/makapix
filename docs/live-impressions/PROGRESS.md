@@ -21,3 +21,9 @@
   `0003` (ack + version); they may ask for simulated showings on dev
   (queue `write_view_event` tasks with `view_type="impression"` from the
   dev worker).
+- **2026-12-18** — App `0003`: shipped in 1.29.0 (Android vc 78 on Play
+  2026-12-15; iOS build 54 in review). A prod p3a (fw 1.1.0) stuck on one
+  artwork since 2026-12-17 22:18 UTC, one showing every 30 s, filled all 20
+  rows. Owner chose D6 (one row per device+artwork, ≤3 per device, no hint
+  for a repeat). `0004` sent to the app team before the build (nothing for
+  them to change).

@@ -650,13 +650,19 @@ def write_view_event(self, event_data: dict) -> None:
                 player_id=player_id,
             )
 
+        if event_data["view_type"] == "impression":
+            from .services.live_impressions import Showing
+
+            showing = Showing.of(view_event)
+
         db.commit()
 
-        # "Live on players" (docs/live-impressions/): open clients refetch.
+        # "Live on players" (docs/live-impressions/): open clients refetch,
+        # unless the showing only repeats a row they already have.
         if event_data["view_type"] == "impression":
             from .services.live_impressions import hint_new_showing
 
-            hint_new_showing(db, viewer_user_id)
+            hint_new_showing(db, showing)
 
         logger.debug(f"Wrote deferred view event for post {post_id}")
 
