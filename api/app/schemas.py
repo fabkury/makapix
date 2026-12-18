@@ -1180,10 +1180,10 @@ class PulseCard(BaseModel):
 
 
 class LiveImpression(BaseModel):
-    """One showing of an artwork on a player, for the "Live on players" feed.
+    """A device's latest showing of an artwork, for the "Live on players" feed.
     Deliberately no member, Player name, id or key (docs/live-impressions/)."""
 
-    id: str  # opaque; unique per showing, stable across requests
+    id: str  # opaque; unique per (device, artwork) row, stable across requests
     shown_at: datetime
     device_model: str | None = None  # as the player reports it
     web_player: bool = False  # shown by the website's Web Player

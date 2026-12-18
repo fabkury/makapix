@@ -23,6 +23,10 @@ def get_live_impressions(
     The newest showings of artworks on players, from the last 60 minutes,
     newest first (signed-in members only).
 
+    One row per device and artwork: a device that shows the same artwork
+    again moves its row to the top (same `id`, newer `shown_at`) instead of
+    adding one. At most 3 rows per device, its most recent artworks.
+
     A row names the device model, never the member who owns the device.
     Only artworks the Recent feed would show the caller are included. The
     `live.impressions` hint on the SSE stream says when to refetch.
