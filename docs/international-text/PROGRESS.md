@@ -26,3 +26,7 @@
   (1 non-ASCII handle, 9 bios, 1 tagline, 171 titles, 373 descriptions, 158
   comments scanned), so the cap changes nothing already stored. App reply
   `0003` received (ack; app fixes ship after 1.31.0).
+- 2026-12-18: **live on prod** (PR #339, deployed 16:44 UTC). Checked over
+  HTTPS: `/config` `max_combining_marks: 4`; 6 marks in a handle →
+  `too_many_marks`; site CSS carries `overflow-wrap: break-word`; pages 200.
+  `0004-server-…` (live on prod) sent to the app team.

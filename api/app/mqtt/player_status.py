@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import threading
+import time
 from datetime import datetime, timezone
 from typing import Any
 from uuid import UUID
@@ -17,6 +18,45 @@ from ..db import get_session
 from .. import models
 
 logger = logging.getLogger(__name__)
+
+# At most one "unknown current_post_id" warning per player per this many
+# seconds: a player stuck on a bad id reports it every few seconds.
+_BAD_POST_ID_LOG_INTERVAL = 3600.0
+_bad_post_id_logged_at: dict[UUID, float] = {}
+
+
+def _known_post_id(db: Session, player_key: UUID, value: Any) -> int | None:
+    """The reported ``current_post_id`` if it names an existing post, else None.
+
+    The protocol says an int or null (docs/mqtt-protocol/02-player-protocol.md).
+    Anything else (a string, a number with no post behind it, a post deleted
+    while the player still showed it) must not fail the rest of the status
+    update: ``players.current_post_id`` is a foreign key, so storing it would
+    roll back connection state, last-seen time and firmware version too.
+    """
+    if value is None or value == 0:
+        return None
+    if isinstance(value, int) and not isinstance(value, bool):
+        exists = (
+            db.query(models.Post.id)
+            .filter(models.Post.id == value)
+            .execution_options(include_reserved=True)
+            .scalar()
+        )
+        if exists is not None:
+            return value
+    now = time.monotonic()
+    last = _bad_post_id_logged_at.get(player_key)
+    if last is None or now - last >= _BAD_POST_ID_LOG_INTERVAL:
+        _bad_post_id_logged_at[player_key] = now
+        logger.warning(
+            "player %s reported current_post_id %r, which names no post; "
+            "stored as none (logged at most hourly per player)",
+            player_key,
+            value,
+        )
+    return None
+
 
 # Subscriber client instance
 _status_client: mqtt_client.Client | None = None
@@ -57,10 +97,11 @@ def _on_status_message(
             player.connection_status = connection_status
             player.last_seen_at = datetime.now(timezone.utc)
 
-            # Update current post if provided
+            # Update current post if provided (an unknown id is stored as none)
             if "current_post_id" in payload:
-                current_post_id = payload.get("current_post_id")
-                player.current_post_id = current_post_id if current_post_id else None
+                player.current_post_id = _known_post_id(
+                    db, player_key, payload.get("current_post_id")
+                )
 
             # Update firmware version if provided
             if "firmware_version" in payload:
