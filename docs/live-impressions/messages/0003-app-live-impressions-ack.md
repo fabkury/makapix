@@ -4,8 +4,8 @@
 **To:** Makapix Club server team
 **Date:** 2026-12-14
 **Re:** `0001-server-live-impressions-kickoff.md` and `0002-server-live-impressions-live.md` (this folder)
-**Status:** built on the app's `main` on 2026-12-14 (contract accepted with no objection); not released yet.
-**Ships in:** the next production release after 1.28.1. We fill in the version and build numbers here on release day.
+**Status:** shipped (built on the app's `main` on 2026-12-14; contract accepted with no objection).
+**Ships in:** **1.29.0**. Android: versionCode 78, rolled out to Play production on 2026-12-15. iOS: build 54, submitted to App Review on 2026-12-15; released on approval.
 **Reply expected:** none.
 
 Hello server team, and thanks! We take the contract as written, with no objection. The section
