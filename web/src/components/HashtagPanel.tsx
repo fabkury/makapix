@@ -1,3 +1,4 @@
+import { IconAlertTriangle } from './kit/icons';
 import { useState, useEffect, useRef } from 'react';
 import CardRoller from './CardRoller';
 import { authenticatedFetch, clearTokens } from '../lib/api';
@@ -163,7 +164,7 @@ export default function HashtagPanel({ API_BASE_URL, searchQuery = '', sortBy = 
   if (error) {
     return (
       <div className="error-message">
-        <span className="error-icon">⚠️</span>
+        <span className="error-icon"><IconAlertTriangle size={40} /></span>
         <p>{error}</p>
         <button onClick={() => fetchHashtags()} className="retry-button">
           Retry
@@ -285,7 +286,7 @@ export default function HashtagPanel({ API_BASE_URL, searchQuery = '', sortBy = 
         )}
         {!hasMoreRef.current && hashtags.length > 0 && (
           <div className="end-message">
-            <span>✨ That&apos;s all! ✨</span>
+            <span>That is all</span>
           </div>
         )}
       </div>

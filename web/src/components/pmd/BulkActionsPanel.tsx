@@ -1,3 +1,4 @@
+import { IconChevronDown, IconChevronRight } from '../kit/icons';
 import { useState, useEffect, useRef, useMemo } from 'react';
 
 interface License {
@@ -185,7 +186,7 @@ export function BulkActionsPanel({
           onClick={() => setShowLicensePanel(!showLicensePanel)}
           disabled={isDisabled}
         >
-          <span className="toggle-icon">{showLicensePanel ? '▼' : '▶'}</span>
+          <span className="toggle-icon">{showLicensePanel ? <IconChevronDown /> : <IconChevronRight />}</span>
           <h3>Change License</h3>
           {!showLicensePanel && selectedLicenseId !== null && (
             <span className="selected-license-badge">{selectedLicenseName}</span>

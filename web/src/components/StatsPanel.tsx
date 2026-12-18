@@ -1,3 +1,4 @@
+import { IconAlertTriangle, IconChart } from './kit/icons';
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/router";
 import { ApiRequestError, clearTokens, getPostStats } from "../lib/api";
@@ -137,7 +138,7 @@ export default function StatsPanel({
     <div className="stats-overlay" onClick={onClose}>
       <div className="stats-panel" onClick={(e) => e.stopPropagation()}>
         <div className="stats-header">
-          <h2>📊 Artwork Statistics</h2>
+          <h2><IconChart /> Artwork Statistics</h2>
           <button className="close-button" onClick={onClose}>
             ×
           </button>
@@ -165,7 +166,7 @@ export default function StatsPanel({
 
         {error && (
           <div className="stats-error">
-            <span className="error-icon">⚠️</span>
+            <span className="error-icon"><IconAlertTriangle size={40} /></span>
             <p>{error}</p>
           </div>
         )}

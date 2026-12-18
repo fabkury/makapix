@@ -15,6 +15,7 @@
  */
 
 import { ReactNode, useState } from 'react';
+import { IconBolt, IconCalculator, IconEye, IconImage, IconTv, IconUser } from '../kit/icons';
 import { formatCount } from '../../utils/formatCount';
 import { UserProfileStats as Stats } from '../../types/profile';
 
@@ -35,7 +36,7 @@ interface ProfileStatsProps {
 }
 
 interface StatProps {
-  icon: string;
+  icon: ReactNode;
   /** null = hidden by the member. */
   value: number | null | undefined;
   title: string;
@@ -90,17 +91,17 @@ export default function ProfileStats({
       </button>
       {given ? (
         <Stat
-          icon="👤"
+          icon={<IconUser />}
           value={stats.following_count ?? 0}
           title="Following"
           onClick={onFollowingClick}
         />
       ) : (
-        <Stat icon="👤" value={stats.follower_count} title="Followers" onClick={onFollowerClick} />
+        <Stat icon={<IconUser />} value={stats.follower_count} title="Followers" onClick={onFollowerClick} />
       )}
       {sep}
       <Stat
-        icon="🖼️"
+        icon={<IconImage />}
         value={stats.total_posts}
         title={onPostsClick ? 'Post Management' : 'Artworks'}
         onClick={onPostsClick}
@@ -109,29 +110,29 @@ export default function ProfileStats({
       {given ? (
         <>
           <Stat
-            icon="⚡"
+            icon={<IconBolt />}
             value={stats.total_reactions_given ?? 0}
             title="Reactions given"
             onClick={onReactionsGivenClick}
           />
           {sep}
-          <Stat icon="👁️" value={stats.total_views_given} title="Views given" />
+          <Stat icon={<IconEye />} value={stats.total_views_given} title="Views given" />
           {sep}
-          <Stat icon="📺" value={stats.total_impressions_given} title="Impressions given" />
+          <Stat icon={<IconTv />} value={stats.total_impressions_given} title="Impressions given" />
         </>
       ) : (
         <>
-          <Stat icon="⚡" value={stats.total_reactions_received} title="Reactions received" />
+          <Stat icon={<IconBolt />} value={stats.total_reactions_received} title="Reactions received" />
           {sep}
           <Stat
-            icon="👁️"
+            icon={<IconEye />}
             value={stats.total_views}
             title={onViewsClick ? 'Artist Dashboard' : 'Views received'}
             onClick={onViewsClick}
           />
           {sep}
           <Stat
-            icon="📺"
+            icon={<IconTv />}
             value={stats.total_impressions ?? 0}
             title={onViewsClick ? 'Artist Dashboard' : 'Impressions received'}
             onClick={onViewsClick}
@@ -139,7 +140,7 @@ export default function ProfileStats({
         </>
       )}
       {sep}
-      <Stat icon="🧮" value={reputation} title="Reputation" />
+      <Stat icon={<IconCalculator />} value={reputation} title="Reputation" />
       {actions && <div className="stat-actions">{actions}</div>}
 
       <style jsx>{`
@@ -149,7 +150,7 @@ export default function ProfileStats({
           align-items: center;
           margin: -6px;
           margin-top: 10px;
-          font-size: 0.9rem;
+          font-size: 1rem;
         }
         .profile-stats > :global(*) {
           margin: 6px;
@@ -186,12 +187,12 @@ export default function ProfileStats({
           margin-left: 5px;
         }
         .profile-stats :global(.stat-icon) {
-          font-size: 1rem;
-          opacity: 0.7;
+          display: flex;
+          color: var(--text-secondary);
         }
         .profile-stats :global(.stat-value) {
           color: var(--text-primary);
-          font-weight: 500;
+          font-weight: 700;
         }
         .profile-stats :global(.stat-hidden) {
           color: var(--text-muted);
@@ -207,9 +208,7 @@ export default function ProfileStats({
           opacity: 0.7;
         }
         .profile-stats :global(.stat-separator) {
-          width: 1px;
-          height: 16px;
-          background: rgba(255, 255, 255, 0.2);
+          width: 4px;
         }
         @media (max-width: 600px) {
           .profile-stats {

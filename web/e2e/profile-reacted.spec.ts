@@ -131,7 +131,7 @@ async function installStubs(page: Page, stubs: Stubs = {}): Promise<void> {
   }
 
   // Catch-all for /api/post so the gallery tab doesn't hang on real data.
-  // The Favourites tab feeds from the same endpoint with a reacted_by filter
+  // The Reacted tab feeds from the same endpoint with a reacted_by filter
   // (since 2f87aa8) — serve stubs.reactedItems there, empty items otherwise.
   await page.route('**/api/post*', async (route: Route) => {
     const isReactedFeed = route.request().url().includes('reacted_by=');
@@ -150,28 +150,28 @@ async function installStubs(page: Page, stubs: Stubs = {}): Promise<void> {
 /* Specs                                                               */
 /* ------------------------------------------------------------------ */
 
-test.describe('profile Favourites tab', () => {
-  test('Favourites tab is visible on another profile without authentication', async ({
+test.describe('profile Reacted tab', () => {
+  test('Reacted tab is visible on another profile without authentication', async ({
     page,
   }) => {
     await installStubs(page);
     await page.goto(`/u/${TARGET_SQID}`);
 
-    const galleryTab = page.getByRole('button', { name: '🖼️' });
-    const favouritesTab = page.getByRole('button', { name: '⚡' });
+    const galleryTab = page.getByRole('button', { name: 'Gallery' });
+    const reactedTab = page.getByRole('button', { name: 'Reacted' });
     await expect(galleryTab).toBeVisible();
-    await expect(favouritesTab).toBeVisible();
+    await expect(reactedTab).toBeVisible();
   });
 
-  test('Favourites tab remains visible when authenticated', async ({ page }) => {
+  test('Reacted tab remains visible when authenticated', async ({ page }) => {
     await seedAuthToken(page, { publicSqid: VIEWER_SQID });
     await installStubs(page);
     await page.goto(`/u/${TARGET_SQID}`);
 
-    await expect(page.getByRole('button', { name: '⚡' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Reacted' })).toBeVisible();
   });
 
-  test('switching to Favourites loads the reacted-posts feed', async ({ page }) => {
+  test('switching to Reacted loads the reacted-posts feed', async ({ page }) => {
     const items = [buildReactedPost(1), buildReactedPost(2), buildReactedPost(3)];
     await installStubs(page, { reactedItems: items });
 
@@ -179,20 +179,20 @@ test.describe('profile Favourites tab', () => {
       (r) => /\/api\/post\?.*reacted_by=/.test(r.url()) && r.status() === 200,
     );
     await page.goto(`/u/${TARGET_SQID}`);
-    await page.getByRole('button', { name: '⚡' }).click();
+    await page.getByRole('button', { name: 'Reacted' }).click();
     const resp = await waitForReacted;
     const body = await resp.json();
     expect(body.items).toHaveLength(3);
   });
 
-  test('Favourites with no reactions returns an empty response', async ({ page }) => {
+  test('Reacted with no reactions returns an empty response', async ({ page }) => {
     await installStubs(page, { reactedItems: [] });
 
     const waitForReacted = page.waitForResponse(
       (r) => /\/api\/post\?.*reacted_by=/.test(r.url()) && r.status() === 200,
     );
     await page.goto(`/u/${TARGET_SQID}`);
-    await page.getByRole('button', { name: '⚡' }).click();
+    await page.getByRole('button', { name: 'Reacted' }).click();
     const resp = await waitForReacted;
     const body = await resp.json();
     expect(body.items).toEqual([]);
@@ -200,7 +200,7 @@ test.describe('profile Favourites tab', () => {
 });
 
 test.describe('PlayerBar channel wiring', () => {
-  test('Gallery sends by_user; Favourites sends reactions', async ({ page }) => {
+  test('Gallery sends by_user; Reacted sends reactions', async ({ page }) => {
     const commands: Array<Record<string, unknown>> = [];
     await seedAuthToken(page, { publicSqid: VIEWER_SQID });
     await installStubs(page, {
@@ -227,8 +227,8 @@ test.describe('PlayerBar channel wiring', () => {
     expect(galleryCmd.channel_name).toBe('by_user');
     expect(galleryCmd.user_sqid).toBe(TARGET_SQID);
 
-    // Switch to Favourites.
-    await page.getByRole('button', { name: '⚡' }).click();
+    // Switch to Reacted.
+    await page.getByRole('button', { name: 'Reacted' }).click();
 
     // Click Send again → reactions channel command.
     await sendBtn.click();

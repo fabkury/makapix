@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
 import { clearLoggedOutMarker } from '../lib/api';
@@ -63,6 +63,9 @@ export default function AuthPanel({
 }) {
   const router = useRouter();
   const [mode, setMode] = useState<'login' | 'register'>('login');
+  useEffect(() => {
+    if (router.query.mode === 'register') setMode('register');
+  }, [router.query.mode]);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -324,7 +327,7 @@ export default function AuthPanel({
                 setError(null);
               }}
             >
-              Login
+              Log in
             </button>
             <button
               className={`tab ${mode === 'register' ? 'active' : ''}`}
@@ -333,7 +336,7 @@ export default function AuthPanel({
                 setError(null);
               }}
             >
-              Register
+              Join free
             </button>
           </div>
 
@@ -379,7 +382,7 @@ export default function AuthPanel({
             </div>
 
             <button type="submit" disabled={loading} className="primary-button">
-              {loading ? 'Please wait...' : mode === 'login' ? 'Login' : 'Create Account'}
+              {loading ? 'Please wait...' : mode === 'login' ? 'Log in' : 'Create account'}
             </button>
 
             {mode === 'register' && (

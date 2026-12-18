@@ -1,3 +1,4 @@
+import { IconBook, IconChevronLeft, IconChevronRight, IconPencil, IconTrash, IconX } from './kit/icons';
 import { useState } from 'react';
 import { Player, sendPlayerCommand, deletePlayer, renewPlayerCert, downloadPlayerCerts, updatePlayer } from '../lib/api';
 
@@ -149,7 +150,7 @@ export default function PlayerCard({ player, sqid, onDelete, onRefresh }: Player
                 disabled={isLoading}
                 title="Cancel"
               >
-                ✕
+                <IconX />
               </button>
             </div>
           ) : (
@@ -160,7 +161,7 @@ export default function PlayerCard({ player, sqid, onDelete, onRefresh }: Player
                 onClick={() => setIsEditing(true)}
                 title="Rename player"
               >
-                ✏️
+                <IconPencil />
               </button>
             </div>
           )}
@@ -193,7 +194,7 @@ export default function PlayerCard({ player, sqid, onDelete, onRefresh }: Player
             disabled={isLoading || !isOnline}
             title="Previous artwork"
           >
-            ◀ Prev
+            <IconChevronLeft /> Prev
           </button>
           <button
             className="control-btn next-btn"
@@ -201,7 +202,7 @@ export default function PlayerCard({ player, sqid, onDelete, onRefresh }: Player
             disabled={isLoading || !isOnline}
             title="Next artwork"
           >
-            Next ▶
+            Next <IconChevronRight />
           </button>
           <button
             className="download-btn"
@@ -209,7 +210,7 @@ export default function PlayerCard({ player, sqid, onDelete, onRefresh }: Player
             disabled={isLoading || !player.cert_expires_at}
             title="Download certificates"
           >
-            📜 Certs
+            <IconBook /> Certs
           </button>
           <button
             className="delete-btn"
@@ -217,7 +218,7 @@ export default function PlayerCard({ player, sqid, onDelete, onRefresh }: Player
             disabled={isLoading}
             title="Delete player"
           >
-            🗑️
+            <IconTrash />
           </button>
         </div>
       </div>

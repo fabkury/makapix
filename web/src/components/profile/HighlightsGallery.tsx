@@ -17,7 +17,7 @@ export default function HighlightsGallery({ highlights }: HighlightsGalleryProps
 
   return (
     <div className="highlights-section">
-      <h2 className="highlights-title">💎</h2>
+      <h2 className="highlights-title">Highlights</h2>
       <div className="highlights-scroll">
         {highlights.map((highlight) => (
           <Link
@@ -47,7 +47,6 @@ export default function HighlightsGallery({ highlights }: HighlightsGalleryProps
         .highlights-title {
           font-size: 1.1rem;
           margin-bottom: 16px;
-          filter: drop-shadow(0 4px 12px rgba(255, 255, 255, 0.6));
         }
         .highlights-scroll {
           display: flex;
@@ -75,7 +74,6 @@ export default function HighlightsGallery({ highlights }: HighlightsGalleryProps
           width: 128px;
           height: 128px;
           overflow: hidden;
-          border: 1px solid rgba(255, 255, 255, 0.1);
         }
         .highlight-image {
           width: 100%;

@@ -1,3 +1,4 @@
+import { IconCheckCircle, IconShield } from '../components/kit/icons';
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/router";
 import Link from "next/link";
@@ -165,16 +166,16 @@ export default function NotificationsPage() {
       );
     }
     if (notification.notification_type === "mod_hashtags_updated") {
-      return <span className="emoji">{"🛡️"}</span>;
+      return <span className="emoji"><IconShield size={24} /></span>;
     }
     if (notification.notification_type === "post_approved") {
-      return <span className="emoji">{"✅"}</span>;
+      return <span className="emoji"><IconCheckCircle size={24} /></span>;
     }
     if (
       notification.notification_type === "post_pending" ||
       notification.notification_type === "post_declined"
     ) {
-      return <span className="emoji">{"🛡️"}</span>;
+      return <span className="emoji"><IconShield size={24} /></span>;
     }
     // Both report types share the shield, matching the app's single
     // moderation glyph (docs/report-artwork/ message 0002).
@@ -182,7 +183,7 @@ export default function NotificationsPage() {
       notification.notification_type === "new_report" ||
       notification.notification_type === "report_resolved"
     ) {
-      return <span className="emoji">{"🛡️"}</span>;
+      return <span className="emoji"><IconShield size={24} /></span>;
     }
     if (notification.notification_type === "post_promoted") {
       return (
@@ -418,7 +419,7 @@ export default function NotificationsPage() {
                           alt=""
                           width={64}
                           height={64}
-                          className="notification-artwork pixel-art"
+                          className="notification-artwork notification-avatar pixel-art"
                         />
                       </span>
                     )}
@@ -428,7 +429,7 @@ export default function NotificationsPage() {
                         alt=""
                         width={64}
                         height={64}
-                        className="notification-artwork pixel-art"
+                        className="notification-artwork notification-avatar pixel-art"
                         aria-hidden="true"
                       />
                     )}
@@ -565,6 +566,10 @@ export default function NotificationsPage() {
 
         .notification-icon .emoji {
           font-size: 16px;
+        }
+
+        .notification-item :global(.notification-avatar) {
+          border-radius: 50%;
         }
 
         .notification-icon .actor-avatar {

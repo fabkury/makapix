@@ -1,66 +1,82 @@
 /**
- * ProfileTabs component - tab switching for gallery/favourites.
- * Both tabs are visible to every viewer (Favourites are public).
+ * ProfileTabs component - tab switching for gallery/reacted, with the grid's
+ * controls at the end of the row. Both tabs are visible to every viewer
+ * (reactions are public).
  */
+import type { ReactNode } from 'react';
+import { IconBolt, IconGrid } from '../kit/icons';
 
 interface ProfileTabsProps {
-  activeTab: 'gallery' | 'favourites';
-  onTabChange: (tab: 'gallery' | 'favourites') => void;
-  isAuthenticated?: boolean;
+  activeTab: 'gallery' | 'reacted';
+  onTabChange: (tab: 'gallery' | 'reacted') => void;
+  children?: ReactNode;
 }
 
-export default function ProfileTabs({ activeTab, onTabChange, isAuthenticated: _isAuthenticated = false }: ProfileTabsProps) {
+export default function ProfileTabs({ activeTab, onTabChange, children }: ProfileTabsProps) {
   return (
     <div className="profile-tabs">
       <button
+        type="button"
         className={`tab ${activeTab === 'gallery' ? 'active' : ''}`}
+        aria-pressed={activeTab === 'gallery'}
         onClick={() => onTabChange('gallery')}
-        style={activeTab === 'gallery' ? { filter: 'drop-shadow(0 4px 12px rgba(255, 255, 255, 0.6))' } : undefined}
       >
-        🖼️
-        {activeTab === 'gallery' && <div className="tab-indicator" />}
+        <IconGrid /> Gallery
       </button>
       <button
-        className={`tab ${activeTab === 'favourites' ? 'active' : ''}`}
-        onClick={() => onTabChange('favourites')}
-        style={activeTab === 'favourites' ? { filter: 'drop-shadow(0 4px 12px rgba(255, 255, 255, 0.6))' } : undefined}
+        type="button"
+        className={`tab ${activeTab === 'reacted' ? 'active' : ''}`}
+        aria-pressed={activeTab === 'reacted'}
+        onClick={() => onTabChange('reacted')}
       >
-        ⚡
-        {activeTab === 'favourites' && <div className="tab-indicator" />}
+        <IconBolt /> Reacted
       </button>
+      <div className="tools">{children}</div>
 
       <style jsx>{`
         .profile-tabs {
           display: flex;
-          border-bottom: 1px solid rgba(255, 255, 255, 0.2);
-          margin-bottom: 24px;
-        }
-        .profile-tabs > :global(* + *) {
-          margin-left: 32px;
+          flex-wrap: wrap;
+          align-items: flex-end;
+          gap: 2px;
+          border-bottom: 2px solid #2c2e3a;
         }
         .tab {
-          position: relative;
-          padding: 12px 4px;
-          background: none;
-          border: none;
-          cursor: pointer;
-          font-size: 1.25rem;
-          color: rgba(255, 255, 255, 0.5);
-          transition: color 0.2s ease;
+          display: flex;
+          align-items: center;
+          gap: 9px;
+          margin-bottom: -2px;
+          padding: 13px 18px;
+          border-bottom: 4px solid transparent;
+          color: var(--text-secondary);
+          font-size: 16px;
+          font-weight: 700;
         }
         .tab:hover {
-          color: rgba(255, 255, 255, 0.8);
+          color: var(--text-primary);
         }
         .tab.active {
-          color: white;
+          color: var(--text-primary);
+          border-color: var(--accent-cyan);
         }
-        .tab-indicator {
-          position: absolute;
-          bottom: 0;
-          left: 0;
-          right: 0;
-          height: 2px;
-          background: var(--accent-cyan);
+        .tools {
+          display: flex;
+          gap: 8px;
+          margin: 0 0 8px auto;
+        }
+        @media (max-width: 600px) {
+          .tools {
+            order: -1;
+            width: 100%;
+          }
+          .tools > :global(*) {
+            flex: 1;
+          }
+          .tab {
+            flex: 1;
+            justify-content: center;
+            padding: 12px 8px;
+          }
         }
       `}</style>
     </div>

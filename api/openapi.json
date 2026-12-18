@@ -98,6 +98,38 @@
         "title": "AdminNoteList",
         "type": "object"
       },
+      "ArtColors": {
+        "description": "Colors read from an artwork, for a page built around it.",
+        "properties": {
+          "accents": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Accents",
+            "type": "array"
+          },
+          "ground": {
+            "title": "Ground",
+            "type": "string"
+          },
+          "ink": {
+            "title": "Ink",
+            "type": "string"
+          },
+          "steady_sides": {
+            "title": "Steady Sides",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ground",
+          "ink",
+          "accents",
+          "steady_sides"
+        ],
+        "title": "ArtColors",
+        "type": "object"
+      },
       "ArtistDashboardResponse": {
         "description": "Complete artist dashboard with aggregated stats and post list.",
         "properties": {
@@ -2756,6 +2788,66 @@
           }
         },
         "title": "ForgotPasswordResponse",
+        "type": "object"
+      },
+      "FrontPage": {
+        "description": "What the welcome page shows (docs/site-revamp/).",
+        "properties": {
+          "changes_at": {
+            "format": "date-time",
+            "title": "Changes At",
+            "type": "string"
+          },
+          "heroes": {
+            "items": {
+              "$ref": "#/components/schemas/FrontPageHero"
+            },
+            "title": "Heroes",
+            "type": "array"
+          },
+          "recommended_plays": {
+            "title": "Recommended Plays",
+            "type": "integer"
+          },
+          "strip": {
+            "items": {
+              "$ref": "#/components/schemas/Post"
+            },
+            "title": "Strip",
+            "type": "array"
+          },
+          "wall": {
+            "items": {
+              "$ref": "#/components/schemas/Post"
+            },
+            "title": "Wall",
+            "type": "array"
+          }
+        },
+        "required": [
+          "heroes",
+          "changes_at",
+          "strip",
+          "wall",
+          "recommended_plays"
+        ],
+        "title": "FrontPage",
+        "type": "object"
+      },
+      "FrontPageHero": {
+        "properties": {
+          "colors": {
+            "$ref": "#/components/schemas/ArtColors"
+          },
+          "post": {
+            "$ref": "#/components/schemas/Post"
+          }
+        },
+        "required": [
+          "post",
+          "colors"
+        ],
+        "title": "FrontPageHero",
         "type": "object"
       },
       "GithubExchangeRequest": {
@@ -17491,6 +17583,31 @@
           }
         ],
         "summary": "Feed Following",
+        "tags": [
+          "Search",
+          "Feed",
+          "Hashtags",
+          "Feed"
+        ]
+      }
+    },
+    "/v1/feed/front-page": {
+      "get": {
+        "description": "The welcome page: a recommended artwork that changes every two hours, the\ncolors to build the page from, and the art shown around it.\n\nPublic, and the same for everyone.",
+        "operationId": "feed_front_page_v1_feed_front_page_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FrontPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Feed Front Page",
         "tags": [
           "Search",
           "Feed",

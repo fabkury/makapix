@@ -1,579 +1,617 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import GuideDoors from '../components/GuideDoors';
 import Layout from '../components/Layout';
-import AuthPanel from '../components/AuthPanel';
-import { authenticatedFetch } from '../lib/api';
+import ArtStage from '../components/ArtStage';
+import EditorBand from '../components/EditorBand';
+import LedCompare from '../components/LedCompare';
+import PlayersGallery from '../components/PlayersGallery';
+import SiteFooter from '../components/SiteFooter';
+import Slogan from '../components/brand/Slogan';
+import { IconPause, IconPlay } from '../components/kit/icons';
+import { useArtOverlay } from '../hooks/useArtOverlay';
+import { useFrontPage, type FrontPagePost } from '../hooks/useFrontPage';
 import { ensureCompatibleArtUrl } from '../utils/imageCompat';
 
-const LOGO_INTRO_MS = 1188;
-// Reveal the value prop quickly — it must NOT wait for the logo animation.
-const STAGE1_MS = 450; // headline + subhead + benefit chips
-const STAGE2_MS = 1100; // audience copy + links
+const NEUTRAL = { ground: '#0e0f13', ink: '#e8e8f0', accents: ['#00d4ff'], steady_sides: false };
 
-interface SamplePost {
-  id: number;
-  public_sqid: string;
-  title: string;
-  art_url: string;
-  width: number;
-  height: number;
-  frame_count?: number;
+/** Double-size tiles in the moving strip, by position. */
+const BIG = new Set([0, 5, 11, 16, 22]);
+
+/** Where each work hangs on the wall: column, row and size in units of 16 art
+ *  pixels. One unit is the same length for every work, so a small canvas looks
+ *  small and a big one looks big. */
+const WALL: [number, number, number][] = [
+  [0, 0, 8],
+  [13, 3, 8],
+  [8.5, 0, 4],
+  [8.5, 5, 4],
+  [0, 9.5, 4],
+  [8.5, 10, 4],
+  [13, 0, 2],
+  [15.5, 0, 2],
+  [4.5, 11.5, 2],
+  [18, 1, 1],
+  [19, 0, 1],
+  [20, 1, 1],
+  [4.5, 9.5, 1],
+  [5.75, 9.5, 1],
+  [7, 9.5, 1],
+  [7, 12.5, 1],
+];
+
+/** Pairs each work with a place of its own size; places without a work stay empty. */
+function hang(posts: FrontPagePost[]) {
+  const left = [...WALL];
+  return posts.flatMap((post) => {
+    const i = left.findIndex(([, , size]) => size * 16 === post.width);
+    if (i < 0) return [];
+    const [place] = left.splice(i, 1);
+    return [{ post, place }];
+  });
 }
 
-export default function WelcomePage() {
-  const [stage, setStage] = useState<0 | 1 | 2 | 3>(0);
-  const [wantFreezeLogo, setWantFreezeLogo] = useState(false);
-  const [lastFrameReady, setLastFrameReady] = useState(false);
-  const [unmountAnimated, setUnmountAnimated] = useState(false);
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
-  const [instantMode, setInstantMode] = useState(false);
-  const [samples, setSamples] = useState<SamplePost[]>([]);
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const API_BASE_URL = typeof window !== 'undefined'
-    ? (process.env.NEXT_PUBLIC_API_BASE_URL || window.location.origin)
-    : '';
+function MovingStrip({ posts }: { posts: FrontPagePost[] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [moving, setMoving] = useState(false);
+  const held = useRef(false);
+  const { open, overlay, isOpen } = useArtOverlay(posts);
+
+  useEffect(() => setMoving(!reducedMotion()), []);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-    if (!mq) return;
-    const update = () => setPrefersReducedMotion(!!mq.matches);
-    update();
-    mq.addEventListener?.('change', update);
-    return () => mq.removeEventListener?.('change', update);
-  }, []);
-
-  // If user arrived from within the app (e.g. clicked "Recent" while logged out),
-  // skip all staged animations and show the page instantly.
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    try {
-      const v = sessionStorage.getItem('makapix_welcome_instant');
-      if (v === '1') {
-        sessionStorage.removeItem('makapix_welcome_instant');
-        setInstantMode(true);
-        setUnmountAnimated(true); // never show animated logo
-        setWantFreezeLogo(true); // show still frame immediately
-        setStage(3); // no delayed reveals
+    const strip = ref.current;
+    if (!strip || !moving || isOpen) return;
+    let frame = 0;
+    let last = 0;
+    let position = strip.scrollLeft;
+    const step = (now: number) => {
+      const elapsed = Math.min(50, now - (last || now));
+      last = now;
+      if (held.current) {
+        position = strip.scrollLeft;
+      } else {
+        const loop = (strip.firstElementChild as HTMLElement | null)?.offsetWidth || 1;
+        position = (position + elapsed * 0.026) % loop;
+        strip.scrollLeft = position;
       }
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  // Load a few real promoted artworks so the value prop is instantly visible
-  // and alive. Independent of the logo animation; the endpoint is public.
-  const loadSamples = useCallback(async () => {
-    if (!API_BASE_URL) return;
-    try {
-      const url =
-        `${API_BASE_URL}/api/feed/promoted?limit=12` +
-        `&fields=id,public_sqid,title,art_url,width,height,frame_count`;
-      const response = await authenticatedFetch(url);
-      if (!response.ok) return;
-      const data = await response.json();
-      if (data && Array.isArray(data.items)) {
-        setSamples(data.items);
-      }
-    } catch {
-      // A missing sample grid is non-fatal — the hero still stands on its own.
-    }
-  }, [API_BASE_URL]);
-
-  useEffect(() => {
-    loadSamples();
-  }, [loadSamples]);
-
-  useEffect(() => {
-    if (prefersReducedMotion || instantMode) {
-      setWantFreezeLogo(true);
-      setStage(3);
-      return;
-    }
-
-    const timers: number[] = [];
-
-    timers.push(
-      window.setTimeout(() => {
-        setStage((s) => (s < 1 ? 1 : s));
-      }, STAGE1_MS)
-    );
-
-    timers.push(
-      window.setTimeout(() => {
-        setStage((s) => (s < 2 ? 2 : s));
-      }, STAGE2_MS)
-    );
-
-    timers.push(
-      window.setTimeout(() => {
-        setWantFreezeLogo(true);
-      }, LOGO_INTRO_MS)
-    );
-
-    return () => {
-      timers.forEach((t) => window.clearTimeout(t));
+      frame = requestAnimationFrame(step);
     };
-  }, [prefersReducedMotion, instantMode]);
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [moving, isOpen, posts.length]);
 
-  // Preload the last-frame still so the swap is seamless (no flash).
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const img = new Image();
-    img.decoding = 'async';
-    img.src = '/brand/logo-intro-last-frame.webp';
-    if (img.complete) {
-      setLastFrameReady(true);
-      return;
-    }
-    const onLoad = () => setLastFrameReady(true);
-    const onError = () => {
-      // If preload fails, we'll still attempt to show it; but don't block the sequence.
-      setLastFrameReady(true);
-    };
-    img.addEventListener('load', onLoad);
-    img.addEventListener('error', onError);
-    return () => {
-      img.removeEventListener('load', onLoad);
-      img.removeEventListener('error', onError);
-    };
-  }, []);
-
-  const showStill = wantFreezeLogo && (lastFrameReady || instantMode);
-
-  // Once we've faded to the still, unmount the animated image to avoid any ongoing decode work.
-  useEffect(() => {
-    if (!showStill) return;
-    const t = window.setTimeout(() => setUnmountAnimated(true), 2200);
-    return () => window.clearTimeout(t);
-  }, [showStill]);
+  const hold = () => {
+    held.current = true;
+  };
+  const release = () => {
+    held.current = false;
+  };
 
   return (
-    <Layout
-      title="Makapix Club — pixel art on real displays"
-      description="The open community where pixel art comes off the screen and onto real displays. Free, no ads, no algorithm."
-    >
-      <div className={`welcome-root stage-${stage} ${instantMode ? 'instant' : ''}`}>
-        <section className="welcome-left" aria-label="Makapix Club introduction">
-          <div className="logo-wrap" aria-hidden="true">
-            {!unmountAnimated && (
-              <img
-                src="/brand/logo-intro-lossy.webp"
-                alt=""
-                className={`logo-intro logo-animated ${showStill ? 'is-hidden' : ''}`}
-                decoding="async"
-                fetchPriority="high"
-              />
-            )}
-            <img
-              src="/brand/logo-intro-last-frame.webp"
-              alt=""
-              className={`logo-intro logo-still ${showStill ? 'is-visible' : ''}`}
-              decoding="async"
-              fetchPriority="high"
-              onLoad={() => setLastFrameReady(true)}
-            />
-          </div>
-
-          <h1 className="headline">Pixel art, alive on real displays.</h1>
-
-          <p className="subhead">
-            The open community where pixel art comes off the screen &mdash;
-            free, no ads, no algorithm.
-          </p>
-
-          <ul className="chips" aria-label="What makes Makapix different">
-            <li className="chip">On real displays</li>
-            <li className="chip">Creator analytics</li>
-            <li className="chip">Open &amp; ad-free</li>
-          </ul>
-
-          <div className="copy">
-            <p>From 1-bpp to 24-bpp, Makapix Club convenes makers, pixel artists, and art lovers.</p>
-            <p className="closing">Come in, we are open!</p>
-            <p className="recommended-link">
-              <Link href="/recommended">See our Recommended artworks without logging in →</Link>
-            </p>
-            <p className="recommended-link">
-              <Link href="/about">About Makapix Club →</Link>
-            </p>
-            <p className="recommended-link">
-              <Link href="/players">Building a connected display? See player projects →</Link>
-            </p>
-            <p className="recommended-link">
-              <Link href="/app">Get the app — free on iOS &amp; Android →</Link>
-            </p>
-          </div>
-        </section>
-
-        <aside className="welcome-right" aria-label="Login or register">
-          <AuthPanel variant="embedded" showLogoSection={false} />
-        </aside>
-      </div>
-
-      {samples.length > 0 && (
-        <section className="samples" aria-label="Recent community artwork">
-          <div className="samples-head">
-            <h2>Fresh from the community</h2>
-            <Link href="/recommended" className="samples-more">Browse the gallery →</Link>
-          </div>
-          <div className="samples-grid">
-            {samples.map((post) => (
+    <section aria-label="Recommended artworks">
+      <div
+        className="strip"
+        ref={ref}
+        onPointerEnter={hold}
+        onPointerLeave={release}
+        onFocus={hold}
+        onBlur={release}
+        onTouchStart={hold}
+        onTouchEnd={release}
+      >
+        {[0, 1, 2].map((copy) => (
+          <div className="block" key={copy} aria-hidden={copy > 0}>
+            {posts.map((post, i) => (
               <Link
                 key={post.id}
                 href={`/p/${post.public_sqid}`}
-                className="sample-cell"
-                aria-label={post.title}
-                title={post.title}
+                className={BIG.has(i) ? 'big' : undefined}
+                title={post.owner ? `${post.title} by ${post.owner.handle}` : post.title}
+                tabIndex={copy ? -1 : undefined}
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+                  e.preventDefault();
+                  open(i, e.currentTarget);
+                }}
               >
                 <img
                   src={ensureCompatibleArtUrl(post.art_url, post.frame_count)}
                   alt={post.title}
                   className="pixel-art"
                   loading="lazy"
-                  decoding="async"
+                  draggable={false}
                 />
               </Link>
             ))}
           </div>
-        </section>
-      )}
-
-      <style jsx global>{`
-        /* Landing page: pure black backdrop (and header) unlike the rest of the site */
-        body {
-          background-color: #000 !important;
-        }
-        .header {
-          background: #000 !important;
-          border-bottom-color: rgba(255, 255, 255, 0.06) !important;
-          backdrop-filter: none !important;
-        }
-      `}</style>
-
+        ))}
+      </div>
+      <div className="bar">
+        <Link href="/recommended">See all recommended</Link>
+        <button type="button" onClick={() => setMoving((v) => !v)}>
+          {moving ? <IconPause /> : <IconPlay />} {moving ? 'Pause' : 'Play'}
+        </button>
+      </div>
+      {overlay}
       <style jsx>{`
-        .welcome-root {
-          width: 100%;
-          max-width: 1100px;
-          margin: 0 auto;
-          padding: 36px 32px 32px;
-          display: grid;
-          /* Fixed-width right track: the auth panel is exactly 460px in BOTH the
-             Login and Register tabs. A content-sized track (fr/auto) let the wider
-             register content change the column width when switching tabs. The
-             mobile breakpoint below collapses this to a single 1fr column. */
-          grid-template-columns: 1.2fr 460px;
-          gap: 28px;
-          align-items: start;
-        }
-
-        .welcome-left {
-          padding-top: 10px;
-        }
-
-        .logo-wrap {
-          /* ~75% larger than previous 128px */
-          width: 224px;
-          /* Only occupy 2/3 height in layout; image will visually "spill" below for overlap */
-          height: 220px;
-          border-radius: 26px;
-          overflow: visible;
-          background: transparent;
-          margin: 0 auto;
-          position: relative;
-          z-index: 1;
-        }
-
-        .logo-intro {
-          width: 224px;
-          height: 224px;
-          object-fit: contain;
-          image-rendering: auto;
-          display: block;
-          position: absolute;
-          top: 0;
-          left: 0;
-          border-radius: 26px;
+        .strip {
+          display: flex;
+          overflow-x: auto;
+          scrollbar-width: none;
           background: #000;
-          z-index: 1;
-          will-change: opacity;
-          transition: opacity 700ms ease;
-          opacity: 1;
         }
-
-        .logo-still {
-          opacity: 0;
-          z-index: 2;
+        .strip::-webkit-scrollbar {
+          display: none;
         }
-
-        .logo-still.is-visible {
-          opacity: 1;
-        }
-
-        .logo-animated.is-hidden {
-          opacity: 0;
-        }
-
-        .headline {
-          margin-top: 18px;
-          font-size: 32px;
-          line-height: 1.1;
-          letter-spacing: -0.02em;
-          font-weight: 700;
-          color: var(--text-primary);
-          font-family: ui-serif, Georgia, 'Times New Roman', Times, serif;
-          position: relative;
-          z-index: 2;
-          text-align: center;
-        }
-
-        .subhead {
-          margin: 12px auto 0;
-          max-width: 42ch;
-          text-align: center;
-          color: var(--text-secondary);
-          font-size: 17px;
-          line-height: 1.5;
-          position: relative;
-          z-index: 2;
-        }
-
-        .chips {
-          list-style: none;
-          margin: 16px auto 0;
-          padding: 0;
-          display: flex;
-          flex-wrap: wrap;
-          gap: 8px;
-          justify-content: center;
-          position: relative;
-          z-index: 2;
-        }
-
-        .chip {
-          font-size: 13px;
-          font-weight: 600;
-          letter-spacing: 0.01em;
-          padding: 5px 12px;
-          border-radius: 999px;
-          border: 1px solid rgba(255, 255, 255, 0.16);
-          white-space: nowrap;
-          color: var(--text-secondary);
-        }
-
-
-        .copy {
-          margin-top: 20px;
-          color: var(--text-secondary);
-          font-size: 16px;
-          line-height: 1.65;
-          max-width: 46ch;
-          margin-left: auto;
-          margin-right: auto;
-          padding-left: 56px;
-          padding-right: 56px;
-          position: relative;
-          z-index: 2;
-          text-align: center;
-        }
-
-        .closing {
-          margin-top: 12px;
-          color: var(--text-primary);
-        }
-
-        .recommended-link {
-          margin-top: 10px;
-        }
-
-        .recommended-link :global(a) {
-          color: var(--text-secondary);
-          text-decoration: none;
-        }
-
-        .recommended-link :global(a:hover) {
-          color: var(--text-primary);
-        }
-
-        .welcome-right {
-          padding-top: 8px;
-          /* On desktop, the grid column already sits on the right.
-             Don't right-align the card inside the column (it creates empty space on the left). */
-          display: block;
-        }
-
-        /* Same width in both the Login and Register tabs. The bug was the
-           flex-centered .welcome-right (at <=900px) shrink-wrapping the panel to
-           each tab's content. We keep .welcome-right as a block (see the media
-           query below) so the panel fills its column; width:100% + max-width:460px
-           is then content-independent AND shrinks responsively on phones, with
-           margin auto centering it when the column is wider than 460px. */
-        .welcome-right :global(.auth-card),
-        .welcome-right :global(.success-card) {
-          width: 100%;
-          max-width: 460px;
-          margin-left: auto;
-          margin-right: auto;
-        }
-
-        /* Live sample grid */
-        .samples {
-          width: 100%;
-          max-width: 1100px;
-          margin: 8px auto 0;
-          padding: 24px 32px 56px;
-          opacity: 0;
-          animation: samples-in 700ms ease forwards;
-        }
-
-        @keyframes samples-in {
-          to {
-            opacity: 1;
-          }
-        }
-
-        .samples-head {
-          display: flex;
-          align-items: baseline;
-          justify-content: space-between;
-          gap: 12px;
-          margin-bottom: 16px;
-          border-top: 1px solid rgba(255, 255, 255, 0.06);
-          padding-top: 24px;
-        }
-
-        .samples-head h2 {
-          margin: 0;
-          font-size: 18px;
-          font-weight: 700;
-          color: var(--text-primary);
-          letter-spacing: -0.01em;
-        }
-
-        /* Link renders an <a>; styled-jsx only scopes native tags, so target it
-           via :global() under the scoped grid (same pattern as .recommended-link). */
-        .samples-head :global(.samples-more) {
-          font-size: 14px;
-          color: var(--text-secondary);
-          text-decoration: none;
-          white-space: nowrap;
-        }
-
-        .samples-head :global(.samples-more:hover) {
-          color: var(--text-primary);
-        }
-
-        /* Fixed cells of canonical 128x128 artwork, centered in the row. */
-        .samples-grid {
+        .block {
+          flex: none;
           display: grid;
-          grid-template-columns: repeat(auto-fill, 146px);
-          justify-content: center;
-          gap: 12px;
+          grid-auto-flow: column dense;
+          grid-template-rows: 128px 128px;
+          grid-auto-columns: 128px;
         }
-
-        /* 146px border-box = 128px artwork + 8px frame each side + 1px border. */
-        .samples-grid :global(.sample-cell) {
+        .block :global(a) {
+          display: block;
+          overflow: hidden;
+        }
+        .block :global(a.big) {
+          grid-column: span 2;
+          grid-row: span 2;
+        }
+        .block :global(a:focus-visible) {
+          outline-offset: -4px;
+        }
+        .block :global(img) {
+          display: block;
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+        }
+        .bar {
           display: flex;
           align-items: center;
-          justify-content: center;
-          width: 146px;
-          height: 146px;
-          border-radius: 10px;
-          background: #0a0a0a;
-          border: 1px solid rgba(255, 255, 255, 0.06);
+          justify-content: space-between;
+          padding: 8px var(--page-pad) 14px;
+          font-size: 15px;
+          font-weight: 700;
+        }
+        .bar :global(a) {
+          color: inherit;
+          text-decoration: underline;
+          text-underline-offset: 0.2em;
+        }
+        .bar button {
+          display: flex;
+          align-items: center;
+          gap: 9px;
+          min-height: 44px;
+          color: inherit;
+          font-size: inherit;
+          font-weight: 700;
+        }
+      `}</style>
+    </section>
+  );
+}
+
+function Wall({ posts }: { posts: FrontPagePost[] }) {
+  const hung = useMemo(() => hang(posts), [posts]);
+  const shown = useMemo(() => hung.map((h) => h.post), [hung]);
+  const { open, overlay } = useArtOverlay(shown);
+
+  return (
+    <div className="wall">
+      {hung.map(({ post, place: [column, row, size] }, i) => (
+        <figure
+          key={post.id}
+          style={{ '--c': column, '--r': row, '--s': size } as React.CSSProperties}
+          className={size > 1 ? 'named' : undefined}
+        >
+          <Link
+            href={`/p/${post.public_sqid}`}
+            title={post.owner ? `${post.title} by ${post.owner.handle}` : post.title}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+              e.preventDefault();
+              open(i, e.currentTarget);
+            }}
+          >
+            <img
+              src={ensureCompatibleArtUrl(post.art_url, post.frame_count)}
+              alt={post.title}
+              className="pixel-art"
+              loading="lazy"
+              draggable={false}
+            />
+          </Link>
+          {size > 1 && <figcaption>{post.owner?.handle}</figcaption>}
+        </figure>
+      ))}
+      {overlay}
+      <style jsx>{`
+        /* 4 screen pixels per art pixel, 3 on smaller windows, 2 on phones */
+        .wall {
+          --u: 64px;
+          position: relative;
+          width: calc(var(--u) * 21);
+          height: calc(var(--u) * 14.3);
+          margin: 0 auto;
+        }
+        figure {
+          position: absolute;
+          top: calc(var(--u) * var(--r));
+          left: calc(var(--u) * var(--c));
+          width: calc(var(--u) * var(--s));
+        }
+        figure :global(a) {
+          display: block;
+        }
+        figure :global(a:hover) {
+          outline: 4px solid #fff;
+        }
+        figure :global(img) {
+          display: block;
+          width: calc(var(--u) * var(--s));
+          height: calc(var(--u) * var(--s));
+        }
+        figcaption {
+          padding-top: 6px;
           overflow: hidden;
-          transition: border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+          font-size: 14px;
+          font-weight: 700;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        @media (max-width: 1430px) {
+          .wall {
+            --u: 48px;
+          }
+        }
+        @media (max-width: 1100px) {
+          .wall {
+            --u: 32px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-start;
+            gap: 20px 16px;
+            width: auto;
+            height: auto;
+          }
+          figure {
+            position: static;
+          }
+        }
+      `}</style>
+    </div>
+  );
+}
+
+export default function WelcomePage() {
+  const page = useFrontPage();
+  const hero = page?.heroes[0];
+  const colors = hero?.colors ?? NEUTRAL;
+  const [accent, setAccent] = useState(0);
+
+  // The slogan's period goes through the artwork's colors
+  useEffect(() => {
+    if (colors.accents.length < 2 || reducedMotion()) return;
+    const timer = setInterval(() => setAccent((n) => n + 1), 900);
+    return () => clearInterval(timer);
+  }, [colors.accents]);
+
+  const led = page?.wall.find((post) => post.width === 64);
+
+  return (
+    <Layout
+      title="We make pixels"
+      description="A home for pixel artists, and for the people who build screens for their art. Free, no ads."
+    >
+      <div
+        className="welcome"
+        style={
+          {
+            '--ground': colors.ground,
+            '--ink': colors.ink,
+            '--period': colors.accents[accent % colors.accents.length],
+          } as React.CSSProperties
+        }
+      >
+        <div className="hero on-color">
+          {hero ? (
+            <Link href={`/p/${hero.post.public_sqid}`} aria-label={hero.post.title}>
+              <ArtStage
+                key={hero.post.id}
+                art={hero.post}
+                ground={colors.ground}
+                stretchSides={colors.steady_sides}
+                maxHeight={(h) => Math.max(h - 56 - Math.min(window.innerWidth, 1440) * 0.088 - 172, 320)}
+              />
+            </Link>
+          ) : (
+            <div className="waiting" />
+          )}
+          <h1 aria-label="We make pixels.">
+            <Slogan />
+          </h1>
+          <div className="under">
+            <p className="lead">
+              A home for pixel artists, and for the people who build screens for their art. Free, no ads.
+            </p>
+            <div className="go">
+              <Link href="/auth?mode=register" className="mx-btn big">
+                Join free
+              </Link>
+              <Link href="/recommended" className="mx-btn big line">
+                See art
+              </Link>
+              <Link href="/app" className="mx-btn big line">
+                Get the app
+              </Link>
+            </div>
+            <p className="credit">
+              {hero && (
+                <>
+                  <Link href={`/p/${hero.post.public_sqid}`}>
+                    <b>{hero.post.title}</b>
+                  </Link>{' '}
+                  {hero.post.owner && (
+                    <>
+                      by <Link href={`/u/${hero.post.owner.public_sqid}`}>{hero.post.owner.handle}</Link>
+                    </>
+                  )}
+                </>
+              )}
+            </p>
+          </div>
+          {page && page.strip.length > 0 && <MovingStrip posts={page.strip} />}
+        </div>
+
+        <section className="draw">
+          <div className="intro">
+            <h2>Some of us draw them.</h2>
+            <p>All at one scale, from 16 × 16 to 128 × 128.</p>
+          </div>
+          {page && <Wall posts={page.wall} />}
+          <div className="facts">
+            <div>
+              <h3>Your portfolio</h3>
+              <p>One link, sharp pixels.</p>
+            </div>
+            <div>
+              <h3>Your stats</h3>
+              <p>Views, reactions, and plays on real displays.</p>
+            </div>
+            <div>
+              <h3>Your rights</h3>
+              <p>All reserved, or Creative Commons. You choose.</p>
+            </div>
+          </div>
+        </section>
+
+        <EditorBand />
+
+        <section className="light">
+          <div className="compare">
+            <div>
+              <h2>Some of us light them up.</h2>
+              <p>Makapix players show the Club&rsquo;s art on desks and shelves.</p>
+            </div>
+            {led && <LedCompare art={led} />}
+          </div>
+          <PlayersGallery />
+          <div className="count">
+            {page && page.recommended_plays > 0 && (
+              <>
+                <b>{page.recommended_plays.toLocaleString('en-US')}</b>
+                <p>plays of recommended art on players so far</p>
+              </>
+            )}
+            <Link href="/players">All players</Link>
+          </div>
+        </section>
+
+        <GuideDoors />
+
+        <section className="close on-color">
+          <h2>Come in, we are open!</h2>
+          <div>
+            <Link href="/auth?mode=register" className="mx-btn big">
+              Join free
+            </Link>
+            <Link href="/auth" className="mx-btn big line">
+              Log in
+            </Link>
+          </div>
+        </section>
+        <SiteFooter />
+      </div>
+
+      <style jsx>{`
+        .welcome h2 {
+          font-size: clamp(30px, 4.6vw, 66px);
+          letter-spacing: -0.04em;
+          line-height: 1.02;
+        }
+        .on-color {
+          transition: background-color 0.35s, color 0.35s;
+        }
+        .waiting {
+          height: max(320px, calc(100vh - 56px - min(100vw, 1440px) * 0.088 - 172px));
+        }
+        h1 {
+          max-width: 1440px;
+          margin: 0 auto;
+          padding: clamp(18px, 2.2vw, 30px) var(--page-pad) 0;
+        }
+        .under {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+          align-items: center;
+          gap: 32px;
+          max-width: 1440px;
+          margin: 0 auto;
+          padding: clamp(16px, 1.8vw, 24px) var(--page-pad) 28px;
+        }
+        .lead {
+          max-width: 25em;
+          font-size: 18px;
+          font-weight: 500;
+          line-height: 1.42;
+        }
+        .go {
+          display: flex;
+          gap: 10px;
+        }
+        .credit {
+          justify-self: end;
+          font-size: 15px;
+          text-align: right;
+        }
+        .credit :global(a) {
+          color: inherit;
         }
 
-        .samples-grid :global(.sample-cell:hover) {
-          border-color: rgba(0, 212, 255, 0.5);
+        .draw,
+        .light {
+          padding-block: clamp(60px, 7.4vw, 116px);
+        }
+        .draw {
+          max-width: 1440px;
+          margin: 0 auto;
+          padding-inline: var(--page-pad);
+        }
+        .intro {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: flex-end;
+          justify-content: space-between;
+          gap: 16px 48px;
+          margin-bottom: clamp(32px, 4vw, 64px);
+        }
+        .intro h2 {
+          max-width: 9em;
+        }
+        .intro p,
+        .compare p {
+          color: var(--text-secondary);
+          font-size: 18px;
+        }
+        .facts {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 24px 48px;
+          margin-top: clamp(32px, 4vw, 56px);
+          padding-top: 24px;
+          border-top: 2px solid var(--text-primary);
+        }
+        .facts h3 {
+          font-size: clamp(19px, 1.8vw, 24px);
+        }
+        .facts p {
+          margin-top: 6px;
+          color: var(--text-secondary);
         }
 
-        /* Canonical 128x128 thumbnail: small art scales UP, large scales down.
-           The .pixel-art class forces nearest-neighbor, so upscales stay crisp. */
-        .samples-grid :global(.sample-cell img) {
-          width: 128px;
-          height: 128px;
-          object-fit: contain;
+        .light {
+          max-width: 1328px;
+          margin: 0 auto;
+          padding-inline: var(--page-pad);
+        }
+        .compare {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto;
+          align-items: center;
+          gap: clamp(32px, 5vw, 88px);
+          margin-bottom: clamp(52px, 6.5vw, 100px);
+        }
+        .compare p {
+          max-width: 30em;
+          margin-top: 20px;
+        }
+        .count {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: baseline;
+          gap: 8px 28px;
+          margin-top: 64px;
+          padding-top: 24px;
+          border-top: 2px solid var(--text-primary);
+        }
+        .count b {
+          font-family: var(--font-display);
+          font-stretch: 125%;
+          font-size: clamp(44px, 6.6vw, 96px);
+          font-variant-numeric: tabular-nums;
+          font-weight: 850;
+          letter-spacing: -0.045em;
+          line-height: 0.95;
+        }
+        .count p {
+          color: var(--text-secondary);
+        }
+        .count :global(a) {
+          margin-left: auto;
+          color: var(--text-primary);
+          font-weight: 700;
+          text-decoration: underline;
+          text-underline-offset: 0.2em;
         }
 
-        /* Staged reveal — value prop is revealed early (stage 1), copy at stage 2 */
-        .headline,
-        .subhead,
-        .chips,
-        .copy {
-          opacity: 0;
-          transform: translateY(6px);
-          transition: opacity 900ms ease, transform 900ms ease;
+        .close {
+          padding: clamp(56px, 8vw, 116px) var(--page-pad);
+          text-align: center;
+        }
+        .close div {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: center;
+          gap: 12px;
+          margin-top: 26px;
         }
 
-        .stage-1 .headline,
-        .stage-2 .headline,
-        .stage-3 .headline,
-        .stage-1 .subhead,
-        .stage-2 .subhead,
-        .stage-3 .subhead,
-        .stage-1 .chips,
-        .stage-2 .chips,
-        .stage-3 .chips {
-          opacity: 1;
-          transform: translateY(0);
+        @media (max-width: 1100px) {
+          .under {
+            grid-template-columns: minmax(0, 1fr) auto;
+          }
+          .credit {
+            grid-column: 1 / -1;
+            justify-self: start;
+            text-align: left;
+          }
+          .compare {
+            grid-template-columns: minmax(0, 1fr);
+          }
         }
-
-        .stage-2 .copy,
-        .stage-3 .copy {
-          opacity: 1;
-          transform: translateY(0);
-        }
-
-        /* Internal navigation: show instantly (no delays/fades). */
-        .instant .headline,
-        .instant .subhead,
-        .instant .chips,
-        .instant .copy {
-          transition: none !important;
-          opacity: 1 !important;
-          transform: none !important;
-        }
-
-        @media (max-width: 900px) {
-          .welcome-root {
-            grid-template-columns: 1fr;
+        @media (max-width: 820px) {
+          .waiting {
+            height: 100vw;
+          }
+          .under {
+            grid-template-columns: minmax(0, 1fr);
             gap: 18px;
-            padding: 28px 18px 24px;
           }
-
-          .welcome-right {
-            padding-top: 0;
-            /* Block (not flex-center) so the panel fills the column and its
-               width:100% resolves against the available space, not its content.
-               The card centers itself via margin auto. */
-            display: block;
+          .go {
+            flex-wrap: wrap;
           }
-
-          .logo-wrap {
-            width: 168px;
-            /* Reserve a bit more vertical space on mobile so the logo doesn't crowd the headline */
-            height: 140px;
+          .go :global(.mx-btn) {
+            flex: 1;
           }
-
-          .logo-intro {
-            width: 168px;
-            height: 168px;
+          .go :global(.mx-btn:first-child) {
+            flex: 1 0 100%;
           }
-
-          .headline {
-            margin-top: 22px;
-            font-size: 27px;
+          .facts {
+            grid-template-columns: minmax(0, 1fr);
           }
-
-          .copy {
-            padding-left: 16px;
-            padding-right: 16px;
+          .count :global(a) {
+            margin-left: 0;
           }
-
-          .samples {
-            padding: 16px 18px 40px;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .on-color {
+            transition: none;
           }
         }
       `}</style>

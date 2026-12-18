@@ -1,3 +1,4 @@
+import { IconAlertTriangle } from './kit/icons';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { authenticatedFetch } from '../lib/api';
 import {
@@ -256,7 +257,7 @@ export default function SiteMetricsPanel() {
   if (error || !stats || !displayedStats) {
     return (
       <div className="metrics-error">
-        <span className="error-icon">⚠️</span>
+        <span className="error-icon"><IconAlertTriangle size={40} /></span>
         <p>{error || 'No metrics data available'}</p>
         <style jsx>{`
           .metrics-error {

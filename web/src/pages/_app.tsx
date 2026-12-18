@@ -17,9 +17,9 @@ import { SocialNotificationsProvider } from '../contexts/SocialNotificationsCont
 // prod, https://development.makapix.club in dev), so OG_IMAGE is absolute.
 const SITE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'https://makapix.club';
 const OG_IMAGE = `${SITE_URL}/og-default.png`;
-const DEFAULT_TITLE = 'Makapix Club — pixel art on real displays';
+const DEFAULT_TITLE = 'Makapix Club: we make pixels';
 const DEFAULT_DESCRIPTION =
-  'The open community where pixel art comes alive on physical displays. Free, no ads, no algorithm.';
+  'A home for pixel artists, and for the people who build screens for their art. Free, no ads.';
 
 class ErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -237,7 +237,7 @@ export default function App({ Component, pageProps }: AppProps) {
         <meta property="og:image:type" content="image/png" key="og:image:type" />
         <meta property="og:image:width" content="1200" key="og:image:width" />
         <meta property="og:image:height" content="630" key="og:image:height" />
-        <meta property="og:image:alt" content="Makapix Club — pixel art on real displays" key="og:image:alt" />
+        <meta property="og:image:alt" content="We make pixels. Makapix Club" key="og:image:alt" />
         <meta name="twitter:card" content="summary_large_image" key="twitter:card" />
         <meta name="twitter:title" content={DEFAULT_TITLE} key="twitter:title" />
         <meta name="twitter:description" content={DEFAULT_DESCRIPTION} key="twitter:description" />

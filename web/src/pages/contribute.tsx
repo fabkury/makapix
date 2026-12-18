@@ -3,13 +3,13 @@ import { useRouter } from 'next/router';
 import Link from 'next/link';
 import Layout from '../components/Layout';
 import LiveImpressions from '../components/LiveImpressions';
-
-type DeviceTab = 'desktop' | 'mobile';
+import CanvasSizes from '../components/CanvasSizes';
+import ClubIcon from '../components/kit/ClubIcon';
+import { IconCloud, IconPhone, IconUpload } from '../components/kit/icons';
 
 export default function ContributePage() {
   const router = useRouter();
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [activeTab, setActiveTab] = useState<DeviceTab | null>(null);
 
   useEffect(() => {
     const token = localStorage.getItem('access_token');
@@ -45,272 +45,115 @@ export default function ContributePage() {
   return (
     <Layout title="Contribute" description="Submit your pixel art">
       <div className="contribute-container">
-        <h1 className="page-title">Contribute</h1>
-        <p className="page-subtitle">
-          <Link href="/size_rules" className="size-rules-link">See size rules.</Link>
-        </p>
+        <h1 className="mx-title">
+          <ClubIcon name="contribute" size={48} /> Contribute
+        </h1>
 
-        {/* Device Selection */}
-        <div className="device-question">
-          <h2 className="question-text">Which device are you using?</h2>
-          <div className="device-tabs">
-            <button
-              className={`device-tab ${activeTab === 'mobile' ? 'active' : ''}`}
-              onClick={() => setActiveTab('mobile')}
-            >
-              <span className="tab-icon">📱</span>
-              <span className="tab-label">I am on a smartphone</span>
-            </button>
-            <button
-              className={`device-tab ${activeTab === 'desktop' ? 'active' : ''}`}
-              onClick={() => setActiveTab('desktop')}
-            >
-              <span className="tab-icon">🖥️</span>
-              <span className="tab-label">I am on a desktop</span>
-            </button>
-          </div>
+        <div className="ways">
+          <Link href="/app" className="way app on-color">
+            <h2>Draw in the app</h2>
+            <p>Makapix Editor for iPhone, iPad and Android.</p>
+            <span className="mx-btn">
+              <IconPhone /> Get the app
+            </span>
+          </Link>
+          <Link href="/submit" className="way">
+            <h2>Upload</h2>
+            <p>PNG, GIF, WebP or BMP.</p>
+            <span className="mx-btn primary">
+              <IconUpload /> Choose a file
+            </span>
+          </Link>
+          <Link href="/divoom-import" className="way">
+            <h2>Import from Divoom</h2>
+            <p>On the website only.</p>
+            <span className="mx-btn primary">
+              <IconCloud /> Start
+            </span>
+          </Link>
         </div>
 
-        {/* Options based on selected tab */}
-        {activeTab && (
-          <div className="options-grid">
-            {activeTab === 'desktop' && (
-              <>
-                <Link href="/submit" className="option-card">
-                  <div className="option-icon option-icon-emoji">➕</div>
-                  <h2 className="option-title">Upload File</h2>
-                  <p className="option-description">Upload PNG, GIF, WebP, or BMP directly</p>
-                </Link>
-
-                <Link href="/divoom-import" className="option-card">
-                  <div className="option-icon option-icon-emoji">☁️</div>
-                  <h2 className="option-title">Import from Divoom</h2>
-                  <p className="option-description">Import artworks from your Divoom account</p>
-                </Link>
-              </>
-            )}
-
-            {activeTab === 'mobile' && (
-              <>
-                <Link href="/app" className="option-card">
-                  <div className="option-icon option-icon-emoji">📱</div>
-                  <h2 className="option-title">Get the app</h2>
-                  <p className="option-description">
-                    Draw and post from the official app — free on iOS &amp; Android
-                  </p>
-                </Link>
-
-                <Link href="/submit" className="option-card">
-                  <div className="option-icon option-icon-emoji">➕</div>
-                  <h2 className="option-title">Upload File</h2>
-                  <p className="option-description">Upload PNG, GIF, WebP, or BMP directly</p>
-                </Link>
-
-                <Link href="/divoom-import" className="option-card">
-                  <div className="option-icon option-icon-emoji">☁️</div>
-                  <h2 className="option-title">Import from Divoom</h2>
-                  <p className="option-description">Import artworks from your Divoom account</p>
-                </Link>
-              </>
-            )}
-          </div>
-        )}
+        <h2 className="sizes-title">
+          Canvas sizes <Link href="/size_rules">All the rules</Link>
+        </h2>
+        <CanvasSizes />
 
         <LiveImpressions />
       </div>
 
       <style jsx>{`
         .contribute-container {
-          max-width: 600px;
+          max-width: calc(1024px + 2 * var(--page-pad));
           margin: 0 auto;
+          padding: 26px var(--page-pad) 0;
+        }
+        .ways {
+          display: grid;
+          grid-template-columns: 2fr 1fr 1fr;
+          gap: 16px;
+          margin: 24px 0 40px;
+        }
+        .ways :global(.way) {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 10px;
+          min-height: 260px;
           padding: 24px;
-        }
-
-        .page-title {
-          font-size: 1.75rem;
-          font-weight: 700;
+          border-radius: var(--radius-lg);
+          background: var(--bg-secondary);
           color: var(--text-primary);
-          margin-bottom: 8px;
-          text-align: center;
-        }
-
-        .page-subtitle {
-          font-size: 1rem;
-          color: var(--text-secondary);
-          text-align: center;
-          margin-bottom: 32px;
-        }
-
-        .page-subtitle :global(.size-rules-link) {
-          color: var(--accent-cyan);
           text-decoration: none;
         }
-
-        .page-subtitle :global(.size-rules-link:hover) {
-          text-decoration: underline;
+        .ways :global(.way:hover) {
+          outline: 3px solid var(--accent-cyan);
         }
-
-        .device-question {
-          text-align: center;
-          margin-bottom: 32px;
+        .ways :global(.way.app) {
+          --ground: var(--yellow);
+          --ink: #16151c;
+          background: var(--ground);
+          color: var(--ink);
         }
-
-        .question-text {
-          font-size: 1.25rem;
-          font-weight: 600;
-          color: var(--text-primary);
-          margin-bottom: 20px;
+        .ways :global(.way.app:hover) {
+          outline-color: #fff;
         }
-
-        .device-tabs {
-          display: flex;
-          flex-direction: column;
+        .ways :global(.mx-btn) {
+          margin-top: auto;
         }
-
-        .device-tabs > :global(* + *) {
-          margin-top: 12px;
+        .ways h2 {
+          font-size: clamp(22px, 2.2vw, 30px);
         }
-
-        .device-tab {
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          padding: 20px 24px;
-          background: var(--bg-secondary);
-          border: 2px solid var(--bg-tertiary);
-          border-radius: 12px;
-          cursor: pointer;
-          transition: all var(--transition-fast);
-        }
-
-        .device-tab:hover {
-          border-color: var(--accent-cyan);
-          background: rgba(0, 212, 255, 0.05);
-        }
-
-        .device-tab > :global(* + *) {
-          margin-left: 12px;
-        }
-
-        .device-tab.active {
-          border-color: var(--accent-cyan);
-          background: rgba(0, 212, 255, 0.1);
-          box-shadow: 0 0 20px rgba(0, 212, 255, 0.2);
-        }
-
-        .tab-icon {
-          font-size: 1.5rem;
-        }
-
-        .tab-label {
-          font-size: 1.1rem;
-          font-weight: 500;
-          color: var(--text-primary);
-        }
-
-        .options-grid {
-          display: flex;
-          flex-direction: column;
-          animation: fadeIn 0.3s ease;
-        }
-
-        .options-grid > :global(* + *) {
-          margin-top: 16px;
-        }
-
-        @keyframes fadeIn {
-          from {
-            opacity: 0;
-            transform: translateY(10px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-
-        .contribute-container :global(.option-card) {
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          padding: 32px 24px;
-          background: var(--bg-secondary);
-          border: 1px solid var(--bg-tertiary);
-          border-radius: 16px;
-          text-decoration: none;
-          transition: all var(--transition-fast);
-        }
-
-        .contribute-container :global(.option-card) > :global(* + *) {
-          margin-top: 12px;
-        }
-
-        .contribute-container :global(.option-card:hover) {
-          border-color: var(--accent-cyan);
-          background: rgba(0, 212, 255, 0.05);
-          box-shadow: 0 0 24px rgba(0, 212, 255, 0.2);
-          transform: translateY(-2px);
-        }
-
-        .option-icon {
-          width: 80px;
-          height: 80px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-
-        .option-icon-emoji {
-          font-size: 4rem;
-          line-height: 1;
-        }
-
-        .option-title {
-          font-size: 1.25rem;
-          font-weight: 600;
-          color: var(--text-primary);
-          margin: 0;
-        }
-
-        .option-description {
-          font-size: 0.9rem;
+        .ways :global(.way:not(.app)) p {
           color: var(--text-secondary);
-          margin: 0;
-          text-align: center;
         }
-
-        @media (max-width: 480px) {
-          .contribute-container {
-            padding: 16px;
+        .sizes-title {
+          font-size: 19px;
+        }
+        .sizes-title :global(a) {
+          margin-left: 10px;
+          font-family: 'Noto Sans', sans-serif;
+          font-stretch: 100%;
+          font-size: 15px;
+          font-weight: 600;
+          letter-spacing: 0;
+        }
+        @media (max-width: 1000px) {
+          .ways {
+            grid-template-columns: 1fr 1fr;
           }
-
-          .page-title {
-            font-size: 1.5rem;
+          .ways :global(.way) {
+            min-height: 200px;
           }
-
-          .question-text {
-            font-size: 1.1rem;
+          .ways :global(.way.app) {
+            grid-column: 1 / -1;
           }
-
-          .device-tab {
-            padding: 16px 20px;
+        }
+        @media (max-width: 600px) {
+          .ways {
+            grid-template-columns: minmax(0, 1fr);
           }
-
-          .tab-label {
-            font-size: 1rem;
-          }
-
-          .contribute-container :global(.option-card) {
-            padding: 24px 16px;
-          }
-
-          .option-icon {
-            width: 64px;
-            height: 64px;
-          }
-
-          .option-icon-emoji {
-            font-size: 3rem;
+          .ways :global(.way) {
+            min-height: 0;
           }
         }
       `}</style>

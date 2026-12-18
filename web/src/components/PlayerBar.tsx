@@ -1,5 +1,7 @@
 'use client';
 
+import ClubIcon from './kit/ClubIcon';
+import { IconChevronLeft, IconChevronRight, IconMoreVertical, IconPause, IconPlay } from './kit/icons';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { PendingField, PendingPatch, usePlayerBarOptional } from '../contexts/PlayerBarContext';
@@ -299,7 +301,7 @@ export default function PlayerBar() {
                 title="Player options"
                 aria-label="Player options"
               >
-                ⋮
+                <IconMoreVertical size={20} />
               </button>
               {menuOpen && (
                 <div className="menu-pop" role="menu">
@@ -384,7 +386,7 @@ export default function PlayerBar() {
               title={displayedPaused ? 'Resume' : 'Pause'}
               aria-label={displayedPaused ? 'Resume' : 'Pause'}
             >
-              {displayedPaused ? '▶' : '⏸'}
+              {displayedPaused ? <IconPlay /> : <IconPause />}
             </button>
           )}
 
@@ -394,7 +396,7 @@ export default function PlayerBar() {
             disabled={isSending}
             title="Previous artwork"
           >
-            ◀
+            <IconChevronLeft />
           </button>
           <button
             className={`swap-btn ${showSwapNextPulse ? 'pulse' : ''}`}
@@ -402,7 +404,7 @@ export default function PlayerBar() {
             disabled={isSending}
             title="Next artwork"
           >
-            ▶
+            <IconChevronRight />
           </button>
           <button
             className={`send-to-player-btn ${showPulse ? 'pulse' : ''}`}
@@ -410,12 +412,7 @@ export default function PlayerBar() {
             disabled={isSending || !hasContent}
             title={buttonTitle}
           >
-            <img
-              src="/button/send-to-player/btn005-send-to-player-32px-1x.png"
-              srcSet="/button/send-to-player/btn005-send-to-player-32px-1x.png 1x, /button/send-to-player/btn005-send-to-player-40px-1_25x.png 1.25x, /button/send-to-player/btn005-send-to-player-48px-1_5x.png 1.5x, /button/send-to-player/btn005-send-to-player-56px-1_75x.png 1.75x, /button/send-to-player/btn005-send-to-player-64px-2x.png 2x, /button/send-to-player/btn005-send-to-player-72px-2_25x.png 2.25x, /button/send-to-player/btn005-send-to-player-80px-2_5x.png 2.5x, /button/send-to-player/btn005-send-to-player-88px-2_75x.png 2.75x, /button/send-to-player/btn005-send-to-player-96px-3x.png 3x, /button/send-to-player/btn005-send-to-player-104px-3_25x.png 3.25x, /button/send-to-player/btn005-send-to-player-112px-3_5x.png 3.5x, /button/send-to-player/btn005-send-to-player-128px-4x.png 4x"
-              alt="Send to Player"
-              className="send-icon"
-            />
+            <ClubIcon name="player" className="send-icon" />
           </button>
         </div>
       </div>
@@ -435,7 +432,7 @@ export default function PlayerBar() {
           right: 0;
           height: ${PLAYER_BAR_HEIGHT}px;
           background: #000000;
-          border-top: 2px solid #ffffff;
+          border-top: 1px solid #2c2e3a;
           z-index: ${PLAYER_BAR_Z_INDEX};
           display: flex;
           align-items: center;
@@ -481,9 +478,9 @@ export default function PlayerBar() {
           position: absolute;
           bottom: calc(100% + 8px);
           left: 0;
-          background: #111;
-          border: 1px solid #333;
-          border-radius: 8px;
+          background: #08090c;
+          border: 2px solid #2c2e3a;
+          border-radius: var(--radius-lg);
           min-width: 220px;
           padding: 8px 0;
           color: #fff;
@@ -513,7 +510,7 @@ export default function PlayerBar() {
           font-size: 0.9rem;
         }
         .menu-item:hover { background: rgba(255,255,255,0.06); }
-        .menu-item.active { color: #4ea1ff; }
+        .menu-item.active { color: var(--accent-cyan); }
         .chip-row { display: flex; gap: 6px; flex-wrap: wrap; }
         .chip {
           background: #222;
@@ -525,7 +522,7 @@ export default function PlayerBar() {
           font-size: 0.85rem;
         }
         .chip:hover { background: #2c2c2c; }
-        .chip.active { background: #4ea1ff; border-color: #4ea1ff; color: #000; }
+        .chip.active { background: var(--accent-cyan); border-color: var(--accent-cyan); color: #000; }
         /* Native sliders keep the thumb's bounding box inside the input, so
            thumb-center never reaches the input's edges — value=0 / value=max
            leave a thumb_width/2 gap on each side. Drive the rendering manually
@@ -549,7 +546,7 @@ export default function PlayerBar() {
           width: 14px;
           height: 14px;
           border-radius: 50%;
-          background: #4ea1ff;
+          background: var(--accent-cyan);
           cursor: pointer;
           border: none;
           box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
@@ -558,7 +555,7 @@ export default function PlayerBar() {
           width: 14px;
           height: 14px;
           border-radius: 50%;
-          background: #4ea1ff;
+          background: var(--accent-cyan);
           cursor: pointer;
           border: none;
           box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
@@ -581,7 +578,7 @@ export default function PlayerBar() {
           min-width: 44px;
         }
         .pause-btn:hover { background: rgba(255,255,255,0.1); }
-        .pause-btn.paused { color: #4ea1ff; }
+        .pause-btn.paused { color: var(--accent-cyan); }
         .send-to-player-btn {
           background: transparent;
           border: none;
@@ -604,7 +601,6 @@ export default function PlayerBar() {
           50% { transform: scale(1.12); }
           100% { transform: scale(1); }
         }
-        .send-icon { width: 32px; height: 32px; image-rendering: auto; pointer-events: none; }
         .swap-btn {
           background: transparent;
           border: none;

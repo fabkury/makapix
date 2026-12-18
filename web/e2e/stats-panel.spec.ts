@@ -158,8 +158,8 @@ async function stubPage(page: Page, viewsByType: Record<string, number>) {
 async function openStatsPanel(page: Page) {
   await page.goto(`/p/${SQID}`);
   await page.getByRole('button', { name: 'More options' }).click();
-  await page.getByRole('button', { name: '📈 Statistics' }).click();
-  await expect(page.getByText('📊 Artwork Statistics')).toBeVisible();
+  await page.getByRole('button', { name: 'Statistics' }).click();
+  await expect(page.getByText('Artwork Statistics')).toBeVisible();
 }
 
 test('shows Views and Impressions as separate KPIs with canonical payload', async ({

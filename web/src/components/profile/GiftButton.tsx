@@ -3,6 +3,7 @@
  * Uses 🎁 emoji, styled similarly to FollowButton but smaller.
  */
 
+import { IconStar } from '../kit/icons';
 import { useRouter } from 'next/router';
 
 interface GiftButtonProps {
@@ -18,7 +19,7 @@ export default function GiftButton({ userSqid }: GiftButtonProps) {
 
   return (
     <button className="gift-button" onClick={handleClick} aria-label="Send gift" title="Send gift">
-      <span className="gift-icon">🎁</span>
+      <span className="gift-icon"><IconStar size={40} /></span>
 
       <style jsx>{`
         .gift-button {

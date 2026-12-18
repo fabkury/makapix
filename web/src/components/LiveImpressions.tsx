@@ -120,17 +120,16 @@ export default function LiveImpressions() {
 
       <style jsx>{`
         .live {
-          margin-top: 40px;
-          padding-bottom: 48px;
+          max-width: 720px;
+          margin-top: 48px;
+          padding-bottom: 72px;
         }
 
         .live-title {
           display: flex;
           align-items: center;
-          font-size: 1rem;
-          font-weight: 600;
-          color: var(--text-secondary);
-          margin: 0 0 12px;
+          font-size: 20px;
+          margin: 0 0 14px;
         }
 
         .live-dot {
@@ -163,8 +162,7 @@ export default function LiveImpressions() {
           margin: 0;
           padding: 0;
           background: var(--bg-secondary);
-          border: 1px solid var(--bg-tertiary);
-          border-radius: 12px;
+          border-radius: var(--radius-lg);
           overflow: hidden;
         }
 
@@ -204,11 +202,10 @@ export default function LiveImpressions() {
 
         .live-row :global(img) {
           flex: none;
-          width: 40px;
-          height: 40px;
+          width: 64px;
+          height: 64px;
           object-fit: contain;
-          margin-right: 12px;
-          border-radius: 4px;
+          margin-right: 14px;
           background: var(--bg-tertiary);
         }
 

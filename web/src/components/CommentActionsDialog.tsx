@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { authenticatedFetch } from '../lib/api';
-import { IconShield } from './kit/icons';
+import { IconShield, IconX } from './kit/icons';
 
 interface CommentLikeUserItem {
   created_at: string;
@@ -203,7 +203,7 @@ export default function CommentActionsDialog({
           <div className="cad-header">
             <h2>Comment</h2>
             <button className="cad-close" onClick={onClose} aria-label="Close">
-              ✕
+              <IconX />
             </button>
           </div>
 
@@ -443,6 +443,7 @@ export default function CommentActionsDialog({
           justify-content: center;
           flex-shrink: 0;
           overflow: hidden;
+          border-radius: 50%;
         }
         .cad-avatar img {
           width: 100%;

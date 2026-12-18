@@ -123,7 +123,6 @@ export default function ArtistDashboard() {
     return (
       <Layout title="Artist Dashboard">
         <div className="error-container">
-          <span className="error-icon">😢</span>
           <h1>{error || "Dashboard not found"}</h1>
           <Link href={`/u/${sqid}`} className="back-link">
             ← Back to Profile

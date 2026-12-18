@@ -1,3 +1,4 @@
+import { IconAlertCircle, IconClock, IconImage } from '../components/kit/icons';
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/router';
 import Layout from '../components/Layout';
@@ -330,7 +331,7 @@ export default function NewAccountWelcomePage() {
       <Layout title="Welcome to Makapix">
         <div className="page-container">
           <div className="loading-card">
-            <div className="spinner">⏳</div>
+            <div className="spinner"><IconClock size={40} /></div>
             <p>Loading your account...</p>
           </div>
         </div>
@@ -364,7 +365,7 @@ export default function NewAccountWelcomePage() {
       <Layout title="Welcome to Makapix">
         <div className="page-container">
           <div className="error-card">
-            <div className="icon">❌</div>
+            <div className="icon"><IconAlertCircle size={40} /></div>
             <h2>Something went wrong</h2>
             <p>{error}</p>
             <button onClick={() => router.push('/auth')} className="primary-button">
@@ -443,7 +444,7 @@ export default function NewAccountWelcomePage() {
                   />
                 ) : (
                   <div className="avatar-placeholder">
-                    <span>📷</span>
+                    <span><IconImage /></span>
                     <span className="hint">Click or drag to upload</span>
                   </div>
                 )}

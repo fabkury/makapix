@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import { IconX } from './kit/icons';
 
 // Site-wide announcement banner. To retire the current announcement, set
 // BANNER_ID to null. To publish a new one, change BANNER_ID (a new id makes
@@ -8,6 +9,8 @@ import { useRouter } from 'next/router';
 // the message/link below.
 const BANNER_ID: string | null = 'get-the-app-2026-10';
 const BANNER_HREF = '/app';
+// Only among the art: the other pages a visitor can open promote the app themselves
+const BANNER_PATHS = ['/recommended', '/p/[sqid]', '/u/[sqid]'];
 
 export default function AnnouncementBanner() {
   const router = useRouter();
@@ -24,9 +27,8 @@ export default function AnnouncementBanner() {
     setVisible(true);
   }, []);
 
-  // Don't show the banner on the page it links to (hash-insensitive).
   const shown =
-    Boolean(BANNER_ID) && visible && router.pathname !== BANNER_HREF.split('#')[0];
+    Boolean(BANNER_ID) && visible && BANNER_PATHS.includes(router.pathname);
 
   // The banner renders inside the fixed header, so the space it occupies must
   // be pushed onto everything positioned off the header: --banner-height feeds
@@ -41,7 +43,7 @@ export default function AnnouncementBanner() {
       return;
     }
     const update = () =>
-      root.style.setProperty('--banner-height', `${el.offsetHeight}px`);
+      root.style.setProperty('--banner-height', `${Math.ceil(el.getBoundingClientRect().height)}px`);
     update();
     const observer = new ResizeObserver(update);
     observer.observe(el);
@@ -70,78 +72,48 @@ export default function AnnouncementBanner() {
       aria-label="Announcement"
     >
       <Link href={BANNER_HREF} className="announcement-link">
-        Draw, browse and remix on the go — get the free Makapix Club
-        app&nbsp;→
+        Get the free app: Makapix Editor and the whole Club
       </Link>
-      <button
-        type="button"
-        className="announcement-dismiss"
-        aria-label="Dismiss announcement"
-        onClick={dismiss}
-      >
-        ✕
+      <button type="button" className="announcement-dismiss" aria-label="Dismiss announcement" onClick={dismiss}>
+        <IconX />
       </button>
 
       <style jsx>{`
         .announcement-banner {
           display: flex;
           align-items: center;
-          justify-content: center;
-          gap: 8px;
-          padding: 10px 44px 10px 16px;
-          background: linear-gradient(
-            90deg,
-            rgba(0, 212, 255, 0.15),
-            rgba(0, 212, 255, 0.15)
-          );
-          /* Last row inside the fixed header: the header's own bottom border
-             closes the strip below, so only separate from the row above. */
-          border-top: 1px solid rgba(0, 212, 255, 0.35);
-          position: relative;
+          min-height: 44px;
+          padding-left: 44px;
+          background: var(--yellow);
+          color: #16151c;
+          font-size: 15px;
+          font-weight: 600;
+          /* Whole pixels: the page starts where this ends */
+          line-height: 20px;
           text-align: center;
         }
-
         .announcement-banner :global(a.announcement-link) {
-          color: var(--text-primary);
-          font-size: 14px;
-          text-decoration: none;
-          line-height: 1.4;
+          flex: 1;
+          padding: 8px 0;
+          color: inherit;
         }
-
-        .announcement-banner :global(a.announcement-link:hover) {
-          color: var(--accent-cyan);
-          text-decoration: underline;
-        }
-
         .announcement-dismiss {
-          position: absolute;
-          right: 8px;
-          top: 50%;
-          transform: translateY(-50%);
-          width: 28px;
-          height: 28px;
-          border: 0;
-          border-radius: 6px;
-          background: transparent;
-          color: var(--text-secondary);
-          font-size: 14px;
-          line-height: 1;
-          cursor: pointer;
-          transition: background var(--transition-fast), color var(--transition-fast);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 44px;
+          height: 44px;
+          color: inherit;
         }
-
         .announcement-dismiss:hover {
-          background: rgba(255, 255, 255, 0.1);
-          color: var(--text-primary);
+          background: rgba(0, 0, 0, 0.12);
         }
-
-        @media (max-width: 480px) {
+        @media (max-width: 820px) {
           .announcement-banner {
-            padding: 8px 40px 8px 12px;
-          }
-
-          .announcement-banner :global(a.announcement-link) {
-            font-size: 13px;
+            padding-left: 16px;
+            font-size: 14px;
+            line-height: 18px;
+            text-align: left;
           }
         }
       `}</style>

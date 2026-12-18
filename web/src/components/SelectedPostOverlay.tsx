@@ -29,6 +29,18 @@ import SPOImpressionUsersOverlay from "./SPOImpressionUsersOverlay";
 import { EMOJI_OPTIONS } from "./CommentsAndReactions";
 import { ensureCompatibleArtUrl } from "../utils/imageCompat";
 import { formatDurationSeconds } from "../utils/formatDuration";
+import {
+  IconBolt,
+  IconBubble,
+  IconChevronDown,
+  IconChevronLeft,
+  IconChevronRight,
+  IconExpand,
+  IconEye,
+  IconMoreVertical,
+  IconTv,
+  IconX,
+} from "./kit/icons";
 
 type Rect = { left: number; top: number; width: number; height: number };
 
@@ -119,8 +131,13 @@ function getVisualViewportBox(): {
   };
 }
 
-const POST_HEADER_HEIGHT = 32;
-const META_AREA_WIDTH = 384;
+const POST_HEADER_HEIGHT = 44;
+/** Title, facts and reactions; a description scrolls. */
+const META_MIN_HEIGHT = 136;
+/** From this width on there is room for arrows beside the artwork. */
+const WIDE = 821;
+/** The artwork's square: three times 128, six times 64. */
+const ARTWORK_SIZE = 384;
 
 function computeSelectedTargetRect(): {
   x: number;
@@ -129,25 +146,45 @@ function computeSelectedTargetRect(): {
   height: number;
 } {
   const vv = getVisualViewportBox();
-  const size = 384;
+  const bar = document.querySelector(".player-bar") ? PLAYER_BAR_HEIGHT : 0;
+  const room = vv.height - bar;
+  const wide = vv.width >= WIDE;
+  // A phone's own width is close enough to that to use all of it
+  const size = wide ? ARTWORK_SIZE : Math.min(vv.width, 480);
+  // Pinned to the top of the viewport on phones, a little lower where there is room
+  const top = wide
+    ? Math.max(
+        0,
+        Math.min(48, (room - size - POST_HEADER_HEIGHT - META_MIN_HEIGHT) / 2),
+      )
+    : 0;
   return {
     x: vv.x + (vv.width - size) / 2,
-    // Stable position pinned to the top of the viewport (not affected by page scroll)
-    // and must leave room for the post-header.
-    y: POST_HEADER_HEIGHT,
+    y: top + POST_HEADER_HEIGHT,
     width: size,
     height: size,
   };
 }
 
 function computeMetaAreaPosition(): { x: number; y: number } {
-  const vv = getVisualViewportBox();
-  const targetRect = computeSelectedTargetRect();
-  return {
-    x: vv.x + (vv.width - META_AREA_WIDTH) / 2,
-    // Position below the artwork
-    y: targetRect.y + targetRect.height,
-  };
+  const target = computeSelectedTargetRect();
+  return { x: target.x, y: target.y + target.height };
+}
+
+/** The artwork inside its square, as a share of it: the largest whole multiple
+ *  of the canvas, or simply the largest where pixels are too small to tell or a
+ *  whole multiple would leave a third of the square empty. */
+function artworkShare(
+  post: { width: number; height: number },
+  size: number,
+): React.CSSProperties {
+  const density = window.devicePixelRatio || 1;
+  const fit = (size * density) / Math.max(post.width, post.height);
+  const whole = Math.floor(fit);
+  const scale = fit >= 1 && whole / fit >= (density >= 2 ? 0.93 : 0.7) ? whole : fit;
+  const share = (side: number) =>
+    `${Math.min(100, (100 * side * scale) / (size * density))}%`;
+  return { width: share(post.width), height: share(post.height) };
 }
 
 async function fetchWidgetData(postId: number): Promise<WidgetData | null> {
@@ -232,7 +269,7 @@ const backdropStyles: React.CSSProperties = {
   left: 0,
   right: 0,
   bottom: 0,
-  background: "rgba(0, 0, 0, 0.85)",
+  background: "rgba(6, 7, 10, 0.9)",
   backdropFilter: "blur(16px)",
   WebkitBackdropFilter: "blur(16px)",
 };
@@ -247,7 +284,7 @@ const artworkShellStyles: React.CSSProperties = {
   overflow: "visible",
   touchAction: "none",
   willChange: "transform, width, height",
-  background: "rgba(0, 0, 0, 0.18)",
+  background: "#000",
   cursor: "pointer",
 };
 
@@ -259,9 +296,10 @@ const artworkClipStyles: React.CSSProperties = {
 };
 
 const artworkImageStyles: React.CSSProperties = {
+  position: "absolute",
+  inset: 0,
+  margin: "auto",
   display: "block",
-  width: "100%",
-  height: "100%",
   objectFit: "contain",
   objectPosition: "center",
   userSelect: "none",
@@ -281,19 +319,16 @@ const likeBurstStyles: React.CSSProperties = {
 };
 
 function computePostHeaderPosition(): { x: number; y: number } {
-  const vv = getVisualViewportBox();
-  const headerWidth = 384;
-  return {
-    x: vv.x + (vv.width - headerWidth) / 2,
-    // Stable position pinned to the top of the viewport (independent of scroll)
-    y: 0,
-  };
+  const target = computeSelectedTargetRect();
+  return { x: target.x, y: target.y - POST_HEADER_HEIGHT };
 }
 
 const postHeaderLeftStyles: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
   gap: "8px",
+  flex: "0 1 auto",
+  minWidth: 0,
 };
 
 const postHeaderRightStyles: React.CSSProperties = {
@@ -305,7 +340,7 @@ const postHeaderRightStyles: React.CSSProperties = {
 const postAuthorAvatarStyles: React.CSSProperties = {
   width: 32,
   height: 32,
-  borderRadius: 0,
+  borderRadius: "50%",
   objectFit: "cover",
   imageRendering: "pixelated",
 };
@@ -316,12 +351,15 @@ const postAuthorHandleStyles: React.CSSProperties = {
   fontSize: "14px",
   fontWeight: 500,
   color: "#e8e8f0",
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
 };
 
 const postReactionCountStyles: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
-  gap: "2px",
+  gap: "4px",
   fontFamily:
     "'Noto Sans', 'Open Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
   fontSize: "14px",
@@ -332,7 +370,7 @@ const postReactionCountStyles: React.CSSProperties = {
 const postCommentCountStyles: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
-  gap: "2px",
+  gap: "4px",
   fontFamily:
     "'Noto Sans', 'Open Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
   fontSize: "14px",
@@ -343,7 +381,7 @@ const postCommentCountStyles: React.CSSProperties = {
 const postViewCountStyles: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
-  gap: "2px",
+  gap: "4px",
   fontFamily:
     "'Noto Sans', 'Open Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
   fontSize: "14px",
@@ -355,100 +393,96 @@ const metaAreaStyles: React.CSSProperties = {
   position: "fixed",
   left: 0,
   top: 0,
-  width: META_AREA_WIDTH,
-  background: "#000",
+  overflowY: "auto",
+  scrollbarWidth: "thin",
+  touchAction: "pan-y",
+  overscrollBehavior: "contain",
   fontFamily:
     "'Noto Sans', 'Open Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
   pointerEvents: "auto",
   zIndex: 20001,
 };
 
-const titleRowStyles: React.CSSProperties = {
-  height: 32,
+const openButtonStyles: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
-  paddingLeft: 16,
-  paddingRight: 16,
-  fontSize: "14px",
-  fontWeight: 600,
+  justifyContent: "center",
+  flex: "none",
+  width: 36,
+  height: 36,
+  margin: "-6px 0",
+  borderRadius: "50%",
   color: "#e8e8f0",
-  whiteSpace: "nowrap",
-  overflow: "hidden",
-  textOverflow: "ellipsis",
+  background: "rgba(255, 255, 255, 0.08)",
+  cursor: "pointer",
+};
+
+const titleRowStyles: React.CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+  fontSize: 22,
+  lineHeight: 1.15,
+  color: "#e8e8f0",
+  overflowWrap: "anywhere",
 };
 
 const reactionsRowStyles: React.CSSProperties = {
-  height: 32,
   display: "flex",
+  flexWrap: "wrap",
   alignItems: "center",
-  justifyContent: "center",
-  gap: 12,
-  padding: "0 8px",
+  gap: 6,
+  margin: "14px 0",
 };
 
 const reactionButtonStyles: React.CSSProperties = {
-  position: "relative",
-  padding: "4px 8px",
-  fontSize: "18px",
-  background: "transparent",
-  border: "2px solid transparent",
-  borderRadius: "8px",
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 7,
+  minWidth: 42,
+  minHeight: 38,
+  padding: "0 10px",
+  borderRadius: 999,
+  color: "#e8e8f0",
+  background: "rgba(255, 255, 255, 0.08)",
+  fontSize: 17,
+  lineHeight: 1,
   cursor: "pointer",
-  transition: "all 0.15s ease",
+};
+
+const reactionCountStyles: React.CSSProperties = {
+  fontSize: 14,
+  fontWeight: 700,
+};
+
+const arrowStyles: React.CSSProperties = {
+  position: "fixed",
+  zIndex: 20001,
   display: "flex",
   alignItems: "center",
   justifyContent: "center",
-};
-
-const reactionBadgeStyles: React.CSSProperties = {
-  position: "absolute",
-  bottom: -2,
-  right: -2,
-  background: "#00d4ff",
-  color: "#1a1a24",
-  fontSize: "10px",
-  fontWeight: 700,
-  padding: "1px 4px",
-  borderRadius: "8px",
-  minWidth: 16,
-  textAlign: "center",
-  lineHeight: "1.2",
-  boxShadow: "0 2px 4px rgba(0, 0, 0, 0.3)",
-};
-
-const commentButtonStyles: React.CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: 4,
-  padding: "4px 8px",
-  fontSize: "18px",
-  background: "transparent",
-  border: "2px solid transparent",
-  borderRadius: "8px",
-  cursor: "pointer",
-  transition: "all 0.15s ease",
-  color: "#e8e8f0",
+  width: 52,
+  height: 52,
+  minHeight: 0,
+  padding: 0,
+  borderRadius: "50%",
+  color: "#fff",
+  pointerEvents: "auto",
 };
 
 const descriptionAreaStyles: React.CSSProperties = {
-  maxHeight: 200,
-  overflowY: "auto",
-  padding: 12,
-  fontSize: "13px",
+  fontSize: 15,
   lineHeight: 1.5,
-  color: "#a0a0b8",
-  // Allow vertical scrolling within description only, without propagating to page
-  touchAction: "pan-y",
-  overscrollBehavior: "contain",
+  color: "#c9c9d8",
+  whiteSpace: "pre-wrap",
+  overflowWrap: "anywhere",
 };
 
 const technicalInfoRowStyles: React.CSSProperties = {
-  height: 24,
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  fontSize: "12px",
+  marginTop: 4,
+  fontSize: 14,
   color: "#a0a0b8",
+  fontVariantNumeric: "tabular-nums",
 };
 
 const techSeparatorStyles: React.CSSProperties = {
@@ -462,8 +496,7 @@ const moreButtonStyles: React.CSSProperties = {
   color: "#e8e8f0",
   fontSize: "18px",
   cursor: "pointer",
-  padding: "4px 8px",
-  marginLeft: "8px",
+  padding: "4px 0 4px 4px",
   borderRadius: "4px",
   lineHeight: 1,
 };
@@ -479,9 +512,9 @@ const moreMenuOverlayStyles: React.CSSProperties = {
 
 const moreMenuStyles: React.CSSProperties = {
   position: "absolute",
-  background: "#1a1a24",
-  border: "1px solid rgba(255, 255, 255, 0.15)",
-  borderRadius: "8px",
+  background: "#08090c",
+  border: "2px solid #2c2e3a",
+  borderRadius: "14px",
   boxShadow: "0 8px 32px rgba(0, 0, 0, 0.5)",
   minWidth: "200px",
 };
@@ -740,10 +773,13 @@ export default function SelectedPostOverlay({
       controls.start({
         x: next.x,
         y: next.y,
+        width: next.width,
+        height: next.height,
         transition: reduceMotion
           ? { duration: 0 }
           : { type: "spring", stiffness: 520, damping: 44 },
       });
+      headerControls.start({ x: nextHeaderPos.x, y: nextHeaderPos.y });
       metaAreaControls.start({
         x: nextMetaPos.x,
         y: nextMetaPos.y,
@@ -766,7 +802,7 @@ export default function SelectedPostOverlay({
 
     window.addEventListener("resize", handler);
     return () => window.removeEventListener("resize", handler);
-  }, [controls, metaAreaControls, phase, reduceMotion]);
+  }, [controls, headerControls, metaAreaControls, phase, reduceMotion, hasPlayerBar]);
 
   // Fetch widget data (reactions + comments)
   useEffect(() => {
@@ -853,7 +889,7 @@ export default function SelectedPostOverlay({
 
       // Fade backdrop in concurrently with fly-in
       void backdropControls.start({
-        opacity: 0.62,
+        opacity: 1,
         transition: reduceMotion
           ? { duration: 0 }
           : { duration: 0.38, ease: [0.22, 1, 0.36, 1] },
@@ -1615,13 +1651,13 @@ export default function SelectedPostOverlay({
           position: "fixed",
           left: 0,
           top: 0,
-          width: 384,
+          width: targetRect.width,
           height: POST_HEADER_HEIGHT,
-          background: "#000",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          padding: "0 16px",
+          gap: 10,
+          padding: targetRect.x > 0 ? 0 : "0 12px",
           zIndex: 20001,
           pointerEvents: "auto",
         }}
@@ -1649,6 +1685,7 @@ export default function SelectedPostOverlay({
                   display: "flex",
                   alignItems: "center",
                   gap: "8px",
+                  minWidth: 0,
                   cursor: "pointer",
                   pointerEvents: "auto",
                 }}
@@ -1762,7 +1799,7 @@ export default function SelectedPostOverlay({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ duration: reduceMotion ? 0 : 0.2 }}
-                style={{ display: "flex", alignItems: "center", gap: "12px" }}
+                style={{ display: "flex", alignItems: "center", gap: "9px" }}
               >
                 <div
                   style={{ ...postReactionCountStyles, cursor: "pointer" }}
@@ -1771,9 +1808,7 @@ export default function SelectedPostOverlay({
                     setShowReactionUsersOverlay(true);
                   }}
                 >
-                  <span style={{ fontSize: "16px", marginRight: "-2px" }}>
-                    ⚡
-                  </span>
+                  <IconBolt size={16} />
                   <span>{totalReactions}</span>
                 </div>
                 <div
@@ -1783,15 +1818,11 @@ export default function SelectedPostOverlay({
                     setShowCommentsOverlay(true);
                   }}
                 >
-                  <span style={{ fontSize: "16px", marginRight: "-2px" }}>
-                    💬
-                  </span>
+                  <IconBubble size={16} />
                   <span>{totalComments}</span>
                 </div>
                 <div style={postViewCountStyles} title="Views">
-                  <span style={{ fontSize: "16px", marginRight: "-2px" }}>
-                    👁
-                  </span>
+                  <IconEye size={16} />
                   <span>{widgetData?.views_count ?? 0}</span>
                 </div>
                 <div
@@ -1802,9 +1833,7 @@ export default function SelectedPostOverlay({
                     setShowImpressionUsersOverlay(true);
                   }}
                 >
-                  <span style={{ fontSize: "16px", marginRight: "-2px" }}>
-                    📺
-                  </span>
+                  <IconTv size={16} />
                   <span>{widgetData?.impressions_count ?? 0}</span>
                 </div>
                 <button
@@ -1816,7 +1845,7 @@ export default function SelectedPostOverlay({
                   }}
                   aria-label="More options"
                 >
-                  &#8942;
+                  <IconMoreVertical />
                 </button>
               </motion.div>
             )}
@@ -1923,7 +1952,7 @@ export default function SelectedPostOverlay({
               >
                 <span>Share</span>
                 <span style={{ marginLeft: "8px" }}>
-                  {activeSubMenu === "share" ? "▼" : "▶"}
+                  {activeSubMenu === "share" ? <IconChevronDown size={14} /> : <IconChevronRight size={14} />}
                 </span>
               </button>
               {activeSubMenu === "share" && (
@@ -1985,7 +2014,7 @@ export default function SelectedPostOverlay({
               >
                 <span>Download</span>
                 <span style={{ marginLeft: "8px" }}>
-                  {activeSubMenu === "download" ? "▼" : "▶"}
+                  {activeSubMenu === "download" ? <IconChevronDown size={14} /> : <IconChevronRight size={14} />}
                 </span>
               </button>
               {activeSubMenu === "download" && (
@@ -2044,7 +2073,7 @@ export default function SelectedPostOverlay({
                     >
                       <span>Alternative format</span>
                       <span style={{ marginLeft: "8px" }}>
-                        {showFormatSubPanel ? "▼" : "▶"}
+                        {showFormatSubPanel ? <IconChevronDown size={14} /> : <IconChevronRight size={14} />}
                       </span>
                     </button>
                     {showFormatSubPanel &&
@@ -2244,7 +2273,10 @@ export default function SelectedPostOverlay({
               )}
               alt={outgoingPost.post.title}
               draggable={false}
-              style={artworkImageStyles}
+              style={{
+                ...artworkImageStyles,
+                ...artworkShare(outgoingPost.post, targetRect.width),
+              }}
             />
           </div>
         </motion.div>
@@ -2276,7 +2308,10 @@ export default function SelectedPostOverlay({
               )}
               alt={incomingPost.post.title}
               draggable={false}
-              style={artworkImageStyles}
+              style={{
+                ...artworkImageStyles,
+                ...artworkShare(incomingPost.post, targetRect.width),
+              }}
             />
           </div>
         </motion.div>
@@ -2401,7 +2436,10 @@ export default function SelectedPostOverlay({
               src={ensureCompatibleArtUrl(post.art_url, post.frame_count)}
               alt={post.title}
               draggable={false}
-              style={artworkImageStyles}
+              style={{
+                ...artworkImageStyles,
+                ...artworkShare(post, targetRect.width),
+              }}
             />
           </a>
 
@@ -2428,7 +2466,12 @@ export default function SelectedPostOverlay({
 
       {/* Artwork Meta Area */}
       <motion.div
-        style={metaAreaStyles}
+        style={{
+          ...metaAreaStyles,
+          width: targetRect.width,
+          maxHeight: `calc(100dvh - ${targetRect.y + targetRect.height + (hasPlayerBar ? PLAYER_BAR_HEIGHT : 0)}px)`,
+          padding: targetRect.x > 0 ? "14px 0" : "14px 12px",
+        }}
         initial={{ x: metaAreaPosition.x, y: metaAreaPosition.y, opacity: 0 }}
         animate={metaAreaControls}
       >
@@ -2440,10 +2483,22 @@ export default function SelectedPostOverlay({
             exit={{ opacity: 0 }}
             transition={{ duration: reduceMotion ? 0 : 0.2 }}
           >
-            {/* Title Row */}
-            <div style={titleRowStyles}>{post.title}</div>
+            <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
+              <h2 style={titleRowStyles}>{post.title}</h2>
+              <button
+                type="button"
+                style={openButtonStyles}
+                aria-label="Open artwork"
+                title="Open artwork"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onNavigateToPost(selectedIndex);
+                }}
+              >
+                <IconExpand />
+              </button>
+            </div>
 
-            {/* Technical Info: two rows, too long for one 384 px line */}
             <div style={technicalInfoRowStyles}>
               {formatDateTime(post.created_at)}
               <span style={techSeparatorStyles}>&bull;</span>
@@ -2461,14 +2516,13 @@ export default function SelectedPostOverlay({
                   {formatDurationSeconds(post.total_duration_ms)}
                 </>
               )}
-            </div>
-            <div style={technicalInfoRowStyles}>
               {post.unique_colors != null && (
                 <>
-                  {`≤ ${post.unique_colors} colors / frame`}
                   <span style={techSeparatorStyles}>&bull;</span>
+                  {`≤ ${post.unique_colors} colors / frame`}
                 </>
               )}
+              <span style={techSeparatorStyles}>&bull;</span>
               {formatFileSizeCompact(
                 post.files?.find((f) => f.is_native)?.file_bytes || 0,
               )}{" "}
@@ -2477,7 +2531,6 @@ export default function SelectedPostOverlay({
               ).toUpperCase()}
             </div>
 
-            {/* Reactions Row */}
             <div style={reactionsRowStyles}>
               {EMOJI_OPTIONS.map((emoji) => {
                 const count = widgetData?.reactions.totals[emoji] || 0;
@@ -2486,13 +2539,18 @@ export default function SelectedPostOverlay({
                 return (
                   <button
                     key={emoji}
+                    type="button"
                     style={{
                       ...reactionButtonStyles,
-                      borderColor: isActive ? "#00d4ff" : "transparent",
-                      background: isActive
-                        ? "rgba(0, 212, 255, 0.15)"
-                        : "transparent",
+                      ...(isActive
+                        ? {
+                            background: "rgba(0, 212, 255, 0.18)",
+                            boxShadow: "inset 0 0 0 2px #00d4ff",
+                          }
+                        : {}),
                     }}
+                    aria-label={`${isActive ? "Remove" : "Add"} ${emoji} reaction`}
+                    aria-pressed={isActive}
                     onClick={(e) => {
                       e.stopPropagation();
                       void handleReactionClick(emoji);
@@ -2501,43 +2559,80 @@ export default function SelectedPostOverlay({
                   >
                     {emoji}
                     {count > 0 && (
-                      <span style={reactionBadgeStyles}>{count}</span>
+                      <span style={reactionCountStyles}>{count}</span>
                     )}
                   </button>
                 );
               })}
               <button
-                style={commentButtonStyles}
+                type="button"
+                style={reactionButtonStyles}
+                aria-label="Comments"
                 onClick={(e) => {
                   e.stopPropagation();
                   setShowCommentsOverlay(true);
                 }}
               >
-                <span>💬</span>
+                <IconBubble />
                 {totalComments > 0 && (
-                  <span style={{ fontSize: "12px", color: "#00d4ff" }}>
-                    {totalComments}
-                  </span>
+                  <span style={reactionCountStyles}>{totalComments}</span>
                 )}
               </button>
             </div>
 
-            {/* Description Area */}
-            <div
-              style={{
-                ...descriptionAreaStyles,
-                ...(!post.description
-                  ? { minHeight: Math.ceil((13 * 1.5) / 2), padding: 0 }
-                  : {}),
-              }}
-            >
-              {post.description ? (
+            {post.description && (
+              <div style={descriptionAreaStyles}>
                 <MentionText source={descriptionMentionSource(post)} />
-              ) : null}
-            </div>
+              </div>
+            )}
           </motion.div>
         </AnimatePresence>
       </motion.div>
+
+      {/* Beside the artwork, where there is room for them */}
+      {targetRect.x >= 72 && (
+        <>
+          {selectedIndex > 0 && (
+            <button
+              type="button"
+              className="mx-btn"
+              style={{
+                ...arrowStyles,
+                left: targetRect.x - 68,
+                top: targetRect.y + targetRect.height / 2 - 26,
+              }}
+              aria-label="Previous artwork"
+              onClick={() => isInteractive && void swipeToIndex(selectedIndex - 1)}
+            >
+              <IconChevronLeft size={28} />
+            </button>
+          )}
+          {selectedIndex < posts.length - 1 && (
+            <button
+              type="button"
+              className="mx-btn"
+              style={{
+                ...arrowStyles,
+                left: targetRect.x + targetRect.width + 16,
+                top: targetRect.y + targetRect.height / 2 - 26,
+              }}
+              aria-label="Next artwork"
+              onClick={() => isInteractive && void swipeToIndex(selectedIndex + 1)}
+            >
+              <IconChevronRight size={28} />
+            </button>
+          )}
+          <button
+            type="button"
+            className="mx-btn"
+            style={{ ...arrowStyles, right: 12, top: 8, width: 44, height: 44 }}
+            aria-label="Close"
+            onClick={() => isInteractive && void dismissToOriginAndClose()}
+          >
+            <IconX size={22} />
+          </button>
+        </>
+      )}
 
       {/* Comments Overlay */}
       <SPOCommentsOverlay

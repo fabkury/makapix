@@ -2,6 +2,20 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import Layout from '../components/Layout';
+import SiteFooter from '../components/SiteFooter';
+import {
+  IconBook,
+  IconBubble,
+  IconChart,
+  IconGear,
+  IconImage,
+  IconLink,
+  IconPencil,
+  IconRemix,
+  IconShield,
+  IconSliders,
+  IconTv,
+} from '../components/kit/icons';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/kit/Tabs';
 
 type TabValue = 'about' | 'features' | 'rules' | 'moderation' | 'licenses';
@@ -60,6 +74,7 @@ export default function AboutPage() {
           </TabsContent>
         </Tabs>
       </div>
+      <SiteFooter />
 
       <style jsx>{`
         .about-container {
@@ -78,7 +93,7 @@ export default function AboutPage() {
           height: auto;
           padding: 8px;
           margin-bottom: 32px;
-          justify-content: center;
+          justify-content: safe center;
           background: rgba(255, 255, 255, 0.05);
           border-radius: 12px;
         }
@@ -114,15 +129,17 @@ export default function AboutPage() {
 
           .about-container :global(.tabs-list) {
             padding: 6px;
+            overflow-x: auto;
           }
 
           .about-container :global(.tabs-list) > :global(* + *) {
-            margin-left: 6px;
+            margin-left: 0;
           }
 
           .about-container :global(.tab-trigger) {
-            padding: 8px 12px;
-            font-size: 0.9rem;
+            flex: 1 0 auto;
+            padding: 8px 5px;
+            font-size: clamp(0.75rem, 3.6vw, 0.9rem);
           }
         }
       `}</style>
@@ -133,99 +150,49 @@ export default function AboutPage() {
 function AboutTab() {
   return (
     <article className="tab-article">
-      <h1>Welcome to Makapix Club</h1>
-      
+      <h1>We make pixels.</h1>
+
       <p className="lead">
-        Makapix Club (MPX) is a lightweight social network for pixel artists and DIY makers.
-        We bring together creators who love pixel art and the makers who bring that art into
-        the physical world.
+        Artists post their pixel art here. Some of it ends up on displays that other members
+        built. Free, no ads, no algorithm.
       </p>
 
+      <h2>For artists</h2>
       <p>
-        Join the conversation on our{' '}
-        <a href="https://discord.gg/xk9umcujXV" target="_blank" rel="noopener noreferrer">
-          Discord server
-        </a>.
+        A free portfolio, feedback, and private stats that show views, reactions, and plays on
+        real displays. Start with the <Link href="/guide/artists">artist guide</Link> or{' '}
+        <Link href="/app">get the app</Link>.
       </p>
 
-      <h2>📱 Get the app</h2>
-
+      <h2>For makers</h2>
       <p>
-        The official Makapix Club app — the full animated pixel-art editor plus the whole
-        Club in one app — is <Link href="/app">now on the App Store and Google Play</Link>,
-        free for iPhone, iPad &amp; Android.
-      </p>
-
-      <h2>Who is MPX for?</h2>
-      
-      <p>
-        <strong>Artists</strong> can post their pixel art, receive feedback, and connect with
-        a community of fellow creators. Track how your work performs with detailed private
-        statistics that go far beyond simple view counts.
-      </p>
-      
-      <p>
-        <strong>DIY Makers</strong> can discover pixel art to display on LED matrices, pixel
-        screens, and other physical devices. Our comprehensive API enables automated downloads
-        and real-time notifications when your favorite artists post new work.
-      </p>
-      
-      <p>
-        <strong>Everyone</strong> is welcome to browse, enjoy, and react to the amazing pixel
-        art shared by our community.
-      </p>
-
-      <h2>What makes MPX different?</h2>
-      
-      <p>
-        <strong>Real-world displays.</strong> We are the only open community that delivers
-        pixel art directly to physical displays—LED matrices, pixel screens, and other devices
-        beyond your phone, tablet, or computer.
-      </p>
-      
-      <p>
-        <strong>Maker API.</strong> Our comprehensive API supports automated interactions with
-        the server. Download artworks programmatically and receive real-time updates via MQTT
-        when new content is posted.
-      </p>
-      
-      <p>
-        <strong>Artist statistics.</strong> We provide best-in-class private analytics that
-        help you understand how your art reaches and engages the community—much more than
-        just likes and view counts.
+        An open API that puts the Club&apos;s art on LED matrices and other screens. Start with the{' '}
+        <Link href="/guide/makers">maker guide</Link> or see the <Link href="/players">players</Link>.
       </p>
 
       <h2>Founded</h2>
-      
       <p>
-        Makapix Club was founded in November 2025 by{' '}
-        <Link href="https://makapix.club/u/t5" className="user-mention">@Fab</Link> and{' '}
-        <Link href="https://makapix.club/u/CH" className="user-mention">@m o n s t e r</Link>.
+        November 2025, by <Link href="/u/t5" className="user-mention">@Fab</Link> and{' '}
+        <Link href="/u/CH" className="user-mention">@m o n s t e r</Link>.
       </p>
 
-      <h2>Open Source</h2>
-
+      <h2>Talk to us</h2>
       <p>
-        Makapix Club is open source. You can find our code on{' '}
+        On{' '}
+        <a href="https://discord.gg/xk9umcujXV" target="_blank" rel="noopener noreferrer">
+          Discord
+        </a>
+        , at <a href="mailto:acme@makapix.club">acme@makapix.club</a>, or on{' '}
         <a href="https://github.com/fabkury/makapix" target="_blank" rel="noopener noreferrer">
           GitHub
-        </a>.
+        </a>
+        , where our code is open.
       </p>
 
-      <h2>Contact</h2>
-
+      <h2>Privacy and terms</h2>
       <p>
-        For questions, feedback, or inquiries about the project, reach us at{' '}
-        <a href="mailto:acme@makapix.club">acme@makapix.club</a>.
-      </p>
-
-      <h2>Privacy &amp; Terms</h2>
-
-      <p>
-        We collect as little data as we can and never sell it. Read our{' '}
-        <Link href="/privacy">Privacy Policy</Link> for the full details, and our{' '}
-        <Link href="/terms">Terms of Service</Link> for the agreement that governs
-        using Makapix Club.
+        We collect as little data as we can and never sell it. <Link href="/privacy">Privacy Policy</Link>,{' '}
+        <Link href="/terms">Terms of Service</Link>.
       </p>
 
       <style jsx>{`
@@ -235,11 +202,9 @@ function AboutTab() {
         }
 
         .tab-article h1 {
-          font-size: 1.75rem;
-          font-weight: 700;
+          font-size: clamp(30px, 4.2vw, 46px);
           color: var(--text-primary);
           margin: 0 0 24px 0;
-          text-align: center;
         }
 
         .tab-article h2 {
@@ -304,42 +269,42 @@ function AboutTab() {
 function FeaturesTab() {
   const artistFeatures = [
     {
-      icon: '📜',
+      icon: <IconBook size={22} />,
       title: 'License Selection',
       description: 'Choose from Creative Commons licenses when posting your artwork',
     },
     {
-      icon: '📺',
+      icon: <IconTv size={22} />,
       title: 'Real-World Reach',
       description: 'Your art reaches LED matrices and pixel displays, not just screens',
     },
     {
-      icon: '📊',
+      icon: <IconChart size={22} />,
       title: 'Detailed Statistics',
       description: 'Private analytics showing impressions, unique viewers, device types',
     },
     {
-      icon: '💬',
+      icon: <IconBubble size={22} />,
       title: 'Community Engagement',
-      description: 'Receive reactions (likes, emojis) and comments from your audience',
+      description: 'Receive emoji reactions and comments from your audience',
     },
     {
-      icon: '🎨',
+      icon: <IconPencil size={22} />,
       title: 'Integrated Editor',
       description: 'Create art in the official app, or upload files from any device',
     },
     {
-      icon: '🔄',
+      icon: <IconRemix size={22} />,
       title: 'Edit & Remix',
       description: "Build on other artists' work when their license permits",
     },
     {
-      icon: '⚙️',
+      icon: <IconGear size={22} />,
       title: 'Full Control',
       description: 'Hide, unhide, delete, or download your artwork files anytime',
     },
     {
-      icon: '🖼️',
+      icon: <IconImage size={22} />,
       title: 'Free Portfolio',
       description: 'Host your ad-free pixel art portfolio page at no cost',
     },
@@ -347,22 +312,22 @@ function FeaturesTab() {
 
   const makerFeatures = [
     {
-      icon: '🔌',
+      icon: <IconLink size={22} />,
       title: 'MQTT + HTTP API',
-      description: 'Connect microcontrollers via MQTT for real-time updates, HTTP for downloads',
+      description: 'Connect microcontrollers via MQTT or the HTTPS API',
     },
     {
-      icon: '🔍',
+      icon: <IconSliders size={22} />,
       title: 'Smart Filtering',
       description: 'Query artworks by canvas size, file size, format, tags, and more',
     },
     {
-      icon: '🔀',
+      icon: <IconImage size={22} />,
       title: 'Format Conversion',
       description: 'All images available in WEBP, GIF, PNG, and BMP—server-side conversion',
     },
     {
-      icon: '🔒',
+      icon: <IconShield size={22} />,
       title: 'Dual Protocol',
       description: 'Download via HTTPS (secure) or HTTP (for constrained devices)',
     },
@@ -371,11 +336,6 @@ function FeaturesTab() {
   return (
     <article className="tab-article">
       <h1>Features</h1>
-
-      <p className="lead">
-        Makapix Club is built for two communities: pixel artists who create amazing work,
-        and DIY makers who bring that art into the physical world.
-      </p>
 
       <div className="feature-section artist-section">
         <h2>For Artists</h2>
@@ -406,30 +366,7 @@ function FeaturesTab() {
           ))}
         </div>
         <p className="maker-footnote">
-          <strong>See it running today.</strong> Two open-source player projects already
-          integrate with MPX:{' '}
-          <a href="https://github.com/fabkury/p3a" target="_blank" rel="noopener noreferrer">
-            p3a
-          </a>{' '}
-          (ESP32-P4 reference firmware) and{' '}
-          <a
-            href="https://github.com/BlueAndi/Pixelix"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Pixelix
-          </a>{' '}
-          (modular LED-matrix firmware). See the{' '}
-          <Link href="/players">player projects page</Link> for an overview, or jump
-          straight to the{' '}
-          <a
-            href="https://github.com/fabkury/makapix/blob/main/docs/player/README.md"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Player Device Guide
-          </a>
-          .
+          <Link href="/guide/makers">Maker guide</Link>, <Link href="/players">players</Link>
         </p>
       </div>
 
@@ -440,11 +377,9 @@ function FeaturesTab() {
         }
 
         .tab-article h1 {
-          font-size: 1.75rem;
-          font-weight: 700;
+          font-size: clamp(30px, 4.2vw, 46px);
           color: var(--text-primary);
           margin: 0 0 24px 0;
-          text-align: center;
         }
 
         .tab-article .lead {
@@ -468,7 +403,6 @@ function FeaturesTab() {
         }
 
         .artist-section {
-          border-left: 3px solid var(--accent-cyan);
         }
 
         .artist-section h2 {
@@ -476,7 +410,6 @@ function FeaturesTab() {
         }
 
         .maker-section {
-          border-left: 3px solid var(--accent-cyan);
         }
 
         .maker-section h2 {
@@ -638,7 +571,7 @@ function RulesTab() {
 
       <p>
         Moderators may add missing hashtags (including monitored ones) to any
-        artwork. Hashtags added by moderators are marked with a shield (🛡️) for
+        artwork. Hashtags added by moderators are marked with a shield for
         you and can only be changed by moderators.
       </p>
 
@@ -770,11 +703,9 @@ function RulesTab() {
         }
 
         .tab-article h1 {
-          font-size: 1.75rem;
-          font-weight: 700;
+          font-size: clamp(30px, 4.2vw, 46px);
           color: var(--text-primary);
           margin: 0 0 24px 0;
-          text-align: center;
         }
 
         .tab-article h2 {
@@ -830,7 +761,6 @@ function RulesTab() {
 
         .warning {
           background: rgba(0, 212, 255, 0.1);
-          border-left: 3px solid var(--accent-cyan);
           padding: 12px 16px;
           border-radius: 0 8px 8px 0;
         }
@@ -1031,11 +961,9 @@ function ModerationTab() {
         }
 
         .tab-article h1 {
-          font-size: 1.75rem;
-          font-weight: 700;
+          font-size: clamp(30px, 4.2vw, 46px);
           color: var(--text-primary);
           margin: 0 0 24px 0;
-          text-align: center;
         }
 
         .tab-article h2 {
@@ -1083,7 +1011,6 @@ function ModerationTab() {
 
         .note {
           background: rgba(0, 212, 255, 0.1);
-          border-left: 3px solid var(--accent-cyan);
           padding: 12px 16px;
           border-radius: 0 8px 8px 0;
           font-style: italic;
@@ -1199,7 +1126,7 @@ function LicensesTab() {
       </p>
 
       <ul>
-        <li>Connects to Makapix Club via the MQTT backend on behalf of its owner.</li>
+        <li>Connects to the Makapix Club backend on behalf of its owner.</li>
         <li>Downloads and displays artworks from Makapix Club.</li>
         <li>Reports view data back to Makapix Club for the artworks it displays.</li>
       </ul>
@@ -1259,11 +1186,9 @@ function LicensesTab() {
         }
 
         .tab-article h1 {
-          font-size: 1.75rem;
-          font-weight: 700;
+          font-size: clamp(30px, 4.2vw, 46px);
           color: var(--text-primary);
           margin: 0 0 24px 0;
-          text-align: center;
         }
 
         .tab-article h2 {
@@ -1310,7 +1235,6 @@ function LicensesTab() {
 
         .warning {
           background: rgba(0, 212, 255, 0.1);
-          border-left: 3px solid var(--accent-cyan);
           padding: 12px 16px;
           border-radius: 0 8px 8px 0;
         }

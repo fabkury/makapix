@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { authenticatedFetch, authenticatedPostJson, getModerationConfig } from '../lib/api';
 import CommentActionsDialog from './CommentActionsDialog';
-import { IconMoreHorizontal } from './kit/icons';
+import { IconMoreHorizontal, IconTrash, IconUser, IconX } from './kit/icons';
 import ReportDialog from './ReportDialog';
 import MentionText from './MentionText';
 import MentionTextarea, { useMentionDraft } from './MentionTextarea';
@@ -246,7 +246,7 @@ export default function SPOCommentsOverlay({
             width: 32,
             height: 32,
             marginRight: 8,
-            borderRadius: 0,
+            borderRadius: '50%',
             background: '#1a1a24',
             display: 'flex',
             alignItems: 'center',
@@ -256,9 +256,9 @@ export default function SPOCommentsOverlay({
             overflow: 'hidden',
           }}>
             {isDeleted ? (
-              '🗑️'
+              <IconTrash size={16} />
             ) : isGuest ? (
-              '👤'
+              <IconUser size={16} />
             ) : comment.author_avatar_url ? (
               <img
                 src={comment.author_avatar_url}
@@ -267,7 +267,7 @@ export default function SPOCommentsOverlay({
                   width: '100%',
                   height: '100%',
                   objectFit: 'cover',
-                  borderRadius: 0,
+                  borderRadius: '50%',
                   imageRendering: 'pixelated',
                 }}
               />
@@ -535,7 +535,7 @@ export default function SPOCommentsOverlay({
                 lineHeight: 1,
               }}
             >
-              ✕
+              <IconX />
             </button>
           </div>
 

@@ -46,7 +46,7 @@ test.describe('about page', () => {
   });
 
   test('contains Discord and GitHub links', async ({ page }) => {
-    await expect(page.locator('a[href*="discord"]').or(page.locator('text=Discord').first())).toBeVisible();
-    await expect(page.locator('a[href*="github"]').or(page.locator('text=GitHub').first())).toBeVisible();
+    await expect(page.locator('main a[href*="discord"]').first()).toBeVisible();
+    await expect(page.locator('main a[href*="github"]').first()).toBeVisible();
   });
 });

@@ -38,6 +38,14 @@ mpxdev() {
 
 This preserves the environment file, overlay, and project name. Bare `docker compose` commands can address the wrong project or fail to find the running services.
 
+## Refresh the development data
+
+`scripts/refresh-dev-from-prod.sh` replaces the development database and artwork files with a scrubbed copy of production. It backs up the development database first and loads everything in one transaction. Emails, logins, sessions, device keys and IP addresses do not come along; name the accounts whose login should keep working:
+
+```bash
+KEEP_LOGINS="1,2" scripts/refresh-dev-from-prod.sh
+```
+
 ## Repository map
 
 | Path | Purpose |

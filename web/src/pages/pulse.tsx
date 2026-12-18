@@ -5,6 +5,10 @@ import Layout from '../components/Layout';
 import { authenticatedFetch, clearTokens } from '../lib/api';
 import { ensureCompatibleArtUrl } from '../utils/imageCompat';
 import LiveRefreshPill from '../components/LiveRefreshPill';
+import ClubIcon from '../components/kit/ClubIcon';
+import { IconBolt, IconBubble, IconHeart, IconImage, IconRemix, IconStar, IconTv, IconUser } from '../components/kit/icons';
+import { useFrontPage, type FrontPagePost } from '../hooks/useFrontPage';
+import { useTrendingHashtags } from '../hooks/useTrendingHashtags';
 
 // Contract: docs/pulse/messages/0002-server-pulse-contract-accepted.md
 // (+ 0005: the per-artwork emoji on `likes` cards)
@@ -72,14 +76,14 @@ const cardVerb = (card: PulseCard): string | null => {
   }
 };
 
-const KIND_ICON: Record<string, string> = {
-  likes: '⚡',
-  posts: '🖼️',
-  remixes: '🔀',
-  comments: '💬',
-  promoted: '⭐',
-  player: '📺',
-  badge: '🏅',
+const KIND_ICON: Record<string, JSX.Element> = {
+  likes: <IconBolt />,
+  posts: <IconImage />,
+  remixes: <IconRemix />,
+  comments: <IconBubble />,
+  promoted: <ClubIcon name="recommended" size={22} />,
+  player: <IconTv />,
+  badge: <IconStar />,
 };
 
 // Each kind has its own chip color and its own body layout, so a card can be
@@ -111,6 +115,131 @@ const formatRelativeTime = (dateStr: string): string => {
   if (diffDays < 7) return `${diffDays}d ago`;
   return date.toLocaleDateString();
 };
+
+/** Beside the timeline, where there is room: the front page, new picks, hashtags. */
+function PulseRail() {
+  const hero = useFrontPage()?.heroes[0]?.post;
+  const tags = useTrendingHashtags();
+  const [picks, setPicks] = useState<FrontPagePost[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const base = process.env.NEXT_PUBLIC_API_BASE_URL || window.location.origin;
+        const response = await authenticatedFetch(
+          `${base}/api/feed/promoted?limit=6&fields=id,public_sqid,title,art_url,width,height,frame_count,owner`
+        );
+        if (!response.ok) return;
+        const data: { items: FrontPagePost[] } = await response.json();
+        if (!cancelled) setPicks(data.items);
+      } catch {
+        // The timeline is the page; this is beside it
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const art = (post: FrontPagePost) => (
+    <img
+      src={ensureCompatibleArtUrl(post.art_url, post.frame_count)}
+      alt={post.owner ? `${post.title} by ${post.owner.handle}` : post.title}
+      className="pixel-art"
+      loading="lazy"
+    />
+  );
+
+  return (
+    <aside className="pulse-rail">
+      {hero && (
+        <section>
+          <h2>On the front page</h2>
+          <Link href={`/p/${hero.public_sqid}`} className="rail-hero">
+            {art(hero)}
+            <b>{hero.title}</b> {hero.owner && <>by {hero.owner.handle}</>}
+          </Link>
+        </section>
+      )}
+      {picks.length > 0 && (
+        <section>
+          <h2>New in Recommended</h2>
+          <div className="rail-grid">
+            {picks.map((post) => (
+              <Link key={post.id} href={`/p/${post.public_sqid}`} title={post.title}>
+                {art(post)}
+              </Link>
+            ))}
+          </div>
+          <Link href="/recommended" className="rail-more">
+            See all
+          </Link>
+        </section>
+      )}
+      {tags.length > 0 && (
+        <section>
+          <h2>Hashtags</h2>
+          <div className="rail-tags">
+            {tags.map((tag) => (
+              <Link key={tag} href={`/hashtags/${encodeURIComponent(tag)}`} className="mx-pill">
+                #{tag}
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+      <style jsx>{`
+        .pulse-rail {
+          width: 256px;
+          padding-top: 34px;
+        }
+        section {
+          margin-bottom: 34px;
+        }
+        h2 {
+          margin-bottom: 12px;
+          font-size: 19px;
+        }
+        .pulse-rail :global(a) {
+          color: var(--text-secondary);
+          font-size: 15px;
+        }
+        .pulse-rail :global(.rail-hero b) {
+          color: var(--text-primary);
+        }
+        .pulse-rail :global(.rail-hero img) {
+          width: 256px;
+          height: 256px;
+          margin-bottom: 10px;
+          object-fit: contain;
+          background: #000;
+        }
+        .rail-grid {
+          display: grid;
+          grid-template-columns: 128px 128px;
+          margin-bottom: 12px;
+        }
+        .rail-grid :global(img) {
+          display: block;
+          width: 128px;
+          height: 128px;
+          object-fit: cover;
+        }
+        .rail-tags {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 6px;
+        }
+        @media (max-width: 1060px) {
+          .pulse-rail {
+            display: none;
+          }
+        }
+      `}</style>
+    </aside>
+  );
+}
 
 export default function PulsePage() {
   const router = useRouter();
@@ -235,11 +364,11 @@ export default function PulsePage() {
         check={hasNewActivity}
         lastLoadRef={lastLoadRef}
       />
+      <div className="pulse-page">
       <div className="pulse-container">
-        <h1 className="pulse-title">
-          <span aria-hidden="true">🔥</span> Pulse
+        <h1 className="mx-title pulse-title">
+          <ClubIcon name="pulse" size={48} /> Pulse
         </h1>
-        <p className="pulse-subtitle">What the Club has been up to in the last 30 days.</p>
 
         {error && (
           <div className="pulse-state">
@@ -258,8 +387,7 @@ export default function PulsePage() {
 
         {visibleCards.length === 0 && loaded && !loading && !error && (
           <div className="pulse-state">
-            <span className="empty-icon">🐣</span>
-            <p>It&apos;s quiet right now. Like an artwork or post one to get things going!</p>
+            <p>It&apos;s quiet right now.</p>
           </div>
         )}
 
@@ -286,7 +414,7 @@ export default function PulsePage() {
                     {card.actor.avatar_url ? (
                       <img src={card.actor.avatar_url} alt="" className="pixel-art" loading="lazy" />
                     ) : (
-                      <span aria-hidden="true">👤</span>
+                      <IconUser />
                     )}
                   </Link>
                   <p className="pulse-summary">
@@ -305,7 +433,7 @@ export default function PulsePage() {
                 </div>
 
                 {posts.length > 0 && (
-                  <div className="pulse-posts">
+                  <div className={`pulse-posts${posts.length === 1 && card.kind === 'posts' ? ' single' : ''}`}>
                     {posts.map(post => (
                       <Link
                         key={post.id}
@@ -353,7 +481,7 @@ export default function PulsePage() {
                                 className="pulse-comment-likes"
                                 aria-label={`${comment.like_count} ${plural(comment.like_count!, 'like', 'likes')}`}
                               >
-                                <span aria-hidden="true">❤️ {comment.like_count}</span>
+                                <IconHeart size={11} /> {comment.like_count}
                               </span>
                             )}
                           </span>
@@ -377,7 +505,7 @@ export default function PulsePage() {
                             onError={() => setBrokenBadgeArt(prev => new Set(prev).add(badge.badge))}
                           />
                         ) : (
-                          <span className="pulse-badge-fallback" aria-hidden="true">🏅</span>
+                          <span className="pulse-badge-fallback"><IconStar size={40} /></span>
                         )}
                         <span>{badge.label}</span>
                       </span>
@@ -392,30 +520,31 @@ export default function PulsePage() {
         {visibleCards.length > 0 && (
           <div ref={observerTarget} className="load-more-trigger">
             {loading && <div className="loading-spinner"></div>}
-            {!hasMore && <span className="end-message">✨</span>}
+            {!hasMore && <span className="end-message">That is all from the last 30 days</span>}
           </div>
         )}
       </div>
+      {isAuthenticated && <PulseRail />}
+      </div>
 
       <style jsx>{`
+        .pulse-page {
+          display: flex;
+          justify-content: center;
+          gap: 48px;
+          padding: 0 16px;
+        }
+
         .pulse-container {
-          width: 100%;
+          flex: 1;
+          min-width: 0;
           max-width: 720px;
-          margin: 0 auto;
-          padding: 16px 12px 120px;
+          padding: 26px 0 120px;
           min-height: calc(100vh - var(--header-offset));
         }
 
         .pulse-title {
-          font-size: 1.5rem;
-          color: var(--text-primary);
-          margin: 8px 0 4px;
-        }
-
-        .pulse-subtitle {
-          color: var(--text-muted);
-          font-size: 0.9rem;
-          margin: 0 0 16px;
+          margin-bottom: 18px;
         }
 
         .pulse-list {
@@ -429,19 +558,19 @@ export default function PulsePage() {
 
         .pulse-card {
           background: var(--bg-card);
-          border: 1px solid var(--bg-tertiary);
-          border-radius: 10px;
-          padding: 12px;
+          border-radius: var(--radius-lg);
+          padding: 14px 16px;
         }
 
         .pulse-card-slim {
-          padding: 8px 12px;
+          padding: 10px 16px;
         }
 
         .pulse-kind-chip {
-          flex: 0 0 28px;
-          width: 28px;
-          height: 28px;
+          flex: 0 0 34px;
+          width: 34px;
+          height: 34px;
+          color: var(--kind, var(--text-muted));
           border-radius: 50%;
           display: flex;
           align-items: center;
@@ -470,16 +599,17 @@ export default function PulsePage() {
         }
 
         .pulse-card :global(a.pulse-avatar) {
-          flex: 0 0 36px;
-          width: 36px;
-          height: 36px;
-          border-radius: 6px;
+          flex: 0 0 32px;
+          width: 32px;
+          height: 32px;
+          color: var(--text-muted);
           overflow: hidden;
           background: var(--bg-tertiary);
           display: flex;
           align-items: center;
           justify-content: center;
           font-size: 18px;
+          border-radius: 50%;
         }
 
         .pulse-card :global(a.pulse-avatar img) {
@@ -528,21 +658,18 @@ export default function PulsePage() {
 
         .pulse-posts :global(a.pulse-post) {
           position: relative;
-          width: 96px;
-          height: 96px;
+          width: 128px;
+          height: 128px;
           background: var(--bg-primary);
-          border-radius: 4px;
           overflow: hidden;
           display: flex;
           align-items: center;
           justify-content: center;
-          outline: 2px solid transparent;
-          transition: outline-color var(--transition-fast);
         }
 
         .pulse-posts :global(a.pulse-post:hover),
         .pulse-posts :global(a.pulse-post:focus-visible) {
-          outline-color: var(--accent-cyan);
+          outline: 3px solid #fff;
         }
 
         .pulse-posts :global(a.pulse-post img) {
@@ -551,33 +678,30 @@ export default function PulsePage() {
           object-fit: contain;
         }
 
-        /* New artworks are the headline: big tiles */
-        .pulse-card[data-kind='posts'] .pulse-posts :global(a.pulse-post),
-        .pulse-card[data-kind='remixes'] .pulse-posts :global(a.pulse-post) {
-          width: 144px;
-          height: 144px;
+        /* Every tile is 64, 128 or 256 px, so a standard canvas keeps even pixels */
+        .pulse-posts.single :global(a.pulse-post) {
+          width: 256px;
+          height: 256px;
         }
 
         .pulse-card[data-kind='remixes'] .pulse-posts :global(a.pulse-post) {
-          box-shadow: 0 0 0 1px color-mix(in srgb, var(--kind) 60%, transparent);
-          border-radius: 10px 4px 10px 4px;
+          box-shadow: 0 0 0 2px color-mix(in srgb, var(--kind) 60%, transparent);
         }
 
-        /* Recommended: mid-size tiles in a gold frame */
+        /* Recommended: in a gold frame */
         .pulse-card[data-kind='promoted'] .pulse-posts {
-          gap: 10px;
+          gap: 12px;
+          padding: 3px;
         }
 
         .pulse-card[data-kind='promoted'] .pulse-posts :global(a.pulse-post) {
-          width: 120px;
-          height: 120px;
-          box-shadow: 0 0 0 2px var(--kind);
+          box-shadow: 0 0 0 3px var(--kind);
         }
 
         /* Reactions: small tiles, the member's emoji down the top-right corner */
         .pulse-card[data-kind='likes'] .pulse-posts :global(a.pulse-post) {
-          width: 72px;
-          height: 72px;
+          width: 64px;
+          height: 64px;
         }
 
         .pulse-emojis {
@@ -618,12 +742,11 @@ export default function PulsePage() {
         }
 
         .pulse-comments :global(a.pulse-comment img) {
-          flex: 0 0 40px;
-          width: 40px;
-          height: 40px;
+          flex: 0 0 64px;
+          width: 64px;
+          height: 64px;
           object-fit: contain;
           background: var(--bg-primary);
-          border-radius: 3px;
         }
 
         /* The bubble, and across its bottom border the likes it has (if any) */
@@ -725,9 +848,6 @@ export default function PulsePage() {
           color: var(--text-muted);
         }
 
-        .empty-icon {
-          font-size: 4rem;
-        }
 
         .retry-button {
           padding: 0.75rem 1.5rem;
@@ -761,42 +881,16 @@ export default function PulsePage() {
 
         .end-message {
           color: var(--text-muted);
-          font-size: 1.5rem;
+          font-size: 0.95rem;
         }
 
         @media (max-width: 480px) {
-          .pulse-posts :global(a.pulse-post) {
-            width: 72px;
-            height: 72px;
-          }
-
-          .pulse-card[data-kind='posts'] .pulse-posts :global(a.pulse-post),
-          .pulse-card[data-kind='remixes'] .pulse-posts :global(a.pulse-post) {
-            width: 104px;
-            height: 104px;
-          }
-
-          .pulse-card[data-kind='promoted'] .pulse-posts :global(a.pulse-post) {
-            width: 88px;
-            height: 88px;
-          }
-
-          .pulse-card[data-kind='likes'] .pulse-posts :global(a.pulse-post) {
-            width: 64px;
-            height: 64px;
-          }
 
           .pulse-emojis {
             font-size: 11px;
             line-height: 12.4px;
           }
 
-          .pulse-kind-chip {
-            flex-basis: 24px;
-            width: 24px;
-            height: 24px;
-            font-size: 12px;
-          }
 
           .pulse-card-head {
             gap: 8px;

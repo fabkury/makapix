@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useLayoutEffect, useCallback } from 'react';
+import { IconBolt, IconBubble, IconImage } from './kit/icons';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { setNavigationContext } from '../lib/navigation-context';
@@ -200,15 +201,15 @@ export default function CardRoller({ hashtag, stats, API_BASE_URL, initialPosts 
         </div>
         <div className="hashtag-stats">
           <div className="stat-item">
-            <span className="stat-emoji">⚡</span>
+            <IconBolt size={16} />
             <span className="stat-count">{stats.reaction_count}</span>
           </div>
           <div className="stat-item">
-            <span className="stat-emoji">💬</span>
+            <IconBubble size={16} />
             <span className="stat-count">{stats.comment_count}</span>
           </div>
           <div className="stat-item">
-            <span className="stat-emoji">🎨</span>
+            <IconImage size={16} />
             <span className="stat-count">{stats.artwork_count}</span>
           </div>
         </div>
@@ -262,9 +263,9 @@ export default function CardRoller({ hashtag, stats, API_BASE_URL, initialPosts 
           flex-wrap: nowrap;
           align-items: center;
           justify-content: space-between;
-          padding: 16px 24px;
-          background: var(--bg-secondary);
-          border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+          max-width: 1024px;
+          margin: 0 auto;
+          padding: 12px 0;
         }
 
         .card-roller-header > :global(* + *) {
@@ -351,6 +352,8 @@ export default function CardRoller({ hashtag, stats, API_BASE_URL, initialPosts 
         }
 
         .card-roller-body {
+          max-width: 1024px;
+          margin: 0 auto;
           overflow-x: auto;
           overflow-y: hidden;
           -webkit-overflow-scrolling: touch;
@@ -423,7 +426,7 @@ export default function CardRoller({ hashtag, stats, API_BASE_URL, initialPosts 
 
         @media (max-width: 768px) {
           .card-roller-header {
-            padding: 12px 16px;
+            padding: 10px 16px;
           }
 
           .hashtag-stats > :global(* + *) {

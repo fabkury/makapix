@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { authenticatedFetch, authenticatedPostJson, clearTokens, getModerationConfig } from '../lib/api';
 import CommentActionsDialog from './CommentActionsDialog';
-import { IconMoreHorizontal, IconSend, IconX } from './kit/icons';
+import { IconChevronDown, IconChevronRight, IconHeart, IconMoreHorizontal, IconSend, IconUser, IconX } from './kit/icons';
 import ReportDialog from './ReportDialog';
 import MentionText from './MentionText';
 import MentionTextarea, { useMentionDraft } from './MentionTextarea';
@@ -424,7 +424,7 @@ export default function CommentsAndReactions({
       {kind === 'member' && comment.author_avatar_url ? (
         <img src={comment.author_avatar_url} alt="" />
       ) : kind === 'guest' ? (
-        '👤'
+        <IconUser size={14} />
       ) : (
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
@@ -493,7 +493,7 @@ export default function CommentsAndReactions({
                 aria-label={isFolded ? 'Unfold comment' : 'Fold comment'}
                 aria-expanded={!isFolded}
               >
-                {isFolded ? '▶' : '▼'}
+                {isFolded ? <IconChevronRight size={14} /> : <IconChevronDown size={14} />}
               </button>
             </div>
             {!isFolded && (
@@ -514,7 +514,7 @@ export default function CommentsAndReactions({
                         aria-label={comment.liked_by_me ? 'Unlike comment' : 'Like comment'}
                         aria-pressed={!!comment.liked_by_me}
                       >
-                        {comment.liked_by_me ? '❤️' : '🤍'}
+                        <IconHeart size={15} fill={comment.liked_by_me ? 'currentColor' : 'none'} />
                       </button>
                     )}
                     {!isDeleted && (comment.like_count || 0) > 0 && (
@@ -523,7 +523,7 @@ export default function CommentsAndReactions({
                         onClick={() => isArtwork && setActionsCommentId(comment.id)}
                         aria-label={`${comment.like_count} ${comment.like_count === 1 ? 'like' : 'likes'}`}
                       >
-                        {currentUserId ? comment.like_count : `❤️ ${comment.like_count}`}
+                        {!currentUserId && <IconHeart size={14} />} {comment.like_count}
                       </button>
                     )}
                     {!isDeleted && replyTo !== null && (
@@ -670,7 +670,7 @@ export default function CommentsAndReactions({
       {loadingComments ? (
         <div className="makapix-loading">Loading comments…</div>
       ) : topLevelComments.length === 0 ? (
-        <div className="makapix-no-comments">No comments yet. Be the first to comment!</div>
+        <div className="makapix-no-comments">No comments yet.</div>
       ) : (
         <div className="makapix-comments-list">
           {topLevelComments.map(comment => renderComment(comment))}
@@ -858,12 +858,12 @@ export default function CommentsAndReactions({
           width: 24px;
           height: 24px;
           margin-right: 8px;
-          border-radius: 4px;
           overflow: hidden;
           background: var(--bg-tertiary);
           color: var(--text-muted);
           font-size: 13px;
           line-height: 1;
+          border-radius: 50%;
         }
 
         .makapix-comment-avatar img {
@@ -982,6 +982,10 @@ export default function CommentsAndReactions({
         .makapix-comment-actions button:hover {
           background: var(--bg-tertiary);
           color: var(--text-primary);
+        }
+
+        .makapix-comment-actions .makapix-comment-like-btn.liked {
+          color: #ff6b81;
         }
 
         .makapix-comment-actions .makapix-comment-like-btn {

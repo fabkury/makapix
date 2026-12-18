@@ -61,7 +61,7 @@ export default function RemixesPage() {
   return (
     <Layout title="Remixes of my works">
       <div className="remixes-page">
-        <h1 className="page-title">🎨 Remixes of my works</h1>
+        <h1 className="mx-title">Remixes of my works</h1>
         <p className="page-subtitle">
           When someone remixes one of your artworks, it appears here (you also
           get a notification).

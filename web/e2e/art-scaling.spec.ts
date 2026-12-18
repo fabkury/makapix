@@ -75,9 +75,18 @@ test.describe('scaling rule', () => {
   });
 
   test("the site's own assets are left alone", async ({ page }) => {
-    await page.goto('/app');
-    // A 112 px logo drawn crisp on purpose, whatever its native size
-    await expect(page.locator('img.hero-logo')).toHaveCSS('image-rendering', 'pixelated');
+    await page.goto('/players');
+    // A 512 px logo at 112 px, drawn crisp on purpose
+    await page.evaluate(() => {
+      const img = document.createElement('img');
+      img.id = 'own-asset';
+      img.src = '/brand/logo-512p.webp';
+      img.style.cssText = 'width:112px;height:112px;image-rendering:pixelated';
+      document.querySelector('main')!.append(img);
+    });
+    await page.waitForFunction(() => (document.getElementById('own-asset') as HTMLImageElement).naturalWidth > 0);
+    await page.waitForTimeout(300);
+    await expect(page.locator('#own-asset')).toHaveCSS('image-rendering', 'pixelated');
   });
 });
 

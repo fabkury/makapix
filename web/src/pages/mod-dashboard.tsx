@@ -1,3 +1,4 @@
+import { IconChart, IconChevronDown, IconEye, IconStar, IconTrash } from '../components/kit/icons';
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/router";
 import Link from "next/link";
@@ -935,7 +936,7 @@ export default function ModDashboardPage() {
                           className="action-btn stats"
                           title="View Statistics"
                         >
-                          📈
+                          <IconChart />
                         </button>
                         <button
                           onClick={() => approvePublicVisibility(post.id)}
@@ -1224,7 +1225,7 @@ export default function ModDashboardPage() {
                           className="action-btn stats"
                           title="View Statistics"
                         >
-                          📈
+                          <IconChart />
                         </button>
                         {!post.promoted && (
                           <button
@@ -1232,7 +1233,7 @@ export default function ModDashboardPage() {
                             className="action-btn success"
                             title="Promote"
                           >
-                            ⭐
+                            <IconStar />
                           </button>
                         )}
                         {post.promoted && (
@@ -1241,7 +1242,7 @@ export default function ModDashboardPage() {
                             className="action-btn"
                             title="Demote"
                           >
-                            ⬇️
+                            <IconChevronDown />
                           </button>
                         )}
                         {!post.hidden_by_mod && (
@@ -1250,7 +1251,7 @@ export default function ModDashboardPage() {
                             className="action-btn"
                             title="Hide"
                           >
-                            🙈
+                            <IconEye />
                           </button>
                         )}
                         {post.hidden_by_mod && (
@@ -1259,7 +1260,7 @@ export default function ModDashboardPage() {
                             className="action-btn success"
                             title="Unhide"
                           >
-                            👁️
+                            <IconEye />
                           </button>
                         )}
                         <button
@@ -1267,7 +1268,7 @@ export default function ModDashboardPage() {
                           className="action-btn danger"
                           title="Delete"
                         >
-                          🗑️
+                          <IconTrash />
                         </button>
                       </div>
                     </div>

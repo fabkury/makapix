@@ -1,11 +1,23 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import {
+  IconChart,
+  IconCheck,
+  IconFlag,
+  IconGear,
+  IconGrid,
+  IconLogOut,
+  IconPencil,
+  IconPlay,
+  IconShield,
+  IconTv,
+  IconX,
+} from '../../components/kit/icons';
 import Layout from '../../components/Layout';
 import CardGrid from '../../components/CardGrid';
 import PlayerBar from '../../components/PlayerBarDynamic';
 import { FilterButton } from '../../components/FilterButton';
-import { WPButton } from '../../components/WPButton';
 import { WebPlayer } from '../../components/WebPlayerDynamic';
 import {
   authenticatedFetch,
@@ -16,6 +28,7 @@ import {
   unblockUser,
 } from '../../lib/api';
 import ReportDialog from '../../components/ReportDialog';
+import BannerArt from '../../components/profile/BannerArt';
 import BannerDialog from '../../components/profile/BannerDialog';
 import { ensureCompatibleArtUrl } from '../../utils/imageCompat';
 import { usePlayerBarOptional } from '../../contexts/PlayerBarContext';
@@ -84,7 +97,7 @@ export default function UserProfilePage() {
   const [hasMoreReacted, setHasMoreReacted] = useState(true);
 
   // Tab state
-  const [activeTab, setActiveTab] = useState<'gallery' | 'favourites'>('gallery');
+  const [activeTab, setActiveTab] = useState<'gallery' | 'reacted'>('gallery');
   const [wpActive, setWpActive] = useState(false);
 
   // Badge overlay state
@@ -93,6 +106,14 @@ export default function UserProfilePage() {
   const [followListMode, setFollowListMode] = useState<'followers' | 'following'>('followers');
 
   // Edit mode state
+  const [isNarrow, setIsNarrow] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 768px)');
+    const update = () => setIsNarrow(query.matches);
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
   const [isEditing, setIsEditing] = useState(false);
   const [editHandle, setEditHandle] = useState('');
   const [editBio, setEditBio] = useState('');
@@ -285,12 +306,12 @@ export default function UserProfilePage() {
     setHasMoreReacted(true);
   }, [sqid]);
 
-  // Set current channel for PlayerBar. On the Favourites tab, broadcast the
+  // Set current channel for PlayerBar. On the Reacted tab, broadcast the
   // reactions channel so the player fetches the target user's reacted-to
   // posts instead of their own posts.
   useEffect(() => {
     if (playerBarContext && profile && sqid && typeof sqid === 'string') {
-      if (activeTab === 'favourites') {
+      if (activeTab === 'reacted') {
         playerBarContext.setCurrentChannel({
           displayName: profile.handle,
           channelName: 'reactions',
@@ -369,7 +390,7 @@ export default function UserProfilePage() {
     }
   }, [profile, API_BASE_URL, buildApiQuery, filters.sortBy]);
 
-  // Load reacted posts (favourites)
+  // Load reacted posts
   const loadReactedPosts = useCallback(async (cursor: string | null = null) => {
     if (!profile) return;
     if (reactedLoadingRef.current || (cursor !== null && !hasMoreReactedRef.current)) return;
@@ -427,9 +448,9 @@ export default function UserProfilePage() {
     }
   }, [profile, loadPosts]);
 
-  // Load reacted posts when switching to favourites tab
+  // Load reacted posts when switching to the Reacted tab
   useEffect(() => {
-    if (profile && activeTab === 'favourites' && reactedPosts.length === 0) {
+    if (profile && activeTab === 'reacted' && reactedPosts.length === 0) {
       loadReactedPosts();
     }
   }, [profile, activeTab, reactedPosts.length, loadReactedPosts]);
@@ -447,8 +468,8 @@ export default function UserProfilePage() {
       hasMoreRef.current = true;
       setHasMore(true);
       loadPosts();
-      // Reset favourites too; the tab-load effect refetches when the list
-      // is empty and the favourites tab is active.
+      // Reset the reacted posts too; the tab-load effect refetches when the list
+      // is empty and the Reacted tab is active.
       setReactedPosts([]);
       setReactedNextCursor(null);
       reactedNextCursorRef.current = null;
@@ -458,7 +479,7 @@ export default function UserProfilePage() {
   }, [filters, profile, loadPosts]);
 
   // Handle tab change
-  const handleTabChange = (tab: 'gallery' | 'favourites') => {
+  const handleTabChange = (tab: 'gallery' | 'reacted') => {
     setActiveTab(tab);
   };
 
@@ -766,7 +787,7 @@ export default function UserProfilePage() {
         if (entries[0].isIntersecting) {
           if (activeTab === 'gallery' && hasMoreRef.current && !loadingRef.current) {
             loadPosts(nextCursorRef.current);
-          } else if (activeTab === 'favourites' && hasMoreReactedRef.current && !reactedLoadingRef.current) {
+          } else if (activeTab === 'reacted' && hasMoreReactedRef.current && !reactedLoadingRef.current) {
             loadReactedPosts(reactedNextCursorRef.current);
           }
         }
@@ -817,7 +838,6 @@ export default function UserProfilePage() {
     return (
       <Layout title="Not Found">
         <div className="error-container">
-          <span className="error-icon">😢</span>
           <h1>{error || 'User not found'}</h1>
           <Link href="/" className="back-link">← Back to Home</Link>
         </div>
@@ -869,7 +889,7 @@ export default function UserProfilePage() {
     // Artist Dashboard — always available when the menu is shown.
     menuItems.push({
       key: 'dashboard',
-      icon: '📊',
+      icon: <IconChart />,
       label: 'Artist Dashboard',
       href: `/u/${sqidForLinks}/dashboard`,
     });
@@ -877,7 +897,7 @@ export default function UserProfilePage() {
     if (isSelf || (isModerator && !isOwner)) {
       menuItems.push({
         key: 'posts',
-        icon: '🗂️',
+        icon: <IconGrid />,
         label: 'Post Management',
         href: `/u/${sqidForLinks}/posts`,
       });
@@ -886,7 +906,7 @@ export default function UserProfilePage() {
     if (isModerator && (isSelf || !isOwner)) {
       menuItems.push({
         key: 'manage',
-        icon: '🛠️',
+        icon: <IconShield />,
         label: 'User Management',
         href: `/u/${sqidForLinks}/manage`,
       });
@@ -895,19 +915,19 @@ export default function UserProfilePage() {
     if (isSelf) {
       menuItems.push({
         key: 'players',
-        icon: '📺',
+        icon: <IconTv />,
         label: 'Manage Players',
         href: `/u/${sqidForLinks}/player`,
       });
       menuItems.push({
         key: 'settings',
-        icon: '⚙️',
+        icon: <IconGear />,
         label: 'User Settings',
         href: `/u/${sqidForLinks}/settings`,
       });
       menuItems.push({
         key: 'edit',
-        icon: '✏️',
+        icon: <IconPencil />,
         label: 'Edit Profile',
         onClick: handleEditClick,
       });
@@ -916,7 +936,7 @@ export default function UserProfilePage() {
     if (isModerator && !isSelf && (isViewerOwner || !targetIsModerator)) {
       menuItems.push({
         key: 'edit-user',
-        icon: '✏️',
+        icon: <IconPencil />,
         label: 'Edit User',
         onClick: handleEditClick,
       });
@@ -925,7 +945,7 @@ export default function UserProfilePage() {
     if (isSelf) {
       menuItems.push({
         key: 'logout',
-        icon: '🚪',
+        icon: <IconLogOut />,
         label: 'Log Out',
         onClick: handleLogout,
         danger: true,
@@ -939,7 +959,7 @@ export default function UserProfilePage() {
   if (!isSelf && moderationEnabled) {
     menuItems.push({
       key: 'report-user',
-      icon: '🚩',
+      icon: <IconFlag />,
       label: 'Report user',
       onClick: () => setShowReportDialog(true),
     });
@@ -948,13 +968,13 @@ export default function UserProfilePage() {
         isBlocked
           ? {
               key: 'unblock-user',
-              icon: '✅',
+              icon: <IconCheck />,
               label: 'Unblock user',
               onClick: handleUnblockUser,
             }
           : {
               key: 'block-user',
-              icon: '🚫',
+              icon: <IconX />,
               label: 'Block user',
               onClick: handleBlockUser,
               danger: true,
@@ -966,76 +986,71 @@ export default function UserProfilePage() {
 
   // Blocked profiles never show a banner (the server already withholds it).
   const banner = isBlocked ? null : (profile.banner ?? null);
+  // Give or take half an art pixel: the banner shows whole ones
+  const bannerHeight = isNarrow ? 160 : 256;
   const canEditBanner = isEditing && profile.is_own_profile;
 
   return (
     <Layout title={profile.handle} description={profile.bio || `${profile.handle}'s profile on Makapix Club`}>
-      <FilterButton
-        onFilterChange={handleFilterChange}
-        initialFilters={filters}
-        isLoading={loading}
-      />
-      {isAuthenticated && profile && (
-        <WPButton onClick={() => setWpActive(true)} />
-      )}
       {profile && (
         <WebPlayer
           isActive={wpActive}
           onClose={() => setWpActive(false)}
           buildApiQuery={buildApiQuery}
           baseParams={
-            activeTab === 'favourites'
+            activeTab === 'reacted'
               ? { reacted_by: profile.user_key }
               : { owner_id: profile.user_key }
           }
           channelName={
-            activeTab === 'favourites'
-              ? `@${profile.handle}'s Favourites`
+            activeTab === 'reacted'
+              ? `@${profile.handle}: Reacted`
               : `@${profile.handle}`
           }
-          channelContext={activeTab === 'favourites' ? profile.public_sqid : null}
+          channelContext={activeTab === 'reacted' ? profile.public_sqid : null}
         />
+      )}
+      {/* Profile banner (docs/profile-banner/): a chosen community artwork,
+          in whole art pixels; tapping it opens the artwork's page */}
+      {banner && (
+        <div className="profile-banner">
+          <Link
+            href={`/p/${banner.post_sqid}`}
+            className="profile-banner-link"
+            title={`"${banner.title}" by ${banner.owner_handle}`}
+            aria-label={`Banner artwork: ${banner.title} by ${banner.owner_handle}`}
+          >
+            <BannerArt
+              src={ensureCompatibleArtUrl(banner.art_url, banner.frame_count)}
+              width={banner.width}
+              height={banner.height}
+              position={banner.position}
+              wishedHeight={bannerHeight}
+            />
+          </Link>
+          {canEditBanner && (
+            <button
+              type="button"
+              className="banner-edit-btn"
+              onClick={() => setShowBannerDialog(true)}
+            >
+              Change banner
+            </button>
+          )}
+        </div>
+      )}
+      {!banner && canEditBanner && (
+        <button
+          type="button"
+          className="profile-banner-add"
+          onClick={() => setShowBannerDialog(true)}
+        >
+          Add a profile banner
+        </button>
       )}
       <div className="profile-container">
         {/* Profile Header */}
         <div className="profile-header-wrapper">
-          {/* Profile banner (docs/profile-banner/): a chosen community artwork,
-              cover-cropped; tapping it opens the artwork's page */}
-          {banner && (
-            <div className="profile-banner">
-              <Link
-                href={`/p/${banner.post_sqid}`}
-                className="profile-banner-link"
-                title={`"${banner.title}" by ${banner.owner_handle}`}
-                aria-label={`Banner artwork: ${banner.title} by ${banner.owner_handle}`}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={ensureCompatibleArtUrl(banner.art_url, banner.frame_count)}
-                  alt=""
-                  style={{ objectPosition: `50% ${banner.position}%` }}
-                />
-              </Link>
-              {canEditBanner && (
-                <button
-                  type="button"
-                  className="banner-edit-btn"
-                  onClick={() => setShowBannerDialog(true)}
-                >
-                  Change banner
-                </button>
-              )}
-            </div>
-          )}
-          {!banner && canEditBanner && (
-            <button
-              type="button"
-              className="profile-banner-add"
-              onClick={() => setShowBannerDialog(true)}
-            >
-              Add a profile banner
-            </button>
-          )}
           <div className={`profile-header ${banner ? 'with-banner' : ''}`}>
             {/* Identity Row: Avatar + Info + Desktop Action Buttons */}
             <div className="identity-row">
@@ -1135,7 +1150,7 @@ export default function UserProfilePage() {
                       className="edit-tagline-input"
                       value={editTagline}
                       onChange={(e) => setEditTagline(e.target.value)}
-                      placeholder="Tagline (appears under your name)"
+                      placeholder="Tagline (shown with your name around the Club)"
                       maxLength={100}
                     />
 
@@ -1267,9 +1282,6 @@ export default function UserProfilePage() {
                       badges={profile.tag_badges || []}
                       onAreaClick={() => setShowBadgesOverlay(true)}
                     />
-                    {profile.tagline && (
-                      <p className="tagline">{profile.tagline}</p>
-                    )}
                   </>
                 )}
               </div>
@@ -1306,7 +1318,7 @@ export default function UserProfilePage() {
                 setFollowListMode('following');
                 setShowFollowersOverlay(true);
               }}
-              onReactionsGivenClick={() => setActiveTab('favourites')}
+              onReactionsGivenClick={() => setActiveTab('reacted')}
               onPostsClick={canManagePosts ? () => router.push(`/u/${sqidForLinks}/posts`) : undefined}
               onViewsClick={canViewDashboard ? () => router.push(`/u/${sqidForLinks}/dashboard`) : undefined}
               actions={showMenu ? <ProfileMenu items={menuItems} /> : undefined}
@@ -1314,7 +1326,7 @@ export default function UserProfilePage() {
           </div>
         </div>
 
-        {/* Bio Section - separate panel */}
+        {/* The bio, on a band across the window that sets it apart from the rest */}
         {profile.bio && !isEditing && (
           <div className="bio-section-wrapper">
             <div className="bio-section">
@@ -1400,7 +1412,18 @@ export default function UserProfilePage() {
 
         {/* Tabs */}
         {!isBlocked && (
-          <ProfileTabs activeTab={activeTab} onTabChange={handleTabChange} isAuthenticated={isAuthenticated} />
+          <ProfileTabs activeTab={activeTab} onTabChange={handleTabChange}>
+            {isAuthenticated && (
+              <button type="button" className="mx-btn" onClick={() => setWpActive(true)} title="Web Player">
+                <IconPlay /> Play all
+              </button>
+            )}
+            <FilterButton
+              onFilterChange={handleFilterChange}
+              initialFilters={filters}
+              isLoading={loading}
+            />
+          </ProfileTabs>
         )}
 
         {/* Artworks Section */}
@@ -1415,8 +1438,7 @@ export default function UserProfilePage() {
 
           {currentPosts.length === 0 && !postsLoading && (
             <div className="empty-state">
-              <span className="empty-icon">{activeTab === 'gallery' ? '🎨' : '⚡'}</span>
-              <p>{activeTab === 'gallery' ? 'No artworks yet' : 'No favourites yet'}</p>
+              <p>{activeTab === 'gallery' ? 'No artworks yet' : 'No reactions yet'}</p>
             </div>
           )}
 
@@ -1440,7 +1462,7 @@ export default function UserProfilePage() {
               )}
               {!currentHasMore && (
                 <div className="end-message">
-                  <span>✨</span>
+                  <span>That is all</span>
                   <div className="end-spacer" aria-hidden="true" />
                 </div>
               )}
@@ -1477,7 +1499,7 @@ export default function UserProfilePage() {
 
       <style jsx>{`
         .profile-container {
-          max-width: 1200px;
+          max-width: calc(1024px + 48px);
           margin: 0 auto;
           padding: 0 24px 24px 24px;
         }
@@ -1495,43 +1517,13 @@ export default function UserProfilePage() {
         }
 
         .profile-header {
-          max-width: 1200px;
+          max-width: calc(1024px + 48px);
           margin: 0 auto;
           padding: 24px;
         }
 
         .profile-banner {
           position: relative;
-          width: 100%;
-          height: 220px;
-          overflow: hidden;
-          background: var(--bg-secondary);
-        }
-
-        .profile-banner :global(.profile-banner-link) {
-          display: block;
-          width: 100%;
-          height: 100%;
-        }
-
-        .profile-banner img {
-          display: block;
-          width: 100%;
-          height: 100%;
-          object-fit: cover;
-          image-rendering: pixelated;
-        }
-
-        /* Fade the artwork into the page where the avatar overlaps it */
-        .profile-banner::after {
-          content: '';
-          position: absolute;
-          left: 0;
-          right: 0;
-          bottom: 0;
-          height: 96px;
-          background: linear-gradient(to bottom, transparent, var(--bg-primary));
-          pointer-events: none;
         }
 
         .banner-edit-btn {
@@ -1558,7 +1550,7 @@ export default function UserProfilePage() {
         .profile-banner-add {
           display: block;
           width: calc(100% - 48px);
-          max-width: 1152px;
+          max-width: 1024px;
           margin: 16px auto 0;
           padding: 20px;
           background: transparent;
@@ -1590,12 +1582,6 @@ export default function UserProfilePage() {
         }
 
         @media (max-width: 768px) {
-          .profile-banner {
-            height: 140px;
-          }
-          .profile-banner::after {
-            height: 64px;
-          }
           .profile-header.with-banner .avatar-container {
             margin-top: -48px;
           }
@@ -1627,9 +1613,9 @@ export default function UserProfilePage() {
         .avatar {
           width: 128px;
           height: 128px;
-          border-radius: 0;
+          border-radius: 50%;
           object-fit: cover;
-          border: 3px solid var(--bg-tertiary);
+          box-shadow: 0 0 0 6px var(--bg-primary);
           image-rendering: pixelated;
         }
 
@@ -1648,6 +1634,7 @@ export default function UserProfilePage() {
           cursor: pointer;
           opacity: 0;
           transition: opacity var(--transition-fast), background var(--transition-fast);
+          border-radius: 50%;
         }
 
         .avatar-container:hover .avatar-dropzone {
@@ -1689,7 +1676,7 @@ export default function UserProfilePage() {
         .avatar-placeholder {
           width: 128px;
           height: 128px;
-          border-radius: 0;
+          border-radius: 50%;
           background: var(--accent-cyan);
           display: flex;
           align-items: center;
@@ -1738,19 +1725,13 @@ export default function UserProfilePage() {
         }
 
         .display-name {
-          font-size: 1.75rem;
-          font-weight: 700;
+          font-size: clamp(28px, 3.6vw, 46px);
           color: var(--text-primary);
           margin: 0;
+          overflow-wrap: anywhere;
           line-height: 1.2;
         }
 
-        .tagline {
-          font-size: 0.95rem;
-          color: var(--accent-cyan);
-          margin: 0 0 12px 0;
-          font-style: italic;
-        }
 
         .bio-section-wrapper {
           position: relative;
@@ -1759,25 +1740,15 @@ export default function UserProfilePage() {
           width: 100vw;
           margin-left: -50vw;
           margin-right: -50vw;
-          margin-bottom: 24px;
-          background: rgba(255, 255, 255, 0.05);
-          border-top: 1px solid rgba(255, 255, 255, 0.1);
-          border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+          margin-bottom: 28px;
+          background: var(--bg-secondary);
+          border-block: 1px solid #2c2e3a;
         }
 
         .bio-section {
-          max-width: 1200px;
+          max-width: calc(1024px + 48px);
           margin: 0 auto;
-          padding: 16px 24px;
-        }
-
-        @media (max-width: 768px) {
-          .bio-section-wrapper {
-            border-radius: 0;
-          }
-          .bio-section {
-            padding: 16px;
-          }
+          padding: 18px 24px;
         }
 
         .handle-edit-row {
@@ -2226,7 +2197,7 @@ export default function UserProfilePage() {
 
         .end-message {
           color: var(--text-muted);
-          font-size: 1.5rem;
+          font-size: 0.95rem;
           display: flex;
           flex-direction: column;
           align-items: center;

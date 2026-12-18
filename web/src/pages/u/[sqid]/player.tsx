@@ -1,3 +1,4 @@
+import { IconImage, IconShield } from '../../../components/kit/icons';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/router';
 import Layout from '../../../components/Layout';
@@ -149,7 +150,7 @@ export default function PlayersPage() {
     return (
       <Layout title="Access Denied">
         <div className="error-container">
-          <span className="error-icon">🔒</span>
+          <span className="error-icon"><IconShield size={40} /></span>
           <h1>{error || 'You can only view your own players'}</h1>
         </div>
         <style jsx>{`
@@ -216,7 +217,7 @@ export default function PlayersPage() {
 
         {!hasPlayers ? (
           <div className="empty-state">
-            <span className="empty-icon">🖼️</span>
+            <span className="empty-icon"><IconImage size={40} /></span>
             <h2>No players registered</h2>
             <p>Register a player to start displaying artworks on your devices.</p>
             <button className="register-btn-large" onClick={() => setShowRegisterModal(true)}>

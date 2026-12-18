@@ -2,6 +2,7 @@
  * BadgesOverlay component - modal showing all user badges.
  */
 
+import { IconShield } from '../kit/icons';
 import { useEffect, useState } from 'react';
 import { BadgeDefinition, BadgeGrant } from '../../types/profile';
 import { authenticatedFetch } from '../../lib/api';
@@ -45,7 +46,7 @@ export default function BadgesOverlay({ isOpen, onClose, userBadges }: BadgesOve
     <div className="badges-overlay" onClick={onClose}>
       <div className="badges-modal" onClick={(e) => e.stopPropagation()}>
         <div className="badges-header">
-          <h2>🛡️ Badges</h2>
+          <h2><IconShield /> Badges</h2>
           <button className="close-btn" onClick={onClose}>×</button>
         </div>
 

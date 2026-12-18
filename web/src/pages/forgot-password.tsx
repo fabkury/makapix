@@ -1,3 +1,4 @@
+import { IconMail } from '../components/kit/icons';
 import { useState } from 'react';
 import Link from 'next/link';
 import Layout from '../components/Layout';
@@ -44,7 +45,7 @@ const API_BASE_URL = typeof window !== 'undefined'
       <div className="page-container">
         {success ? (
           <div className="card">
-            <div className="icon">📧</div>
+            <div className="icon"><IconMail size={40} /></div>
             <h2>Check Your Email</h2>
             <p className="message">
               If an account exists with the email <strong>{email}</strong>, 

@@ -23,6 +23,7 @@ from ..pagination import (
     encode_cursor,
     decode_cursor,
 )
+from ..services.front_page import get_front_page
 from ..services.post_stats import annotate_posts_with_counts, get_user_liked_post_ids
 from ..utils.hashtags import normalize_hashtag_lookup
 from ..utils.monitored_hashtags import (
@@ -835,6 +836,17 @@ def feed_promoted(
     if field_set is not None:
         return _filter_page_fields(response, field_set)
     return response
+
+
+@router.get("/feed/front-page", response_model=schemas.FrontPage, tags=["Feed"])
+def feed_front_page(db: Session = Depends(get_db)) -> schemas.FrontPage:
+    """
+    The welcome page: a recommended artwork that changes every two hours, the
+    colors to build the page from, and the art shown around it.
+
+    Public, and the same for everyone.
+    """
+    return get_front_page(db)
 
 
 def _filter_page_fields(response: schemas.Page, field_set: set[str]) -> JSONResponse:

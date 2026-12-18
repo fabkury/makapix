@@ -7,6 +7,7 @@ import {
 } from "../lib/navigation-context";
 import { ensureCompatibleArtUrl } from "../utils/imageCompat";
 import SelectedPostOverlay from "./SelectedPostOverlay";
+import { IconClock } from "./kit/icons";
 import { usePlayerBarOptional } from "../contexts/PlayerBarContext";
 import { authenticatedFetch } from "../lib/api";
 import type { MentionRef } from "../lib/mentions";
@@ -38,6 +39,7 @@ interface Post {
   files?: Array<{ format: string; file_bytes: number; is_native: boolean }>;
   has_mkpx?: boolean;
   public_visibility?: boolean;
+  reaction_count?: number;
 }
 
 interface CardGridProps {
@@ -49,6 +51,22 @@ interface CardGridProps {
   /** When true, the grid is visually hidden (e.g. behind WebPlayer overlay).
    *  Pauses animations, disconnects observers, and clears the selected post. */
   occluded?: boolean;
+}
+
+const SUPER_EVERY = 18;
+
+/** Double-size tiles: the best-liked work of every 18. Only finished groups
+ *  count, so loading more never changes a tile already on screen. */
+function superPosts(posts: Post[]): Set<number> {
+  const chosen = new Set<number>();
+  for (let start = 0; start + SUPER_EVERY <= posts.length; start += SUPER_EVERY) {
+    // The last few are left out: two big tiles never end up side by side
+    const group = posts.slice(start, start + SUPER_EVERY - 4);
+    chosen.add(
+      group.reduce((best, p) => ((p.reaction_count ?? 0) > (best.reaction_count ?? 0) ? p : best)).id,
+    );
+  }
+  return chosen;
 }
 
 export default function CardGrid({
@@ -69,7 +87,7 @@ export default function CardGrid({
   const TILE_SIZE = 128;
   const MAX_COLUMNS = 8;
   const [columnCount, setColumnCount] = useState(1);
-  const [superPostId, setSuperPostId] = useState<number | null>(null);
+  const superIds = useMemo(() => superPosts(posts), [posts]);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [isModerator, setIsModerator] = useState(false);
@@ -143,14 +161,6 @@ export default function CardGrid({
         });
     }
   }, []);
-
-  // Choose one "super post" per component mount (surrogate for backend flag).
-  useEffect(() => {
-    if (superPostId !== null) return;
-    if (posts.length === 0) return;
-    const chosen = posts[Math.floor(Math.random() * posts.length)];
-    if (chosen) setSuperPostId(chosen.id);
-  }, [posts, superPostId]);
 
   // Handle post click - store navigation context before navigating
   const handlePostClick = (postIndex: number) => {
@@ -299,7 +309,7 @@ export default function CardGrid({
       window.addEventListener("resize", handleResize);
       return () => window.removeEventListener("resize", handleResize);
     }
-  }, [posts, columnCount, superPostId, occluded]);
+  }, [posts, columnCount, superIds, occluded]);
 
   return (
     <div
@@ -311,9 +321,7 @@ export default function CardGrid({
           {posts.map((post, index) => {
             const postIndex = index;
             const isSuper =
-              columnCount >= 2 &&
-              superPostId !== null &&
-              post.id === superPostId;
+              columnCount >= 2 && superIds.has(post.id);
             const isSelected = selectedIndex === postIndex;
             return (
               <Link
@@ -351,10 +359,14 @@ export default function CardGrid({
                         className="pending-chip"
                         title="Pending moderator approval — visible on your profile and by direct link"
                       >
-                        ⏳
+                        <IconClock size={14} />
                       </span>
                     )}
                 </div>
+                <span className="tile-name" aria-hidden="true">
+                  <b>{post.title}</b>
+                  {post.owner?.handle}
+                </span>
               </Link>
             );
           })}
@@ -390,7 +402,9 @@ export default function CardGrid({
             overflow-y: visible;
             -webkit-overflow-scrolling: touch;
             display: block;
-            padding: 0;
+            /* Room for the name under a tile of the last row */
+            padding: 0 0 48px;
+            margin-bottom: -48px;
           }
 
           /* When occluded (e.g. WebPlayer overlay is open), hide the grid so
@@ -429,11 +443,10 @@ export default function CardGrid({
             position: absolute;
             top: 4px;
             right: 4px;
-            font-size: 14px;
-            line-height: 1;
-            padding: 3px;
+            padding: 4px;
             border-radius: 6px;
-            background: rgba(0, 0, 0, 0.55);
+            color: #fff;
+            background: rgba(0, 0, 0, 0.65);
             pointer-events: none;
           }
 
@@ -470,7 +483,43 @@ export default function CardGrid({
           }
 
           :global(a.artwork-card:focus-visible) {
-            outline: none;
+            z-index: 2;
+            outline: 4px solid var(--accent-cyan);
+            outline-offset: 0;
+          }
+
+          .tile-name {
+            display: none;
+          }
+          @media (hover: hover) {
+            :global(a.artwork-card:hover) {
+              z-index: 3;
+              outline: 4px solid #fff;
+              text-decoration: none;
+              content-visibility: visible;
+            }
+            :global(a.artwork-card:hover) .tile-name {
+              position: absolute;
+              top: 100%;
+              left: -4px;
+              right: -4px;
+              display: block;
+              padding: 0 8px 6px;
+              overflow: hidden;
+              background: #fff;
+              color: #0e0f13;
+              font-size: 12px;
+              line-height: 1.35;
+              text-overflow: ellipsis;
+              white-space: nowrap;
+              pointer-events: none;
+            }
+            .tile-name b {
+              display: block;
+              overflow: hidden;
+              font-size: 13px;
+              text-overflow: ellipsis;
+            }
           }
 
           .artwork-image {
