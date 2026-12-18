@@ -519,9 +519,13 @@ function SearchTab({ API_BASE_URL, router }: { API_BASE_URL: string; router: any
           margin: 6px;
         }
 
-        .user-card {
+        /* The card is a Next <Link>: styled-jsx does not scope it, so its
+           rules reach it through :global() under the scoped parent. */
+        .user-results > :global(.user-card) {
           display: flex;
           align-items: center;
+          max-width: calc(100% - 12px);
+          min-width: 0;
           padding: 12px 16px;
           background: var(--bg-secondary);
           border-radius: 12px;
@@ -529,16 +533,17 @@ function SearchTab({ API_BASE_URL, router }: { API_BASE_URL: string; router: any
           transition: all var(--transition-fast);
         }
 
-        .user-card > :global(* + *) {
+        .user-results > :global(.user-card > * + *) {
           margin-left: 12px;
         }
 
-        .user-card:hover {
+        .user-results > :global(.user-card:hover) {
           background: var(--bg-tertiary);
           transform: translateY(-2px);
         }
 
         .user-avatar {
+          flex-shrink: 0;
           width: 40px;
           height: 40px;
           border-radius: 50%;
@@ -566,9 +571,12 @@ function SearchTab({ API_BASE_URL, router }: { API_BASE_URL: string; router: any
         }
 
         .user-handle {
+          overflow: hidden;
           font-size: 0.9rem;
           font-weight: 600;
           color: var(--accent-cyan);
+          text-overflow: ellipsis;
+          white-space: nowrap;
         }
 
         .user-tagline {
@@ -1321,9 +1329,12 @@ function UsersTab({ API_BASE_URL, router }: { API_BASE_URL: string; router: any 
           }
         }
 
-        .user-card {
+        /* The card is a Next <Link>: styled-jsx does not scope it, so its
+           rules reach it through :global() under the scoped parent. */
+        .users-grid > :global(.user-card) {
           display: flex;
           align-items: center;
+          min-width: 0;
           padding: 16px 20px;
           background: var(--bg-secondary);
           border-radius: 12px;
@@ -1332,11 +1343,11 @@ function UsersTab({ API_BASE_URL, router }: { API_BASE_URL: string; router: any 
           border: 1px solid transparent;
         }
 
-        .user-card > :global(* + *) {
+        .users-grid > :global(.user-card > * + *) {
           margin-left: 12px;
         }
 
-        .user-card:hover {
+        .users-grid > :global(.user-card:hover) {
           background: var(--bg-tertiary);
           border-color: var(--accent-cyan);
           transform: translateY(-2px);

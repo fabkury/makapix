@@ -16,6 +16,7 @@ import { PyodideDecoder } from '../lib/divoom/pyodideDecoder';
 import { Checkbox } from '../components/kit/Checkbox';
 import HashtagPreview from '../components/HashtagPreview';
 import { parseHashtags } from '../lib/hashtags';
+import { codePointLength, truncateCodePoints } from '../lib/text';
 
 // SharedArrayBuffer requires COOP/COEP headers which are only applied on full page loads.
 // Client-side navigation (router.push) retains the previous page's security context.
@@ -110,7 +111,7 @@ function tagsToHashtagString(tags: unknown): string {
 
 function safeTitleFromItem(item: DivoomGalleryInfo | null): string {
   const raw = (item?.FileName || '').trim();
-  if (raw) return raw.slice(0, MAX_TITLE_LEN);
+  if (raw) return truncateCodePoints(raw, MAX_TITLE_LEN);
   if (item?.GalleryId) return `Divoom #${item.GalleryId}`;
   return 'Divoom import';
 }
@@ -676,7 +677,7 @@ export default function DivoomImportPage() {
 
     // Prefill form fields
     setTitle(safeTitleFromItem(item));
-    setDescription(String(item.Content ?? '').slice(0, MAX_DESC_LEN));
+    setDescription(truncateCodePoints(String(item.Content ?? ''), MAX_DESC_LEN));
     setHashtags(tagsToHashtagString(item.FileTagArray));
 
     // Decode preview (lossless animated WebP)
@@ -784,8 +785,8 @@ export default function DivoomImportPage() {
     !!previewUrl &&
     selected.GalleryId !== lastUploadedGalleryId &&
     title.trim().length > 0 &&
-    title.trim().length <= MAX_TITLE_LEN &&
-    description.length <= MAX_DESC_LEN &&
+    codePointLength(title.trim()) <= MAX_TITLE_LEN &&
+    codePointLength(description) <= MAX_DESC_LEN &&
     !uploading;
 
   const handleSubmitToMakapix = useCallback(async () => {
@@ -986,7 +987,7 @@ export default function DivoomImportPage() {
         const formData = new FormData();
         formData.append('image', file);
         formData.append('title', itemTitle);
-        formData.append('description', String(item.Content ?? '').slice(0, MAX_DESC_LEN).trim());
+        formData.append('description', truncateCodePoints(String(item.Content ?? ''), MAX_DESC_LEN).trim());
         formData.append('hashtags', tagsToHashtagString(item.FileTagArray));
         if (selectedLicenseId !== null) {
           formData.append('license_id', selectedLicenseId.toString());
@@ -1710,12 +1711,11 @@ export default function DivoomImportPage() {
                       id="title"
                       type="text"
                       value={title}
-                      onChange={(e) => setTitle(e.target.value)}
-                      maxLength={MAX_TITLE_LEN}
+                      onChange={(e) => setTitle(truncateCodePoints(e.target.value, MAX_TITLE_LEN))}
                       required
                     />
                     <span className="char-count">
-                      {title.length}/{MAX_TITLE_LEN}
+                      {codePointLength(title)}/{MAX_TITLE_LEN}
                     </span>
                   </div>
 
@@ -1724,12 +1724,11 @@ export default function DivoomImportPage() {
                     <textarea
                       id="description"
                       value={description}
-                      onChange={(e) => setDescription(e.target.value)}
-                      maxLength={MAX_DESC_LEN}
+                      onChange={(e) => setDescription(truncateCodePoints(e.target.value, MAX_DESC_LEN))}
                       rows={10}
                     />
                     <span className="char-count">
-                      {description.length}/{MAX_DESC_LEN}
+                      {codePointLength(description)}/{MAX_DESC_LEN}
                     </span>
                   </div>
 

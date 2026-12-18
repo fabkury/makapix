@@ -67,6 +67,7 @@ import { useAnchoredMenu } from "../../hooks/useAnchoredMenu";
 import { usePlayerBarOptional } from "../../contexts/PlayerBarContext";
 import HashtagPreview from "../../components/HashtagPreview";
 import { parseHashtags } from "../../lib/hashtags";
+import { truncateCodePoints } from "../../lib/text";
 import { formatDurationSeconds } from "../../utils/formatDuration";
 
 interface License {
@@ -1644,9 +1645,8 @@ export default function PostPage() {
                   id="edit-title"
                   type="text"
                   value={editTitle}
-                  onChange={(e) => setEditTitle(e.target.value)}
+                  onChange={(e) => setEditTitle(truncateCodePoints(e.target.value, 128))}
                   placeholder="Artwork title..."
-                  maxLength={200}
                   disabled={isSaving}
                   className="edit-title-input"
                 />

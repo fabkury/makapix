@@ -71,6 +71,11 @@ body {
   font-family: 'Noto Sans', 'Open Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   background-color: var(--bg-primary);
   color: var(--text-primary);
+  /* Member text may hold a word longer than its box (a URL, a 32-letter
+     handle): break it rather than let it run off the page. `break-word`, not
+     `anywhere`: it leaves min-content sizing alone, so tab labels and flex
+     items keep their natural widths (docs/international-text/). */
+  overflow-wrap: break-word;
   /* Document scrolling (enables native pull-to-refresh on mobile). */
   min-height: 100%;
   -webkit-font-smoothing: antialiased;

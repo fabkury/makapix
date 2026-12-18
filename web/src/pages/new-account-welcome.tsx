@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/router';
 import Layout from '../components/Layout';
 import { authenticatedFetch, authenticatedRequestJson, clearTokens, getAccessToken } from '../lib/api';
+import { codePointLength, truncateCodePoints } from '../lib/text';
 
 interface User {
   id: number;
@@ -486,9 +487,8 @@ export default function NewAccountWelcomePage() {
                     id="handle"
                     type="text"
                     value={editHandle}
-                    onChange={(e) => setEditHandle(e.target.value)}
+                    onChange={(e) => setEditHandle(truncateCodePoints(e.target.value, 32))}
                     placeholder="your-handle"
-                    maxLength={32}
                     className={handleStatus === 'available' ? 'valid' : handleStatus === 'taken' || handleStatus === 'invalid' ? 'invalid' : ''}
                   />
                 </div>
@@ -507,7 +507,7 @@ export default function NewAccountWelcomePage() {
                 </p>
               )}
               <p className="field-hint">
-                Your handle can contain any characters (letters, emoji, etc.) up to 32 characters.
+                Your handle can use letters of any language, digits, hyphens and underscores: 3 to 32 characters.
               </p>
             </div>
 
@@ -517,12 +517,11 @@ export default function NewAccountWelcomePage() {
               <textarea
                 id="bio"
                 value={editBio}
-                onChange={(e) => setEditBio(e.target.value)}
+                onChange={(e) => setEditBio(truncateCodePoints(e.target.value, 1000))}
                 placeholder="Tell us about yourself..."
-                maxLength={1000}
                 rows={4}
               />
-              <p className="field-hint">{editBio.length}/1000 characters</p>
+              <p className="field-hint">{codePointLength(editBio)}/1000 characters</p>
             </div>
 
             {saveError && (

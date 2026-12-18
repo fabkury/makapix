@@ -233,3 +233,20 @@ test.describe('edit round-trip and payload fallback', () => {
     expect(segmentsOf(src)).toEqual([]);
   });
 });
+
+// Website-only rows (docs/international-text/): handles may hold letters
+// outside the BMP, which are two UTF-16 units each. Token boundaries must look
+// at whole code points, as the server does.
+test.describe('handles outside the BMP', () => {
+  test('a pick does not match inside a longer astral handle', () => {
+    const picks = [{ handle: '𝓟𝓲𝔁', sqid: 'Qx' }];
+    expect(serializeMentions('hi @𝓟𝓲𝔁𝓮𝓵', picks)).toBe('hi @𝓟𝓲𝔁𝓮𝓵');
+    expect(serializeMentions('hi @𝓟𝓲𝔁!', picks)).toBe('hi <@Qx>!');
+  });
+
+  test('an @ right after an astral letter does not open a token', () => {
+    const picks = [{ handle: 'fab', sqid: 't5' }];
+    expect(serializeMentions('𝓟@fab', picks)).toBe('𝓟@fab');
+    expect(serializeMentions('像 @fab', picks)).toBe('像 <@t5>');
+  });
+});

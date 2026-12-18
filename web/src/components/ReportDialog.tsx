@@ -5,6 +5,7 @@ import {
   getAccessToken,
   authenticatedFetch,
 } from '../lib/api';
+import { codePointLength, truncateCodePoints } from '../lib/text';
 
 const API_BASE_URL =
   typeof window !== 'undefined'
@@ -184,13 +185,12 @@ export default function ReportDialog({
               id="report-notes"
               className="notes-input"
               value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              maxLength={2000}
+              onChange={(e) => setNotes(truncateCodePoints(e.target.value, 2000))}
               rows={3}
               placeholder="Anything else our moderators should know?"
               disabled={submitting}
             />
-            <div className="notes-count">{notes.length}/2000</div>
+            <div className="notes-count">{codePointLength(notes)}/2000</div>
 
             {error && <div className="error-message">{error}</div>}
 

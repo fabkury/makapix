@@ -15,6 +15,8 @@
  * Pure module: no network, no DOM.
  */
 
+import { codePointBefore, codePointFrom } from './text';
+
 /**
  * Cap on how many mentions one comment or description may carry. The server
  * is the authority (`max_mentions_per_text` on GET /config, also the feature's
@@ -176,7 +178,7 @@ function matchPicks(
     }
 
     // The `@` must open a token: start of text, or after a non-handle char.
-    if (i > 0 && isHandleChar(displayText[i - 1])) {
+    if (isHandleChar(codePointBefore(displayText, i))) {
       out += ch;
       i++;
       continue;
@@ -188,7 +190,7 @@ function matchPicks(
       if (end > displayText.length) continue;
       if (displayText.slice(i + 1, end) !== p.handle) continue;
       // The token must end here, not run into more handle characters.
-      if (end < displayText.length && isHandleChar(displayText[end])) continue;
+      if (isHandleChar(codePointFrom(displayText, end))) continue;
       hit = p;
       break;
     }
