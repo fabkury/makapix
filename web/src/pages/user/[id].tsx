@@ -11,6 +11,7 @@ import { authenticatedFetch, authenticatedRequestJson, authenticatedPostJson, cl
 import { usePlayerBarOptional } from '../../contexts/PlayerBarContext';
 import { useFilters, FilterConfig } from '../../hooks/useFilters';
 import { calculatePageSize } from '../../utils/gridUtils';
+import { initialOf, truncateCodePoints } from '../../lib/text';
 
 interface User {
   id: number;
@@ -697,7 +698,7 @@ export default function UserProfilePage() {
                 <img src={user.avatar_url} alt={user.handle} className="avatar" />
               ) : (
                 <div className="avatar-placeholder">
-                  {user.handle.charAt(0).toUpperCase()}
+                  {initialOf(user.handle)}
                 </div>
               )}
 
@@ -753,9 +754,8 @@ export default function UserProfilePage() {
                         type="text"
                         className={`edit-handle-input ${handleStatus === 'available' ? 'valid' : handleStatus === 'taken' || handleStatus === 'invalid' ? 'invalid' : ''}`}
                         value={editHandle}
-                        onChange={(e) => setEditHandle(e.target.value)}
+                        onChange={(e) => setEditHandle(truncateCodePoints(e.target.value, 32))}
                         placeholder="Handle"
-                        maxLength={32}
                       />
                       <button
                         type="button"
@@ -778,9 +778,8 @@ export default function UserProfilePage() {
                   <textarea
                     className="edit-bio-input"
                     value={editBio}
-                    onChange={(e) => setEditBio(e.target.value)}
+                    onChange={(e) => setEditBio(truncateCodePoints(e.target.value, 1000))}
                     placeholder="Write something about yourself..."
-                    maxLength={1000}
                     rows={3}
                   />
                   {avatarUploadError && (

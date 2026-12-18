@@ -50,6 +50,7 @@ import {
   UserProfileEnhanced,
   BadgeGrant,
 } from '../../types/profile';
+import { initialOf, truncateCodePoints } from '../../lib/text';
 
 interface PostOwner {
   id: string;
@@ -1060,7 +1061,7 @@ export default function UserProfilePage() {
                   <img src={profile.avatar_url} alt={profile.handle} className="avatar" />
                 ) : (
                   <div className="avatar-placeholder">
-                    {profile.handle.charAt(0).toUpperCase()}
+                    {initialOf(profile.handle)}
                   </div>
                 )}
 
@@ -1124,9 +1125,8 @@ export default function UserProfilePage() {
                           type="text"
                           className={`edit-handle-input ${handleStatus === 'available' ? 'valid' : handleStatus === 'taken' || handleStatus === 'invalid' ? 'invalid' : ''}`}
                           value={editHandle}
-                          onChange={(e) => setEditHandle(e.target.value)}
+                          onChange={(e) => setEditHandle(truncateCodePoints(e.target.value, 32))}
                           placeholder="Handle"
-                          maxLength={32}
                         />
                         <button
                           type="button"
@@ -1149,17 +1149,15 @@ export default function UserProfilePage() {
                       type="text"
                       className="edit-tagline-input"
                       value={editTagline}
-                      onChange={(e) => setEditTagline(e.target.value)}
+                      onChange={(e) => setEditTagline(truncateCodePoints(e.target.value, 48))}
                       placeholder="Tagline (shown with your name around the Club)"
-                      maxLength={100}
                     />
 
                     <textarea
                       className="edit-bio-input"
                       value={editBio}
-                      onChange={(e) => setEditBio(e.target.value)}
+                      onChange={(e) => setEditBio(truncateCodePoints(e.target.value, 1000))}
                       placeholder="Write something about yourself..."
-                      maxLength={1000}
                       rows={3}
                     />
                     {avatarUploadError && <p className="save-error">{avatarUploadError}</p>}

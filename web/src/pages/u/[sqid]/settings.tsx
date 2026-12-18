@@ -13,6 +13,7 @@ import {
 import { MONITORED_HASHTAGS } from '../../../lib/constants';
 import Field from '../../../components/kit/Field';
 import { Select } from '../../../components/kit/Select';
+import { initialOf } from '../../../lib/text';
 
 // Who may @mention the user (docs/mentions/). "following" means people the
 // USER follows — the copy has to say so, since it is easy to read backwards.
@@ -530,7 +531,7 @@ export default function ContentSettingsPage() {
                       />
                     ) : (
                       <span className="block-avatar placeholder">
-                        {b.handle.charAt(0).toUpperCase()}
+                        {initialOf(b.handle)}
                       </span>
                     )}
                     <span className="block-handle">{b.handle}</span>

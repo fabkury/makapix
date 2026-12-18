@@ -29,6 +29,7 @@ import {
   dataUrlToFile,
   SubmitDraftData,
 } from '../lib/submit-draft-storage';
+import { truncateCodePoints } from '../lib/text';
 
 interface ImageInfo {
   width: number;
@@ -1080,7 +1081,7 @@ function SubmitPageContent() {
             {/* Right Column — inactive until an image is loaded (F7) */}
             <div className={`form-column ${!selectedFile ? 'inactive' : ''}`} aria-disabled={!selectedFile}>
               <Field id="title" label="Title" count={{ value: title.length, max: 128 }}>
-                <input id="title" type="text" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={128} className="form-input" />
+                <input id="title" type="text" value={title} onChange={(e) => setTitle(truncateCodePoints(e.target.value, 128))} className="form-input" />
               </Field>
 
               <Field id="description" label="Description" optional count={{ value: description.length, max: 5000 }}>

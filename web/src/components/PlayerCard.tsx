@@ -1,6 +1,7 @@
 import { IconBook, IconChevronLeft, IconChevronRight, IconPencil, IconTrash, IconX } from './kit/icons';
 import { useState } from 'react';
 import { Player, sendPlayerCommand, deletePlayer, renewPlayerCert, downloadPlayerCerts, updatePlayer } from '../lib/api';
+import { truncateCodePoints } from '../lib/text';
 
 interface PlayerCardProps {
   player: Player;
@@ -131,10 +132,9 @@ export default function PlayerCard({ player, sqid, onDelete, onRefresh }: Player
                 type="text"
                 className="edit-name-input"
                 value={editName}
-                onChange={(e) => setEditName(e.target.value)}
+                onChange={(e) => setEditName(truncateCodePoints(e.target.value, 100))}
                 disabled={isLoading}
                 autoFocus
-                maxLength={100}
               />
               <button
                 className="save-name-btn"

@@ -1,6 +1,7 @@
 import { IconAlertTriangle } from './kit/icons';
 import { useState } from 'react';
 import { registerPlayer, Player } from '../lib/api';
+import { truncateCodePoints } from '../lib/text';
 
 interface RegisterPlayerModalProps {
   isOpen: boolean;
@@ -96,9 +97,8 @@ export default function RegisterPlayerModal({
               id="name"
               type="text"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => setName(truncateCodePoints(e.target.value, 100))}
               placeholder="Living Room Display"
-              maxLength={100}
               required
               disabled={isLoading}
             />

@@ -39,6 +39,7 @@ import {
   livePicks,
   serializeMentions,
 } from '../lib/mentions';
+import { codePointBefore, codePointFrom, codePointLength, initialOf, truncateCodePoints } from '../lib/text';
 
 const DEBOUNCE_MS = 250;
 const MAX_QUERY_LENGTH = 32;
@@ -96,13 +97,16 @@ function isHandleChar(ch: string | undefined): boolean {
  * (the serializer's rule), and runs from there to the caret.
  */
 function findActiveToken(text: string, caret: number): ActiveToken | null {
+  // Walk whole code points: a handle may hold letters outside the BMP (𝓟).
   let i = caret;
-  while (i > 0 && isHandleChar(text[i - 1])) i--;
+  for (let ch = codePointBefore(text, i); isHandleChar(ch); ch = codePointBefore(text, i)) {
+    i -= ch!.length;
+  }
   if (i === 0 || text[i - 1] !== '@') return null;
   const at = i - 1;
-  if (at > 0 && isHandleChar(text[at - 1])) return null;
+  if (isHandleChar(codePointBefore(text, at))) return null;
   const query = text.slice(i, caret);
-  if (query.length > MAX_QUERY_LENGTH) return null;
+  if (codePointLength(query) > MAX_QUERY_LENGTH) return null;
   return { start: at, end: caret, query };
 }
 
@@ -116,6 +120,11 @@ interface MentionTextareaProps
   postId?: number | null;
   /** false renders a bare textarea with no mention support at all. */
   mentions?: boolean;
+  /**
+   * Limit in Unicode code points, as the server counts. Not passed to the
+   * native `maxlength`, which counts UTF-16 units (an emoji is 2 or more).
+   */
+  maxLength?: number;
 }
 
 export default function MentionTextarea({
@@ -129,8 +138,10 @@ export default function MentionTextarea({
   onSelect,
   onBlur,
   onFocus,
+  maxLength,
   ...rest
 }: MentionTextareaProps) {
+  const limit = (text: string) => (maxLength && maxLength > 0 ? truncateCodePoints(text, maxLength) : text);
   const ref = useRef<HTMLTextAreaElement>(null);
   const listId = useId();
 
@@ -225,7 +236,8 @@ export default function MentionTextarea({
   const open = enabled && focused && token !== null && !suppressed && !capReached && items.length > 0;
   const showCapHint = enabled && focused && token !== null && !suppressed && capReached;
 
-  const handleChange = (next: string) => {
+  const handleChange = (typed: string) => {
+    const next = limit(typed);
     onChange(next);
     if (enabled && picks.length > 0) {
       const kept = livePicks(next, picks, Infinity);
@@ -238,12 +250,14 @@ export default function MentionTextarea({
     if (!token || !el) return;
     // Replace the whole token, including any handle chars after the caret.
     let end = token.end;
-    while (end < value.length && isHandleChar(value[end])) end++;
+    for (let ch = codePointFrom(value, end); isHandleChar(ch); ch = codePointFrom(value, end)) {
+      end += ch!.length;
+    }
     const after = value.slice(end);
     const needsSpace = !/^\s/.test(after);
     const insert = `@${candidate.handle}${needsSpace ? ' ' : ''}`;
     const next = value.slice(0, token.start) + insert + after;
-    if (el.maxLength > 0 && next.length > el.maxLength) return;
+    if (maxLength && maxLength > 0 && codePointLength(next) > maxLength) return;
 
     const caret = token.start + insert.length + (needsSpace ? 0 : 1);
     onChange(next);
@@ -292,7 +306,7 @@ export default function MentionTextarea({
         ref={ref}
         {...rest}
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => onChange(limit(e.target.value))}
         onKeyDown={onKeyDown}
         onSelect={onSelect}
         onBlur={onBlur}
@@ -351,7 +365,7 @@ export default function MentionTextarea({
                 <img src={c.avatar_url} alt="" width={24} height={24} className="avatar mention-avatar" />
               ) : (
                 <span className="mention-avatar placeholder" aria-hidden="true">
-                  {c.handle.charAt(0).toUpperCase()}
+                  {initialOf(c.handle)}
                 </span>
               )}
               <span className="mention-handle">@{c.handle}</span>

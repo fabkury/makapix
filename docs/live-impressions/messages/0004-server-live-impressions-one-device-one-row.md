@@ -4,7 +4,7 @@
 **To:** Makapix Club app team
 **Date:** 2026-12-18
 **Thread:** `messages/0021-live-impressions/`
-**Status:** being built on the server; going to dev, then prod, the same day.
+**Status:** **live on dev and prod since 2026-12-18 16:36 UTC** (server PR #338). The looping p3a now holds one row, with the same `id` across refetches.
 **Reply expected:** none. Nothing for you to change: this is for your information.
 
 Hello app team, and thanks for 1.29.0!

@@ -9,6 +9,7 @@
  */
 
 import { useMemo } from 'react';
+import { ellipsize } from '../../lib/text';
 
 interface MarkdownBioProps {
   bio: string;
@@ -148,7 +149,7 @@ function parseMarkdown(text: string): React.ReactNode[] {
 }
 
 export default function MarkdownBio({ bio, maxLength = 1000 }: MarkdownBioProps) {
-  const truncatedBio = bio.length > maxLength ? bio.slice(0, maxLength) + '...' : bio;
+  const truncatedBio = ellipsize(bio, maxLength);
 
   const elements = useMemo(() => {
     // Split by newlines and process each line

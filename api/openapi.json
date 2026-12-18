@@ -2364,6 +2364,11 @@
             "title": "Max Art File Bytes Default",
             "type": "integer"
           },
+          "max_combining_marks": {
+            "default": 4,
+            "title": "Max Combining Marks",
+            "type": "integer"
+          },
           "max_comment_depth": {
             "default": 2,
             "title": "Max Comment Depth",
