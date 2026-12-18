@@ -112,3 +112,53 @@ def test_db_unique_blocks_confusable_duplicate(db):
     with pytest.raises(IntegrityError):
         db.commit()
     db.rollback()
+
+
+# --- Combining-mark cap (docs/international-text/) ---------------------------
+
+
+def test_handle_allows_four_marks_in_a_row():
+    assert validate_handle("Pix" + "\u0300\u0301\u0302\u0303")[0]
+    # Ordinary text in scripts that stack marks stays valid.
+    for handle in ("ที่ยิ่งใหญ่", "नमस्ते", "Việt"):
+        assert validate_handle(handle)[0], handle
+
+
+def test_handle_rejects_five_marks_in_a_row():
+    from app.utils.handle_normalize import check_handle
+
+    found = check_handle("Pix" + "\u0300\u0301\u0302\u0303\u0304")
+    assert found is not None
+    assert found.reason == "too_many_marks"
+    assert found.details["position"] == 8
+    assert found.details["max_marks"] == 4
+
+
+def test_clamp_combining_marks():
+    from app.utils.handle_normalize import clamp_combining_marks
+
+    zalgo = "Z" + "\u0300" * 20 + "a" + "\u0301" * 3 + " ok"
+    assert clamp_combining_marks(zalgo) == "Z" + "\u0300" * 4 + "\u00e1\u0301\u0301 ok"
+    # Nothing to drop: returned untouched (not even NFC-normalized).
+    decomposed = "e\u0301 plain 👩‍👩‍👧‍👦 1️⃣ ❤️‍🔥"
+    assert clamp_combining_marks(decomposed) is decomposed
+    assert clamp_combining_marks("") == ""
+
+
+def test_member_text_is_clamped_on_assignment(db):
+    from app.models import Comment, Post
+
+    marks = "\u0300" * 12
+    user = _mk_user(db, f"clamp{uuid.uuid4().hex[:6]}")
+    user.bio = "B" + marks
+    user.tagline = "T" + marks
+    assert user.bio == "B" + "\u0300" * 4
+    assert user.tagline == "T" + "\u0300" * 4
+    assert user.bio is not None and Post(title="P" + marks).title == "P" + "\u0300" * 4
+    assert Post(description="D" + marks).description == "D" + "\u0300" * 4
+    assert Post(description=None).description is None
+    assert Comment(body="C" + marks).body == "C" + "\u0300" * 4
+
+
+def test_config_advertises_combining_mark_cap(client):
+    assert client.get("/v1/config").json()["max_combining_marks"] == 4

@@ -7,7 +7,7 @@ circular imports.
 Policy (see docs/http-api/authentication.md "Handle Rules"):
   - Stored handle is NFC-normalized and stripped; display casing is preserved.
   - Allowed characters: Unicode letters (any script), decimal digits, combining
-    marks, plus hyphen-minus ``-`` and low line ``_``. Must contain >=1 letter or
+    marks (at most 4 in a row), plus hyphen-minus ``-`` and low line ``_``. Must contain >=1 letter or
     digit and may not start/end with ``-``/``_``. 3-32 code points.
   - Uniqueness is by a *skeleton*: casefold(NFKC(handle)) with non-ASCII
     confusables folded to their ASCII look-alike, so visually identical handles
@@ -28,6 +28,13 @@ if TYPE_CHECKING:
 
 HANDLE_MIN_LENGTH = 3
 HANDLE_MAX_LENGTH = 32
+
+# Longest run of consecutive combining marks (Mn/Mc/Me) allowed in a handle,
+# and kept in any other member text (see `clamp_combining_marks`). Unbounded
+# runs ("Zalgo" text) are drawn over whatever sits above and below the line.
+# Four covers ordinary use in every script we know of. Advertised to clients as
+# `max_combining_marks` on GET /config (docs/international-text/).
+MAX_COMBINING_MARKS = 4
 
 # Non-ASCII characters that look like an ASCII letter, mapped to that letter.
 # Keys are lowercase (the skeleton is casefolded first). High-confidence
@@ -84,6 +91,35 @@ def normalize_handle(handle: str) -> str:
     whitespace are normalized.
     """
     return unicodedata.normalize("NFC", handle).strip()
+
+
+def is_combining_mark(ch: str) -> bool:
+    """True for a combining mark: general category Mn, Mc or Me."""
+    return unicodedata.category(ch) in ("Mn", "Mc", "Me")
+
+
+def clamp_combining_marks(text: str, limit: int = MAX_COMBINING_MARKS) -> str:
+    """Drop the combining marks beyond the ``limit``-th of each consecutive run.
+
+    Applied to free member text (titles, descriptions, comments, bios, taglines)
+    when it is stored. The text is NFC-normalized first only to count: if
+    nothing has to be dropped, ``text`` is returned untouched.
+    """
+    if not text or text.isascii():
+        return text
+    out: list[str] = []
+    run = 0
+    dropped = False
+    for ch in unicodedata.normalize("NFC", text):
+        if is_combining_mark(ch):
+            run += 1
+            if run > limit:
+                dropped = True
+                continue
+        else:
+            run = 0
+        out.append(ch)
+    return "".join(out) if dropped else text
 
 
 def is_allowed_handle_char(ch: str) -> bool:
@@ -146,7 +182,16 @@ def check_handle(
         )
 
     has_alnum = False
+    mark_run = 0
     for i, ch in enumerate(h):
+        mark_run = mark_run + 1 if is_combining_mark(ch) else 0
+        if mark_run > MAX_COMBINING_MARKS:
+            return problem(
+                "too_many_marks",
+                f"Handle has more than {MAX_COMBINING_MARKS} combining marks in a row",
+                position=i + 1,
+                max_marks=MAX_COMBINING_MARKS,
+            )
         if not is_allowed_handle_char(ch):
             return problem(
                 "bad_char",

@@ -307,6 +307,8 @@ Requires authentication.
 - 3-32 characters (Unicode code points), after Unicode **NFC** normalization
 - Allowed: letters of **any script**, digits, combining marks, plus hyphen (`-`)
   and underscore (`_`)
+- At most **4 combining marks in a row** (general category Mn/Mc/Me, counted
+  after NFC); `max_combining_marks` on `GET /config` carries the limit
 - Must contain at least one letter or digit; cannot start or end with `-`/`_`
 - Not allowed: whitespace, emoji, symbols, or other punctuation
 - Uniqueness is **case-insensitive and confusable-folded**. Visually identical
@@ -334,7 +336,7 @@ Requires authentication.
 
 When `available` is false, `reason` says why: `taken`, `reserved`, or a
 `handle_invalid` reason (`empty`, `too_short`, `too_long`, `bad_edge`,
-`bad_char`, `no_alnum`). It is `null` when the handle is available.
+`bad_char`, `no_alnum`, `too_many_marks`). It is `null` when the handle is available.
 
 ## Welcome Flow
 

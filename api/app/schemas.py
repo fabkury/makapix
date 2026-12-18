@@ -158,6 +158,11 @@ class Config(BaseModel):
     # Presence of this key is the clients' "Live on players" launch signal
     # (docs/live-impressions/): GET /live/impressions + the hint topic.
     live_impressions: bool = True
+    # Presence of this key says the combining-mark cap is in force: handles
+    # with a longer run are refused (`handle_invalid`, reason `too_many_marks`)
+    # and other member text is trimmed on write (docs/international-text/).
+    # Mirrors utils.handle_normalize.MAX_COMBINING_MARKS.
+    max_combining_marks: int = 4
     # NOTE: populated from vault.ALLOWED_SMALL_DIMENSIONS by the /config endpoint
     # (single source of truth). The default below mirrors it for constructibility.
     allowed_dimensions: list[tuple[int, int]] = [
@@ -1896,7 +1901,8 @@ class CheckHandleAvailabilityResponse(BaseModel):
     available: bool
     message: str
     # Set only when available is false: taken | a handle_invalid
-    # reason (empty|too_short|too_long|bad_edge|bad_char|no_alnum)
+    # reason (empty|too_short|too_long|bad_edge|bad_char|no_alnum|
+    # too_many_marks)
     reason: str | None = None
 
 

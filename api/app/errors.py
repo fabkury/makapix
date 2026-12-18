@@ -67,7 +67,8 @@ class ErrorCode(StrEnum):
     # GitHub OAuth (native redirect `error_code=`; see routers/auth.py)
     oauth_state_invalid = "oauth_state_invalid"
     github_failed = "github_failed"
-    # details.reason: empty|too_short|too_long|bad_edge|bad_char|no_alnum
+    # details.reason: empty|too_short|too_long|bad_edge|bad_char|no_alnum|
+    # too_many_marks
     handle_invalid = "handle_invalid"
     # Sign in with Apple: identity-token verification failed
     # (docs/apple-signin/API-CONTRACT.md)

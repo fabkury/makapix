@@ -25,7 +25,11 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSON, JSONB, UUID
 from sqlalchemy.orm import relationship, backref, validates
 
 from .db import Base
-from .utils.handle_normalize import compute_handle_skeleton, normalize_handle
+from .utils.handle_normalize import (
+    clamp_combining_marks,
+    compute_handle_skeleton,
+    normalize_handle,
+)
 
 # ============================================================================
 # CORE ENTITIES
@@ -209,6 +213,12 @@ class User(Base):
         normalized = normalize_handle(value)
         self.handle_normalized = compute_handle_skeleton(normalized)
         return normalized
+
+    @validates("bio", "tagline")
+    def _clamp_combining_marks(self, key, value):
+        """Keep at most MAX_COMBINING_MARKS marks per run in stored member text
+        (docs/international-text/). Runs on Python-side assignment only."""
+        return clamp_combining_marks(value) if isinstance(value, str) else value
 
     # Relationships
     posts = relationship("Post", back_populates="owner", foreign_keys="Post.owner_id")
@@ -585,6 +595,12 @@ class Post(Base):
         Boolean, nullable=False, default=True, server_default=text("true")
     )
 
+    @validates("title", "description")
+    def _clamp_combining_marks(self, key, value):
+        """Keep at most MAX_COMBINING_MARKS marks per run in stored member text
+        (docs/international-text/). Runs on Python-side assignment only."""
+        return clamp_combining_marks(value) if isinstance(value, str) else value
+
     # Relationships
     owner = relationship("User", back_populates="posts", foreign_keys=[owner_id])
     license = relationship("License", back_populates="posts", foreign_keys=[license_id])
@@ -763,6 +779,12 @@ class Comment(Base):
         DateTime(timezone=True), nullable=False, server_default=func.now(), index=True
     )
     updated_at = Column(DateTime(timezone=True), nullable=True, onupdate=func.now())
+
+    @validates("body")
+    def _clamp_combining_marks(self, key, value):
+        """Keep at most MAX_COMBINING_MARKS marks per run in stored member text
+        (docs/international-text/). Runs on Python-side assignment only."""
+        return clamp_combining_marks(value) if isinstance(value, str) else value
 
     # Relationships
     post = relationship("Post", back_populates="comments")
