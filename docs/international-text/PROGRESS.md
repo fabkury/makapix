@@ -7,3 +7,15 @@
   including the owner's request that they review the whole app.
 - 2026-12-18: server cap on combining marks (handles refused, other text
   trimmed), `max_combining_marks` on `/config`.
+- 2026-12-18: website fixes (commit 8c51d05): `overflow-wrap: break-word`
+  site-wide (`anywhere` was tried and re-flowed /about and /guide/makers);
+  search user cards fixed (unstyled `<Link>`); code-point counting in
+  `web/src/lib/text.ts`; mention scanning by whole code point. Decided NOT
+  to clip member-text boxes: 4 marks stay within a line, and clipping would
+  cut legitimate Thai/Vietnamese marks.
+- 2026-12-18: live on dev; verified over HTTPS (`max_combining_marks`,
+  `too_many_marks`, trimming on a profile write) and by the worst-case
+  browser pass (CJK, emoji, 4-mark runs, long words; 390 and 1280 px; no
+  overflow). Not on prod: the owner is holding the release.
+- Before prod: re-check prod data for runs of more than 4 marks; send
+  `0002-server-…` to the app team (live on dev + mention scanning note).
