@@ -29,6 +29,14 @@ of such text to be a first-class feature of the website and the app.
      around it. Member-text boxes are deliberately NOT clipped: clipping would
      cut legitimate Thai and Vietnamese marks under tight heading line heights.
    - Clients read the limit from `max_combining_marks` on `GET /config`.
+   - **The limit stays 4 (owner, 2026-12-18)**, raised only if real members hit
+     it. To see whether they do, each trim and each refused handle is logged
+     at INFO, with ids and counts but never the text:
+     `docker logs makapix-prod-api 2>&1 | grep combining_marks_`
+     (`combining_marks_trimmed table=… field=… dropped=N id=…`,
+     `combining_marks_refused field=handle position=N`). `id` is None when the
+     row is new. Raising the limit later is safe; lowering it is not
+     (existing handles would break the rule).
 3. **Count and cut by code point or grapheme, never by UTF-16 unit.** The
    server's length limits are in code points. On the web use the helpers in
    `web/src/lib/text.ts` (`codePointLength`, `truncateCodePoints`,

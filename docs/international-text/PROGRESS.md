@@ -19,3 +19,5 @@
   overflow). Not on prod: the owner is holding the release.
 - Before prod: re-check prod data for runs of more than 4 marks; send
   `0002-server-…` to the app team (live on dev + mention scanning note).
+- 2026-12-18: owner keeps the limit at 4 and asked for a log line on each
+  trim; added, plus one on each refused handle. Verified in dev's API log.

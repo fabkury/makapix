@@ -20,11 +20,14 @@ Policy (see docs/http-api/authentication.md "Handle Rules"):
 
 from __future__ import annotations
 
+import logging
 import unicodedata
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 if TYPE_CHECKING:
     from ..errors import AppError
+
+logger = logging.getLogger(__name__)
 
 HANDLE_MIN_LENGTH = 3
 HANDLE_MAX_LENGTH = 32
@@ -98,28 +101,39 @@ def is_combining_mark(ch: str) -> bool:
     return unicodedata.category(ch) in ("Mn", "Mc", "Me")
 
 
-def clamp_combining_marks(text: str, limit: int = MAX_COMBINING_MARKS) -> str:
+def clamp_combining_marks_counted(
+    text: str, limit: int = MAX_COMBINING_MARKS
+) -> tuple[str, int]:
     """Drop the combining marks beyond the ``limit``-th of each consecutive run.
 
-    Applied to free member text (titles, descriptions, comments, bios, taglines)
-    when it is stored. The text is NFC-normalized first only to count: if
-    nothing has to be dropped, ``text`` is returned untouched.
+    Returns the text and how many marks were dropped. The text is
+    NFC-normalized first only to count: if nothing has to be dropped, ``text``
+    is returned untouched.
     """
     if not text or text.isascii():
-        return text
+        return text, 0
     out: list[str] = []
     run = 0
-    dropped = False
+    dropped = 0
     for ch in unicodedata.normalize("NFC", text):
         if is_combining_mark(ch):
             run += 1
             if run > limit:
-                dropped = True
+                dropped += 1
                 continue
         else:
             run = 0
         out.append(ch)
-    return "".join(out) if dropped else text
+    return ("".join(out), dropped) if dropped else (text, 0)
+
+
+def clamp_combining_marks(text: str, limit: int = MAX_COMBINING_MARKS) -> str:
+    """Drop the combining marks beyond the ``limit``-th of each consecutive run.
+
+    Applied to free member text (titles, descriptions, comments, bios, taglines)
+    when it is stored; see :func:`clamp_combining_marks_counted`.
+    """
+    return clamp_combining_marks_counted(text, limit)[0]
 
 
 def is_allowed_handle_char(ch: str) -> bool:
@@ -186,6 +200,9 @@ def check_handle(
     for i, ch in enumerate(h):
         mark_run = mark_run + 1 if is_combining_mark(ch) else 0
         if mark_run > MAX_COMBINING_MARKS:
+            # So the owner can see whether real members hit the cap
+            # (docs/international-text/). No handle text: it may be personal.
+            logger.info("combining_marks_refused field=handle position=%d", i + 1)
             return problem(
                 "too_many_marks",
                 f"Handle has more than {MAX_COMBINING_MARKS} combining marks in a row",

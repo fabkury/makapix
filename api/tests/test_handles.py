@@ -162,3 +162,22 @@ def test_member_text_is_clamped_on_assignment(db):
 
 def test_config_advertises_combining_mark_cap(client):
     assert client.get("/v1/config").json()["max_combining_marks"] == 4
+
+
+def test_trim_and_refusal_are_logged_without_the_text(caplog):
+    import logging
+
+    from app.models import Post
+    from app.utils.handle_normalize import check_handle
+
+    secret = "Secret" + "\u0300" * 7
+    with caplog.at_level(logging.INFO):
+        Post(title=secret)
+        check_handle("Pix" + "\u0300" * 5)
+        Post(title="plain é title")  # nothing trimmed: nothing logged
+    lines = [r.getMessage() for r in caplog.records]
+    trimmed = [m for m in lines if m.startswith("combining_marks_trimmed")]
+    assert len(trimmed) == 1
+    assert "table=posts field=title dropped=3" in trimmed[0]
+    assert any(m.startswith("combining_marks_refused field=handle") for m in lines)
+    assert not any("Secret" in m or "Pix" in m for m in lines)

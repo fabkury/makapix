@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import datetime, timezone
 
@@ -26,10 +27,40 @@ from sqlalchemy.orm import relationship, backref, validates
 
 from .db import Base
 from .utils.handle_normalize import (
-    clamp_combining_marks,
+    clamp_combining_marks_counted,
     compute_handle_skeleton,
     normalize_handle,
 )
+
+logger = logging.getLogger(__name__)
+
+
+def _clamp_member_text(obj, key, value):
+    """Shared body of the models' ``_clamp_combining_marks`` validators.
+
+    Keeps at most MAX_COMBINING_MARKS marks per run (docs/international-text/)
+    and logs each trim, so the owner can see whether real members hit the cap.
+    The log holds ids and counts only, never the text (it may hold personal
+    data). ``id`` is None while a new row is being constructed.
+    """
+    if not isinstance(value, str):
+        return value
+    clamped, dropped = clamp_combining_marks_counted(value)
+    if dropped:
+        ids = {
+            name: getattr(obj, name, None)
+            for name in ("id", "owner_id", "author_id", "post_id")
+            if hasattr(type(obj), name)
+        }
+        logger.info(
+            "combining_marks_trimmed table=%s field=%s dropped=%d %s",
+            obj.__tablename__,
+            key,
+            dropped,
+            " ".join(f"{k}={v}" for k, v in ids.items()),
+        )
+    return clamped
+
 
 # ============================================================================
 # CORE ENTITIES
@@ -218,7 +249,7 @@ class User(Base):
     def _clamp_combining_marks(self, key, value):
         """Keep at most MAX_COMBINING_MARKS marks per run in stored member text
         (docs/international-text/). Runs on Python-side assignment only."""
-        return clamp_combining_marks(value) if isinstance(value, str) else value
+        return _clamp_member_text(self, key, value)
 
     # Relationships
     posts = relationship("Post", back_populates="owner", foreign_keys="Post.owner_id")
@@ -599,7 +630,7 @@ class Post(Base):
     def _clamp_combining_marks(self, key, value):
         """Keep at most MAX_COMBINING_MARKS marks per run in stored member text
         (docs/international-text/). Runs on Python-side assignment only."""
-        return clamp_combining_marks(value) if isinstance(value, str) else value
+        return _clamp_member_text(self, key, value)
 
     # Relationships
     owner = relationship("User", back_populates="posts", foreign_keys=[owner_id])
@@ -784,7 +815,7 @@ class Comment(Base):
     def _clamp_combining_marks(self, key, value):
         """Keep at most MAX_COMBINING_MARKS marks per run in stored member text
         (docs/international-text/). Runs on Python-side assignment only."""
-        return clamp_combining_marks(value) if isinstance(value, str) else value
+        return _clamp_member_text(self, key, value)
 
     # Relationships
     post = relationship("Post", back_populates="comments")
