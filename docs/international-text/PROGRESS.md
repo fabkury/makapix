@@ -21,3 +21,8 @@
   `0002-server-…` to the app team (live on dev + mention scanning note).
 - 2026-12-18: owner keeps the limit at 4 and asked for a log line on each
   trim; added, plus one on each refused handle. Verified in dev's API log.
+- 2026-12-18: pre-prod re-check of prod data: no handle, bio, tagline,
+  title, description or comment holds a run of more than 4 combining marks
+  (1 non-ASCII handle, 9 bios, 1 tagline, 171 titles, 373 descriptions, 158
+  comments scanned), so the cap changes nothing already stored. App reply
+  `0003` received (ack; app fixes ship after 1.31.0).
