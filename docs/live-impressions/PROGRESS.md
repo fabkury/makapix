@@ -27,3 +27,11 @@
   rows. Owner chose D6 (one row per device+artwork, ≤3 per device, no hint
   for a repeat). `0004` sent to the app team before the build (nothing for
   them to change).
+- **2026-12-18** — D6 built (`list_live_impressions` groups by device key +
+  post, `row_number() ≤ 3` per device, row `id` = salted hash; worker hint
+  skipped by `_is_repeat`). `make check-full` green (8 chunks, 99 files);
+  verified on dev with simulated showings. **PR #338 (cut from `main`, since
+  `develop` holds unshipped international-text work) merged and deployed**
+  16:36 UTC. On prod the looping p3a shows as one `s3ij` row whose `id`
+  stays the same across refetches (16 rows from several devices); 401 signed
+  out. `0004` Status line updated to live.
