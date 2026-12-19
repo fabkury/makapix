@@ -35,5 +35,9 @@ Tests: `api/tests/test_mod_dashboard.py`.
   ORM queries so the reserved-accounts filter applies. Rows that were removed
   drop out of history.
 - The stats cache is one Redis key per window (`sitewide_stats:<n>d`).
-- The website's dashboard is unchanged: it does not pass `days` and ignores
-  the new keys.
+- **The website's moderator dashboard uses all three** (`mod-dashboard.tsx`,
+  `SiteMetricsPanel.tsx`): author line on Pending Approval cards, "Flagged
+  only" and "only this member" on Pulse, "new account" badges (younger than
+  7 days), and on Metrics a 7/14/30/90-day picker, change against the period
+  before on the headline numbers, and a Community section. It reads `totals`
+  except for API calls and errors, which exist only under the `_14d` names.

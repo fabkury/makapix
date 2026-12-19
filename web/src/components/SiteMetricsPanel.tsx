@@ -50,6 +50,13 @@ function toItems(record?: Record<string, number>): BarListItem[] {
   }));
 }
 
+// The windows GET /admin/sitewide-stats?days= accepts.
+const WINDOWS = [7, 14, 30, 90] as const;
+
+function sumDaily(a: DailyCount[], b: DailyCount[]): TrendPoint[] {
+  return (a || []).map((day, i) => ({ x: day.date, primary: day.count + (b?.[i]?.count ?? 0) }));
+}
+
 // Players shown in the ranking before "Show all" expands it.
 const TOP_PLAYERS_SHOWN = 10;
 
@@ -59,6 +66,7 @@ export default function SiteMetricsPanel() {
   const [recentPlayers, setRecentPlayers] = useState<RecentPlayer[]>([]);
   const [recentWindowDays, setRecentWindowDays] = useState(7);
   const [showAllPlayers, setShowAllPlayers] = useState(false);
+  const [days, setDays] = useState<number>(14);
 
   const applyPlayers = useCallback(
     (data: {
@@ -83,11 +91,12 @@ export default function SiteMetricsPanel() {
 
   useEffect(() => {
     const fetchStats = async () => {
-      setLoading(true);
+      // Changing the window keeps the page on screen while the next loads.
+      setIsRefreshing(true);
       setError(null);
 
       try {
-        const response = await authenticatedFetch(`${API_BASE_URL}/api/admin/sitewide-stats`);
+        const response = await authenticatedFetch(`${API_BASE_URL}/api/admin/sitewide-stats?days=${days}`);
 
         if (response.status === 401) {
           setError('Authentication required');
@@ -112,6 +121,7 @@ export default function SiteMetricsPanel() {
         setError('Failed to load sitewide metrics');
       } finally {
         setLoading(false);
+        setIsRefreshing(false);
       }
     };
 
@@ -129,13 +139,13 @@ export default function SiteMetricsPanel() {
 
     fetchStats();
     fetchOnlinePlayers();
-  }, [API_BASE_URL, applyPlayers]);
+  }, [API_BASE_URL, applyPlayers, days]);
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
     try {
       const [statsResponse, playersResponse] = await Promise.all([
-        authenticatedFetch(`${API_BASE_URL}/api/admin/sitewide-stats?refresh=true`),
+        authenticatedFetch(`${API_BASE_URL}/api/admin/sitewide-stats?refresh=true&days=${days}`),
         authenticatedFetch(`${API_BASE_URL}/api/admin/online-players`),
       ]);
 
@@ -161,8 +171,10 @@ export default function SiteMetricsPanel() {
 
     if (includeUnauthenticated) {
       return {
-        total_page_views_14d: stats.total_page_views_14d,
-        unique_visitors_14d: stats.unique_visitors_14d,
+        page_views: stats.totals.page_views,
+        unique_visitors: stats.totals.unique_visitors,
+        previous_page_views: stats.previous.page_views,
+        previous_unique_visitors: stats.previous.unique_visitors,
         daily_views: stats.daily_views,
         daily_unique_visitors: stats.daily_unique_visitors,
         hourly_views: stats.hourly_views,
@@ -174,8 +186,10 @@ export default function SiteMetricsPanel() {
       };
     } else {
       return {
-        total_page_views_14d: stats.total_page_views_14d_authenticated,
-        unique_visitors_14d: stats.unique_visitors_14d_authenticated,
+        page_views: stats.totals.page_views_authenticated,
+        unique_visitors: stats.totals.unique_visitors_authenticated,
+        previous_page_views: stats.previous.page_views_authenticated,
+        previous_unique_visitors: stats.previous.unique_visitors_authenticated,
         daily_views: stats.daily_views_authenticated,
         daily_unique_visitors: stats.daily_unique_visitors_authenticated,
         hourly_views: stats.hourly_views_authenticated,
@@ -197,6 +211,19 @@ export default function SiteMetricsPanel() {
     [displayedStats]
   );
   const playerTrend = useMemo(() => toPoints(stats?.daily_player_views), [stats]);
+  const activeMembersTrend = useMemo(
+    () => toPoints(stats?.community?.daily_active_members),
+    [stats]
+  );
+  // Reactions (post reactions + comment likes) over comments.
+  const engagementTrend = useMemo<TrendPoint[]>(() => {
+    const c = stats?.community;
+    if (!c) return [];
+    return sumDaily(c.daily_post_reactions, c.daily_comment_likes).map((point, i) => ({
+      ...point,
+      secondary: c.daily_comments[i]?.count ?? 0,
+    }));
+  }, [stats]);
 
   const countryItems = useMemo<BarListItem[]>(
     () =>
@@ -282,10 +309,32 @@ export default function SiteMetricsPanel() {
   const referrerItems = toItems(displayedStats.top_referrers);
   const errorItems = toItems(stats.errors_by_type);
 
+  // The window's totals are never null (only `previous` can be).
+  const wd = stats.window_days;
+  const t = stats.totals as Record<keyof typeof stats.totals, number>;
+  const reactions = t.post_reactions + t.comment_likes;
+  const previousReactions =
+    stats.previous.post_reactions == null || stats.previous.comment_likes == null
+      ? null
+      : stats.previous.post_reactions + stats.previous.comment_likes;
+
   return (
     <div className="site-metrics">
-      {/* Filter row */}
+      {/* Window + filter row */}
       <div className="controls-row">
+        <div className="window-picker" role="group" aria-label="Period">
+          {WINDOWS.map((w) => (
+            <button
+              key={w}
+              className={w === days ? 'window-btn active' : 'window-btn'}
+              aria-pressed={w === days}
+              disabled={isRefreshing}
+              onClick={() => setDays(w)}
+            >
+              {w} days
+            </button>
+          ))}
+        </div>
         <label className="toggle-label">
           <input
             type="checkbox"
@@ -300,23 +349,99 @@ export default function SiteMetricsPanel() {
         </span>
       </div>
 
-      {/* KPI row */}
+      {stats.available_days < stats.window_days && (
+        <p className="controls-hint">
+          Our daily records cover only the last {stats.available_days} of these {stats.window_days} days.
+        </p>
+      )}
+
+      {/* Community */}
+      <ChartCard
+        title="Community"
+        subtitle={`Last ${wd} days, compared with the ${wd} days before · not affected by the visitor filter`}
+      >
+        <div className="player-kpis">
+          <KpiCard
+            label="Active members"
+            value={t.active_members.toLocaleString()}
+            current={t.active_members}
+            previous={stats.previous.active_members}
+            hint="Signed-in members who posted, commented, reacted, liked a comment or followed in the period. Each member counts once."
+          />
+          <KpiCard
+            label="New signups"
+            value={t.new_signups.toLocaleString()}
+            current={t.new_signups}
+            previous={stats.previous.new_signups}
+          />
+          <KpiCard
+            label="New posts"
+            value={t.new_posts.toLocaleString()}
+            current={t.new_posts}
+            previous={stats.previous.new_posts}
+          />
+          <KpiCard
+            label="Reactions"
+            value={reactions.toLocaleString()}
+            current={reactions}
+            previous={previousReactions}
+            hint={`Reactions to artworks (${t.post_reactions.toLocaleString()}, guests included) plus comment likes (${t.comment_likes.toLocaleString()}). Reactions taken back since are not counted.`}
+          />
+          <KpiCard
+            label="Comments"
+            value={t.comments.toLocaleString()}
+            current={t.comments}
+            previous={stats.previous.comments}
+          />
+        </div>
+        <ChartGrid>
+          <div>
+            <h4 className="subheading">Active members per day</h4>
+            <TrendChart
+              data={activeMembersTrend}
+              granularity="day"
+              primaryName="Active members"
+              primaryColor={CHART.pink}
+              height={200}
+            />
+          </div>
+          <div>
+            <h4 className="subheading">Reactions and comments per day</h4>
+            <TrendChart
+              data={engagementTrend}
+              granularity="day"
+              primaryName="Reactions"
+              primaryColor={CHART.purple}
+              secondaryName="Comments"
+              secondaryColor={CHART.amber}
+              height={200}
+            />
+          </div>
+        </ChartGrid>
+      </ChartCard>
+
+      {/* Traffic KPI row */}
       <KpiGrid>
-        <KpiCard label="Page views (14d)" value={displayedStats.total_page_views_14d.toLocaleString()} />
         <KpiCard
-          label="Visitor-days (14d)"
-          value={displayedStats.unique_visitors_14d.toLocaleString()}
+          label={`Page views (${wd}d)`}
+          value={(displayedStats.page_views ?? 0).toLocaleString()}
+          current={displayedStats.page_views}
+          previous={displayedStats.previous_page_views}
+        />
+        <KpiCard
+          label={`Visitor-days (${wd}d)`}
+          value={(displayedStats.unique_visitors ?? 0).toLocaleString()}
+          current={displayedStats.unique_visitors}
+          previous={displayedStats.previous_unique_visitors}
           hint="Sum of each day's unique visitors — a visitor active on N days counts N times."
         />
-        <KpiCard label="New signups (14d)" value={stats.new_signups_14d.toLocaleString()} />
-        <KpiCard label="New posts (14d)" value={stats.new_posts_14d.toLocaleString()} />
-        <KpiCard label="API calls (14d)" value={stats.total_api_calls_14d.toLocaleString()} />
-        <KpiCard label="Errors (14d)" value={stats.total_errors_14d.toLocaleString()} />
+        <KpiCard label={`API calls (${wd}d)`} value={stats.total_api_calls_14d.toLocaleString()} />
+        <KpiCard label={`Errors (${wd}d)`} value={stats.total_errors_14d.toLocaleString()} />
       </KpiGrid>
 
       {/* Traffic + growth charts */}
       <ChartGrid>
-        <ChartCard title="Daily traffic" subtitle="Last 14 days">
+        <ChartCard title="Daily traffic" subtitle={`Last ${wd} days`}>
           <TrendChart
             data={dailyTraffic}
             granularity="day"
@@ -338,27 +463,27 @@ export default function SiteMetricsPanel() {
           />
         </ChartCard>
         {pageItems.length > 0 && (
-          <ChartCard title="Top pages" subtitle="Page views, last 14 days">
+          <ChartCard title="Top pages" subtitle={`Page views, last ${wd} days`}>
             <BarList items={pageItems} />
           </ChartCard>
         )}
         {countryItems.length > 0 && (
-          <ChartCard title="Top countries" subtitle="Page views, last 14 days">
+          <ChartCard title="Top countries" subtitle={`Page views, last ${wd} days`}>
             <BarList items={countryItems} />
           </ChartCard>
         )}
         {referrerItems.length > 0 && (
-          <ChartCard title="Top referrers" subtitle="Page views, last 14 days">
+          <ChartCard title="Top referrers" subtitle={`Page views, last ${wd} days`}>
             <BarList items={referrerItems} />
           </ChartCard>
         )}
         {Object.keys(displayedStats.views_by_device).length > 0 && (
-          <ChartCard title="Devices" subtitle="Share of page views, last 14 days">
+          <ChartCard title="Devices" subtitle={`Share of page views, last ${wd} days`}>
             <DeviceGrid viewsByDevice={displayedStats.views_by_device} />
           </ChartCard>
         )}
         {errorItems.length > 0 && (
-          <ChartCard title="Errors by type" subtitle="Last 14 days · not affected by the visitor filter">
+          <ChartCard title="Errors by type" subtitle={`Last ${wd} days · not affected by the visitor filter`}>
             <BarList items={errorItems} variant="error" />
           </ChartCard>
         )}
@@ -371,10 +496,17 @@ export default function SiteMetricsPanel() {
       >
         <div className="player-kpis">
           <KpiCard
-            label="Player impressions (14d)"
-            value={(stats.total_player_artwork_views_14d ?? 0).toLocaleString()}
+            label={`Player impressions (${wd}d)`}
+            value={(t.player_impressions ?? 0).toLocaleString()}
+            current={t.player_impressions}
+            previous={stats.previous.player_impressions}
           />
-          <KpiCard label="Active players (14d)" value={(stats.active_players_14d ?? 0).toLocaleString()} />
+          <KpiCard
+            label={`Active players (${wd}d)`}
+            value={(t.active_players ?? 0).toLocaleString()}
+            current={t.active_players}
+            previous={stats.previous.active_players}
+          />
         </div>
         {stats.total_player_artwork_views_14d > 0 ? (
           <>
@@ -409,7 +541,7 @@ export default function SiteMetricsPanel() {
             )}
           </>
         ) : (
-          <p className="no-data">No player activity in the last 14 days.</p>
+          <p className="no-data">No player activity in the last {wd} days.</p>
         )}
       </ChartCard>
 
@@ -452,6 +584,29 @@ export default function SiteMetricsPanel() {
           align-items: baseline;
           gap: 16px;
           flex-wrap: wrap;
+        }
+
+        .window-picker {
+          display: flex;
+          gap: 4px;
+        }
+
+        .window-btn {
+          padding: 6px 12px;
+          border-radius: 16px;
+          background: var(--bg-tertiary, #1a1a24);
+          color: var(--text-muted, #6a6a80);
+          font-size: 0.85rem;
+          cursor: pointer;
+        }
+
+        .window-btn.active {
+          background: var(--accent-cyan, #00d4ff);
+          color: var(--bg-primary, #0a0a0f);
+        }
+
+        .window-btn:disabled {
+          cursor: progress;
         }
 
         .toggle-label {
