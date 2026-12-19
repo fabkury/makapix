@@ -507,6 +507,57 @@
         "title": "AuthIdentityResponse",
         "type": "object"
       },
+      "AuthorContext": {
+        "description": "Who the author of a queued artwork is, for the moderator deciding on\nit (docs/mod-dashboard/). Counts are of the author's artworks now.",
+        "properties": {
+          "banned_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Banned Until"
+          },
+          "open_reports": {
+            "title": "Open Reports",
+            "type": "integer"
+          },
+          "posts_declined": {
+            "title": "Posts Declined",
+            "type": "integer"
+          },
+          "posts_hidden_by_mod": {
+            "title": "Posts Hidden By Mod",
+            "type": "integer"
+          },
+          "posts_pending": {
+            "title": "Posts Pending",
+            "type": "integer"
+          },
+          "posts_public": {
+            "title": "Posts Public",
+            "type": "integer"
+          },
+          "requeued": {
+            "title": "Requeued",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "posts_public",
+          "posts_pending",
+          "posts_declined",
+          "posts_hidden_by_mod",
+          "open_reports",
+          "requeued"
+        ],
+        "title": "AuthorContext",
+        "type": "object"
+      },
       "AutoApprovalResponse": {
         "description": "Response for auto-approval privilege toggle.",
         "properties": {
@@ -3801,6 +3852,13 @@
             "title": "Contact Email",
             "type": "string"
           },
+          "dashboard": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Dashboard",
+            "type": "array"
+          },
           "guidelines_url": {
             "title": "Guidelines Url",
             "type": "string"
@@ -4437,6 +4495,33 @@
           "items"
         ],
         "title": "Page[PostAdmin]",
+        "type": "object"
+      },
+      "Page_PostPending_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PostPending"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Page[PostPending]",
         "type": "object"
       },
       "Page_Post_": {
@@ -6104,6 +6189,426 @@
         "title": "PostFile",
         "type": "object"
       },
+      "PostPending": {
+        "description": "An item of the approval queue.",
+        "properties": {
+          "alpha_actual": {
+            "default": false,
+            "title": "Alpha Actual",
+            "type": "boolean"
+          },
+          "alpha_meta": {
+            "default": false,
+            "title": "Alpha Meta",
+            "type": "boolean"
+          },
+          "art_url": {
+            "title": "Art Url",
+            "type": "string"
+          },
+          "artwork_modified_at": {
+            "format": "date-time",
+            "title": "Artwork Modified At",
+            "type": "string"
+          },
+          "author_context": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AuthorContext"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "child_count": {
+            "default": 0,
+            "title": "Child Count",
+            "type": "integer"
+          },
+          "comment_count": {
+            "default": 0,
+            "title": "Comment Count",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "deleted_by_user": {
+            "default": false,
+            "title": "Deleted By User",
+            "type": "boolean"
+          },
+          "deleted_by_user_date": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted By User Date"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "description_markup": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description Markup"
+          },
+          "dwell_time_ms": {
+            "default": 30000,
+            "title": "Dwell Time Ms",
+            "type": "integer"
+          },
+          "files": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PostFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "frame_count": {
+            "default": 1,
+            "title": "Frame Count",
+            "type": "integer"
+          },
+          "has_mkpx": {
+            "default": false,
+            "title": "Has Mkpx",
+            "type": "boolean"
+          },
+          "hashtags": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Hashtags",
+            "type": "array"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "hidden_by_mod": {
+            "title": "Hidden By Mod",
+            "type": "boolean"
+          },
+          "hidden_by_user": {
+            "title": "Hidden By User",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "impression_count": {
+            "default": 0,
+            "title": "Impression Count",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "artwork",
+            "title": "Kind",
+            "type": "string"
+          },
+          "license": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/License"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "license_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License Id"
+          },
+          "listed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listed At"
+          },
+          "max_frame_duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Frame Duration Ms"
+          },
+          "mentions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MentionRef"
+            },
+            "title": "Mentions",
+            "type": "array"
+          },
+          "metadata_modified_at": {
+            "format": "date-time",
+            "title": "Metadata Modified At",
+            "type": "string"
+          },
+          "min_frame_duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Frame Duration Ms"
+          },
+          "mkpx_attached_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mkpx Attached At"
+          },
+          "mkpx_file_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mkpx File Bytes"
+          },
+          "mod_hashtags": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Mod Hashtags",
+            "type": "array"
+          },
+          "non_conformant": {
+            "title": "Non Conformant",
+            "type": "boolean"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserPublic"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "owner_id": {
+            "title": "Owner Id",
+            "type": "integer"
+          },
+          "parent_count": {
+            "default": 0,
+            "title": "Parent Count",
+            "type": "integer"
+          },
+          "promoted": {
+            "title": "Promoted",
+            "type": "boolean"
+          },
+          "promoted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promoted At"
+          },
+          "promoted_category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promoted Category"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PostProvenance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "public_declined": {
+            "default": false,
+            "title": "Public Declined",
+            "type": "boolean"
+          },
+          "public_sqid": {
+            "title": "Public Sqid",
+            "type": "string"
+          },
+          "public_visibility": {
+            "default": false,
+            "title": "Public Visibility",
+            "type": "boolean"
+          },
+          "reaction_count": {
+            "default": 0,
+            "title": "Reaction Count",
+            "type": "integer"
+          },
+          "remixable": {
+            "default": true,
+            "title": "Remixable",
+            "type": "boolean"
+          },
+          "storage_key": {
+            "format": "uuid",
+            "title": "Storage Key",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "total_duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Duration Ms"
+          },
+          "transparency_actual": {
+            "default": false,
+            "title": "Transparency Actual",
+            "type": "boolean"
+          },
+          "transparency_meta": {
+            "default": false,
+            "title": "Transparency Meta",
+            "type": "boolean"
+          },
+          "unique_colors": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unique Colors"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "user_has_liked": {
+            "default": false,
+            "title": "User Has Liked",
+            "type": "boolean"
+          },
+          "view_count": {
+            "default": 0,
+            "title": "View Count",
+            "type": "integer"
+          },
+          "visible": {
+            "title": "Visible",
+            "type": "boolean"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "storage_key",
+          "public_sqid",
+          "kind",
+          "owner_id",
+          "title",
+          "art_url",
+          "width",
+          "height",
+          "metadata_modified_at",
+          "artwork_modified_at",
+          "visible",
+          "hidden_by_user",
+          "hidden_by_mod",
+          "non_conformant",
+          "promoted",
+          "created_at"
+        ],
+        "title": "PostPending",
+        "type": "object"
+      },
       "PostProvenance": {
         "description": "Internal provenance detail — mod/admin surfaces ONLY (D3 remnant:\nchannel/method/details never enter the public Post schema).",
         "properties": {
@@ -6895,6 +7400,18 @@
               }
             ],
             "title": "Actor Avatar Url"
+          },
+          "actor_created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Created At"
           },
           "actor_handle": {
             "anyOf": [
@@ -8725,6 +9242,67 @@
         "title": "SetProfileBannerRequest",
         "type": "object"
       },
+      "SitewideCommunity": {
+        "description": "What members did in the window, from the rows that exist now. An\nactive member posted, commented, reacted, liked a comment or followed.",
+        "properties": {
+          "active_members": {
+            "title": "Active Members",
+            "type": "integer"
+          },
+          "comment_likes": {
+            "title": "Comment Likes",
+            "type": "integer"
+          },
+          "comments": {
+            "title": "Comments",
+            "type": "integer"
+          },
+          "daily_active_members": {
+            "items": {
+              "$ref": "#/components/schemas/DailyCount"
+            },
+            "title": "Daily Active Members",
+            "type": "array"
+          },
+          "daily_comment_likes": {
+            "items": {
+              "$ref": "#/components/schemas/DailyCount"
+            },
+            "title": "Daily Comment Likes",
+            "type": "array"
+          },
+          "daily_comments": {
+            "items": {
+              "$ref": "#/components/schemas/DailyCount"
+            },
+            "title": "Daily Comments",
+            "type": "array"
+          },
+          "daily_post_reactions": {
+            "items": {
+              "$ref": "#/components/schemas/DailyCount"
+            },
+            "title": "Daily Post Reactions",
+            "type": "array"
+          },
+          "post_reactions": {
+            "title": "Post Reactions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "post_reactions",
+          "comment_likes",
+          "comments",
+          "active_members",
+          "daily_post_reactions",
+          "daily_comment_likes",
+          "daily_comments",
+          "daily_active_members"
+        ],
+        "title": "SitewideCommunity",
+        "type": "object"
+      },
       "SitewideStatsResponse": {
         "description": "Comprehensive sitewide statistics (moderator only).\n\nIncludes both \"all\" (including unauthenticated) and \"authenticated-only\" statistics.",
         "properties": {
@@ -8732,6 +9310,21 @@
             "default": 0,
             "title": "Active Players 14D",
             "type": "integer"
+          },
+          "available_days": {
+            "default": 14,
+            "title": "Available Days",
+            "type": "integer"
+          },
+          "community": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SitewideCommunity"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "computed_at": {
             "format": "date-time",
@@ -8835,6 +9428,16 @@
             "title": "New Signups 14D",
             "type": "integer"
           },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SitewideTotals"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "top_referrers": {
             "additionalProperties": {
               "type": "integer"
@@ -8869,6 +9472,16 @@
             "default": 0,
             "title": "Total Player Artwork Views 14D",
             "type": "integer"
+          },
+          "totals": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SitewideTotals"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "unique_visitors_14d": {
             "title": "Unique Visitors 14D",
@@ -8927,6 +9540,11 @@
             "default": {},
             "title": "Views By Player",
             "type": "object"
+          },
+          "window_days": {
+            "default": 14,
+            "title": "Window Days",
+            "type": "integer"
           }
         },
         "required": [
@@ -8956,6 +9574,145 @@
           "computed_at"
         ],
         "title": "SitewideStatsResponse",
+        "type": "object"
+      },
+      "SitewideTotals": {
+        "description": "Headline numbers of one period of GET /admin/sitewide-stats.",
+        "properties": {
+          "active_members": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Members"
+          },
+          "active_players": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Players"
+          },
+          "comment_likes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment Likes"
+          },
+          "comments": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comments"
+          },
+          "new_posts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Posts"
+          },
+          "new_signups": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Signups"
+          },
+          "page_views": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Views"
+          },
+          "page_views_authenticated": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Views Authenticated"
+          },
+          "player_impressions": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Player Impressions"
+          },
+          "post_reactions": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post Reactions"
+          },
+          "unique_visitors": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unique Visitors"
+          },
+          "unique_visitors_authenticated": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unique Visitors Authenticated"
+          }
+        },
+        "title": "SitewideTotals",
         "type": "object"
       },
       "SocialNotification": {
@@ -14045,7 +14802,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_PostAdmin_"
+                  "$ref": "#/components/schemas/Page_PostPending_"
                 }
               }
             },
@@ -14143,6 +14900,36 @@
               "default": false,
               "description": "Show reserved accounts' activity instead, which is hidden from the community and from this feed otherwise; adds their follows",
               "title": "Reserved",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Only what the member with this public_sqid did (an unknown one gives an empty page). Ignored with reserved=true",
+            "in": "query",
+            "name": "actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only what the member with this public_sqid did (an unknown one gives an empty page). Ignored with reserved=true",
+              "title": "Actor"
+            }
+          },
+          {
+            "description": "Only items whose `flags` list is not empty (posts, comments and profiles). Ignored with reserved=true",
+            "in": "query",
+            "name": "flagged",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only items whose `flags` list is not empty (posts, comments and profiles). Ignored with reserved=true",
+              "title": "Flagged",
               "type": "boolean"
             }
           }
@@ -14316,7 +15103,7 @@
     },
     "/v1/admin/sitewide-stats": {
       "get": {
-        "description": "Get comprehensive sitewide statistics (moderator only).\n\nReturns event-level granularity for the past 7 days, then daily aggregates\nuntil the past 14 days. Includes hourly breakdown for the last 24 hours.\n\nStatistics are cached in Redis for 5 minutes.",
+        "description": "Get comprehensive sitewide statistics (moderator only).\n\nCovers the last `days` days (default 14): raw events for the days not\nrolled up yet, daily aggregates before that. The hourly series are always\nthe last 24 hours. `totals` is the window under neutral names (the `_14d`\nkeys hold the same period under their old ones), `previous` the equally\nlong period before it, `community` what members did (docs/mod-dashboard/).\n\nStatistics are cached in Redis for 5 minutes.",
         "operationId": "get_sitewide_stats_v1_admin_sitewide_stats_get",
         "parameters": [
           {
@@ -14329,6 +15116,18 @@
               "description": "Force cache refresh",
               "title": "Refresh",
               "type": "boolean"
+            }
+          },
+          {
+            "description": "The window, in days ending today (UTC): 7, 14, 30 or 90",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 14,
+              "description": "The window, in days ending today (UTC): 7, 14, 30 or 90",
+              "title": "Days",
+              "type": "integer"
             }
           }
         ],

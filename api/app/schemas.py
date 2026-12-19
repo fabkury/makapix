@@ -137,6 +137,9 @@ class ModerationConfig(BaseModel):
     # The moderation-queue contract (docs/mod-queue/) is in force: decline,
     # moderation-summary, post_pending / post_declined notifications.
     mod_queue: bool = True
+    # What the app's moderator dashboard may use (docs/mod-dashboard/): it
+    # offers a control only when its word is here.
+    dashboard: list[str] = Field(default_factory=list)
 
 
 class Config(BaseModel):
@@ -589,6 +592,27 @@ class PostAdmin(Post):
     """Post + internal provenance, for moderator/admin endpoints."""
 
     provenance: PostProvenance | None = None
+
+
+class AuthorContext(BaseModel):
+    """Who the author of a queued artwork is, for the moderator deciding on
+    it (docs/mod-dashboard/). Counts are of the author's artworks now."""
+
+    posts_public: int  # approved and visible
+    posts_pending: int  # in the approval queue, this one included
+    posts_declined: int
+    posts_hidden_by_mod: int
+    # Open reports against the member, their artworks or their comments.
+    open_reports: int
+    banned_until: datetime | None = None  # only while a ban is in force
+    # Approved before and back in the queue (replaced artwork, or revoked).
+    requeued: bool
+
+
+class PostPending(PostAdmin):
+    """An item of the approval queue."""
+
+    author_context: AuthorContext | None = None
 
 
 class ModHashtagsUpdate(BaseModel):
@@ -1072,6 +1096,7 @@ class PulseItem(BaseModel):
     actor_handle: str | None = None  # null for anonymous actors
     actor_public_sqid: str | None = None
     actor_avatar_url: str | None = None
+    actor_created_at: datetime | None = None  # account age; null for a guest
     anonymous_id: str | None = None  # truncated IP; null for authenticated
 
     # Post context (all types except player)
@@ -2260,6 +2285,39 @@ class HourlyCount(BaseModel):
     count: int
 
 
+class SitewideTotals(BaseModel):
+    """Headline numbers of one period of GET /admin/sitewide-stats."""
+
+    page_views: int | None = None
+    # Each day's unique visitors, summed: three days' visits count thrice.
+    unique_visitors: int | None = None
+    page_views_authenticated: int | None = None
+    unique_visitors_authenticated: int | None = None
+    new_signups: int | None = None
+    new_posts: int | None = None
+    post_reactions: int | None = None
+    comment_likes: int | None = None
+    comments: int | None = None
+    # Distinct over the period, not a sum of the days (as active_players).
+    active_members: int | None = None
+    player_impressions: int | None = None
+    active_players: int | None = None
+
+
+class SitewideCommunity(BaseModel):
+    """What members did in the window, from the rows that exist now. An
+    active member posted, commented, reacted, liked a comment or followed."""
+
+    post_reactions: int
+    comment_likes: int
+    comments: int
+    active_members: int
+    daily_post_reactions: list[DailyCount]
+    daily_comment_likes: list[DailyCount]
+    daily_comments: list[DailyCount]
+    daily_active_members: list[DailyCount]
+
+
 class SitewideStatsResponse(BaseModel):
     """Comprehensive sitewide statistics (moderator only).
 
@@ -2322,6 +2380,17 @@ class SitewideStatsResponse(BaseModel):
     views_by_player: dict[str, int] = {}  # "owner_handle / player_name" -> view count
 
     computed_at: datetime
+
+    # The window asked for with ?days= (docs/mod-dashboard/). The `_14d`
+    # keys above hold the window's totals under their old names.
+    window_days: int = 14
+    # Fewer than window_days when the daily records do not reach that far.
+    available_days: int = 14
+    totals: SitewideTotals | None = None
+    # The window_days days before the window; a value is null when the
+    # records do not cover that whole period.
+    previous: SitewideTotals | None = None
+    community: SitewideCommunity | None = None
 
 
 # ============================================================================
