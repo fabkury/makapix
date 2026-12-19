@@ -30,7 +30,7 @@ from ..pagination import (
     encode_cursor,
 )
 from ..services.pulse import pulse_preview
-from ..services import mod_alerts
+from ..services import mod_alerts, mod_dashboard
 from ..services.social_notifications import SocialNotificationService
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
@@ -471,7 +471,9 @@ def recent_profiles(
     )
 
 
-def _admin_post_items(db: Session, posts: list[models.Post]) -> list[schemas.PostAdmin]:
+def _admin_post_items(
+    db: Session, posts: list[models.Post], schema: type = schemas.PostAdmin
+) -> list:
     """Serialize posts for mod surfaces with the internal provenance object
     (docs/artwork-provenance/PLAN.md §5.6). Lineage links batch-loaded."""
     parents_by_child: dict[int, list[schemas.LineageParentRef]] = {}
@@ -493,7 +495,7 @@ def _admin_post_items(db: Session, posts: list[models.Post]) -> list[schemas.Pos
 
     items = []
     for p in posts:
-        item = schemas.PostAdmin.model_validate(p)
+        item = schema.model_validate(p)
         item.provenance = schemas.PostProvenance(
             upload_channel=p.upload_channel,
             creation_method=p.creation_method,
@@ -504,13 +506,13 @@ def _admin_post_items(db: Session, posts: list[models.Post]) -> list[schemas.Pos
     return items
 
 
-@router.get("/pending-approval", response_model=schemas.Page[schemas.PostAdmin])
+@router.get("/pending-approval", response_model=schemas.Page[schemas.PostPending])
 def pending_approval(
     cursor: str | None = None,
     limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
     _moderator: models.User = Depends(require_moderator),
-) -> schemas.Page[schemas.PostAdmin]:
+) -> schemas.Page[schemas.PostPending]:
     """
     List posts pending public visibility approval (moderator only).
 
@@ -541,10 +543,11 @@ def pending_approval(
 
     page_data = create_page_response(posts, limit, cursor, "artwork_modified_at")
 
-    return schemas.Page(
-        items=_admin_post_items(db, page_data["items"]),
-        next_cursor=page_data["next_cursor"],
-    )
+    contexts = mod_dashboard.author_contexts(db, page_data["items"])
+    items = _admin_post_items(db, page_data["items"], schemas.PostPending)
+    for item in items:
+        item.author_context = contexts.get(item.id)
+    return schemas.Page(items=items, next_cursor=page_data["next_cursor"])
 
 
 @router.get("/moderation-summary", response_model=schemas.ModerationSummary)
@@ -658,6 +661,7 @@ def _pulse_actor(user: models.User | None, ip: str | None) -> dict:
             "actor_handle": user.handle,
             "actor_public_sqid": user.public_sqid,
             "actor_avatar_url": user.avatar_url,
+            "actor_created_at": user.created_at,
         }
     return {"anonymous_id": truncate_ip(ip) if ip else None}
 
@@ -708,6 +712,20 @@ def pulse(
             "the community and from this feed otherwise; adds their follows"
         ),
     ),
+    actor: str | None = Query(
+        None,
+        description=(
+            "Only what the member with this public_sqid did (an unknown one "
+            "gives an empty page). Ignored with reserved=true"
+        ),
+    ),
+    flagged: bool = Query(
+        False,
+        description=(
+            "Only items whose `flags` list is not empty (posts, comments "
+            "and profiles). Ignored with reserved=true"
+        ),
+    ),
     db: Session = Depends(get_db),
     _moderator: models.User = Depends(require_moderator),
 ) -> schemas.Page[schemas.PulseItem]:
@@ -728,7 +746,16 @@ def pulse(
         # The only reader of reserved accounts' rows besides themselves.
         with see_reserved(db):
             return _pulse_page(db, cursor, limit, False, types, reserved=True)
-    return _pulse_page(db, cursor, limit, include_anonymous, types, reserved=False)
+    return _pulse_page(
+        db,
+        cursor,
+        limit,
+        include_anonymous,
+        types,
+        reserved=False,
+        actor=actor,
+        flagged=flagged,
+    )
 
 
 def _pulse_page(
@@ -739,10 +766,26 @@ def _pulse_page(
     types: str | None,
     *,
     reserved: bool,
+    actor: str | None = None,
+    flagged: bool = False,
 ) -> schemas.Page[schemas.PulseItem]:
+    # The app's filters (docs/mod-dashboard/); an empty `actor=` is no filter.
+    actor_id: int | None = None
+    if actor:
+        actor_id = (
+            db.query(models.User.id).filter(models.User.public_sqid == actor).scalar()
+        )
+        if actor_id is None:
+            return schemas.Page(items=[], next_cursor=None)
+
     def by_reserved(query, member_col):
-        """In reserved mode, keep only rows that belong to a reserved account."""
-        return query.filter(member_col.in_(reserved_ids())) if reserved else query
+        """Keep only rows of the members this feed is about: reserved
+        accounts in reserved mode, the `actor` when one was asked for."""
+        if reserved:
+            query = query.filter(member_col.in_(reserved_ids()))
+        if actor_id is not None:
+            query = query.filter(member_col == actor_id)
+        return query
 
     if types:
         requested = [t.strip() for t in types.split(",") if t.strip()]
@@ -782,9 +825,23 @@ def _pulse_page(
 
     merged: list[schemas.PulseItem] = []
 
+    if flagged:
+        # Only these three kinds of item can carry flags. Each filter below
+        # mirrors how that kind's `flags` list is built.
+        active &= {"post", "comment", "profile"}
+
     if "post" in active:
         query = db.query(models.Post).options(joinedload(models.Post.owner))
         query = by_reserved(query, models.Post.owner_id)
+        if flagged:
+            query = query.filter(
+                sa.or_(
+                    models.Post.hidden_by_mod,
+                    models.Post.hidden_by_user,
+                    models.Post.deleted_by_user,
+                    models.Post.non_conformant,
+                )
+            )
         for p in page_of(query, models.Post.created_at):
             merged.append(
                 schemas.PulseItem(
@@ -805,6 +862,14 @@ def _pulse_page(
         if not include_anonymous:
             query = query.filter(models.Comment.author_id.isnot(None))
         query = by_reserved(query, models.Comment.author_id)
+        if flagged:
+            query = query.filter(
+                sa.or_(
+                    models.Comment.hidden_by_mod,
+                    models.Comment.deleted_by_owner,
+                    models.Comment.deleted_by_mod,
+                )
+            )
         for c in page_of(query, models.Comment.created_at):
             flags = []
             if c.hidden_by_mod:
@@ -894,6 +959,14 @@ def _pulse_page(
     if "profile" in active:
         now = datetime.now(timezone.utc)
         query = by_reserved(db.query(models.User), models.User.id)
+        if flagged:
+            query = query.filter(
+                sa.or_(
+                    models.User.hidden_by_mod,
+                    models.User.deactivated,
+                    models.User.banned_until > now,
+                )
+            )
         for u in page_of(query, models.User.created_at):
             flags = []
             if u.hidden_by_mod:
@@ -1067,24 +1140,40 @@ def list_anonymous_users(
 @router.get("/sitewide-stats", response_model=schemas.SitewideStatsResponse)
 def get_sitewide_stats(
     refresh: bool = Query(False, description="Force cache refresh"),
+    days: int = Query(
+        14, description="The window, in days ending today (UTC): 7, 14, 30 or 90"
+    ),
     db: Session = Depends(get_db),
     _moderator: models.User = Depends(require_moderator),
 ) -> schemas.SitewideStatsResponse:
     """
     Get comprehensive sitewide statistics (moderator only).
 
-    Returns event-level granularity for the past 7 days, then daily aggregates
-    until the past 14 days. Includes hourly breakdown for the last 24 hours.
+    Covers the last `days` days (default 14): raw events for the days not
+    rolled up yet, daily aggregates before that. The hourly series are always
+    the last 24 hours. `totals` is the window under neutral names (the `_14d`
+    keys hold the same period under their old ones), `previous` the equally
+    long period before it, `community` what members did (docs/mod-dashboard/).
 
     Statistics are cached in Redis for 5 minutes.
     """
-    from ..services.site_stats import get_sitewide_stats, SiteStatsService
+    from ..services.site_stats import (
+        STATS_WINDOWS,
+        SiteStatsService,
+        get_sitewide_stats,
+    )
+
+    if days not in STATS_WINDOWS:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="days must be 7, 14, 30 or 90",
+        )
 
     if refresh:
         service = SiteStatsService(db)
         service.invalidate_cache()
 
-    stats = get_sitewide_stats(db)
+    stats = get_sitewide_stats(db, days)
 
     if stats is None:
         raise HTTPException(
@@ -1157,6 +1246,11 @@ def get_sitewide_stats(
         ],
         views_by_player=stats.views_by_player,
         computed_at=datetime.fromisoformat(stats.computed_at),
+        window_days=stats.window_days,
+        available_days=stats.available_days,
+        totals=stats.totals,
+        previous=stats.previous,
+        community=stats.community,
     )
 
 

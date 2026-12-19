@@ -9,6 +9,7 @@ import time
 from fastapi import APIRouter, Request, Response
 
 from .. import schemas, vault
+from ..services.mod_dashboard import DASHBOARD_FEATURES
 
 router = APIRouter(prefix="", tags=["System"])
 
@@ -69,6 +70,7 @@ def _build_moderation_config() -> schemas.ModerationConfig:
         moderation_policy_url=f"{base_url}/about?tab=moderation",
         terms_url=f"{base_url}/terms",
         max_blocks_per_user=1000,
+        dashboard=list(DASHBOARD_FEATURES),
     )
 
 

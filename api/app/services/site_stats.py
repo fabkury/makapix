@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta, timezone
 from typing import TYPE_CHECKING
 
@@ -25,6 +25,10 @@ logger = logging.getLogger(__name__)
 
 # Cache TTL in seconds (5 minutes)
 STATS_CACHE_TTL = 300
+
+# The windows GET /admin/sitewide-stats?days= accepts (docs/mod-dashboard/).
+STATS_WINDOWS = (7, 14, 30, 90)
+DEFAULT_STATS_WINDOW = 14
 
 # Upper bound on the players returned in ``views_by_player``.
 MAX_PLAYERS_LISTED = 500
@@ -177,6 +181,15 @@ class SitewideStats:
 
     computed_at: str  # ISO format datetime
 
+    # The window (docs/mod-dashboard/). The `_14d` fields above hold the
+    # window's totals under their old names; `totals` is the same period
+    # under neutral names, `previous` the equally long period before it.
+    window_days: int = DEFAULT_STATS_WINDOW
+    available_days: int = DEFAULT_STATS_WINDOW
+    totals: dict = field(default_factory=dict)
+    previous: dict = field(default_factory=dict)
+    community: dict = field(default_factory=dict)
+
     def to_dict(self) -> dict:
         """Convert to dictionary for JSON serialization."""
         return {
@@ -238,6 +251,11 @@ class SitewideStats:
             ],
             "views_by_player": self.views_by_player,
             "computed_at": self.computed_at,
+            "window_days": self.window_days,
+            "available_days": self.available_days,
+            "totals": self.totals,
+            "previous": self.previous,
+            "community": self.community,
         }
 
 
@@ -251,7 +269,13 @@ class SiteStatsService:
     def __init__(self, db: Session):
         self.db = db
 
-    def get_sitewide_stats(self) -> SitewideStats | None:
+    @staticmethod
+    def _cache_key(days: int) -> str:
+        return f"sitewide_stats:{days}d"
+
+    def get_sitewide_stats(
+        self, days: int = DEFAULT_STATS_WINDOW
+    ) -> SitewideStats | None:
         """
         Get sitewide statistics.
 
@@ -264,7 +288,7 @@ class SiteStatsService:
         from .. import models
 
         # Check Redis cache
-        cache_key = "sitewide_stats"
+        cache_key = self._cache_key(days)
         cached_data = cache_get(cache_key)
         if cached_data:
             logger.debug("Sitewide stats cache hit")
@@ -272,7 +296,7 @@ class SiteStatsService:
 
         # Compute fresh stats
         logger.debug("Sitewide stats cache miss, computing...")
-        stats = self._compute_stats()
+        stats = self._compute_stats(days)
 
         # Cache the result
         cache_set(cache_key, stats.to_dict(), ttl=STATS_CACHE_TTL)
@@ -283,10 +307,10 @@ class SiteStatsService:
         """Invalidate the sitewide stats cache."""
         from ..cache import cache_delete
 
-        cache_key = "sitewide_stats"
-        cache_delete(cache_key)
+        for days in STATS_WINDOWS:
+            cache_delete(self._cache_key(days))
 
-    def _compute_stats(self) -> SitewideStats:
+    def _compute_stats(self, days: int = DEFAULT_STATS_WINDOW) -> SitewideStats:
         """
         Compute sitewide statistics from the database.
 
@@ -299,7 +323,8 @@ class SiteStatsService:
         now = datetime.now(timezone.utc)
         twenty_four_hours_ago = now - timedelta(hours=24)
 
-        fourteen_days_ago_date = (now - timedelta(days=14)).date()
+        # Named for the only window there used to be; it is `days` back now.
+        fourteen_days_ago_date = (now - timedelta(days=days)).date()
 
         # Find where daily aggregates end so we can query raw events from that
         # point. The boundary is the site-events watermark maintained by
@@ -429,7 +454,7 @@ class SiteStatsService:
         daily_signups: list[DailyCount] = []
         daily_posts: list[DailyCount] = []
 
-        for i in range(14):
+        for i in range(days):
             day = (now - timedelta(days=i)).date()
             day_str = day.isoformat()
             daily_views.append(DailyCount(date=day_str, count=0))
@@ -470,7 +495,7 @@ class SiteStatsService:
         # Initialize all 14 days with zeros
         daily_views_authenticated: list[DailyCount] = []
 
-        for i in range(14):
+        for i in range(days):
             day = (now - timedelta(days=i)).date()
             day_str = day.isoformat()
             daily_views_authenticated.append(DailyCount(date=day_str, count=0))
@@ -513,7 +538,7 @@ class SiteStatsService:
         daily_stats_by_date = {ds.date.isoformat(): ds for ds in daily_stats}
 
         daily_unique_visitors: list[DailyCount] = []
-        for i in range(14):
+        for i in range(days):
             day = (now - timedelta(days=i)).date()
             day_str = day.isoformat()
             if day_str in daily_uv_sets:
@@ -537,7 +562,7 @@ class SiteStatsService:
                 )
 
         daily_unique_visitors_authenticated: list[DailyCount] = []
-        for i in range(14):
+        for i in range(days):
             day = (now - timedelta(days=i)).date()
             day_str = day.isoformat()
             if day_str in daily_uv_auth_sets:
@@ -872,8 +897,8 @@ class SiteStatsService:
             player_views_by_day[day_str] = ds.total_player_views or 0
 
         # Fill in all 14 days
-        for i in range(14):
-            day = (now - timedelta(days=13 - i)).date()
+        for i in range(days):
+            day = (now - timedelta(days=days - 1 - i)).date()
             day_str = day.isoformat()
             daily_player_views.append(
                 DailyCount(date=day_str, count=player_views_by_day.get(day_str, 0))
@@ -891,6 +916,7 @@ class SiteStatsService:
 
         # Fetch player names for display
         views_by_player: dict[str, int] = {}
+        player_names: dict[str, str] = {}
         if views_by_player_id:
             from uuid import UUID
 
@@ -923,12 +949,111 @@ class SiteStatsService:
         # player renamed inside the window is counted under both labels.
         active_players_14d = len(views_by_player)
 
+        # The same count over exactly the days of the daily series, for
+        # `totals` (the fields above reach one day further back).
+        first_day = (now - timedelta(days=days - 1)).date()
+        window_players: set[str] = set()
+        for v in player_view_events:
+            if (
+                v.player_id
+                and v.created_at.astimezone(timezone.utc).date() >= first_day
+            ):
+                pid = str(v.player_id)
+                window_players.add(player_names.get(pid, pid[:8]))
+        for ds in player_daily_stats:
+            if ds.date >= first_day:
+                window_players.update((ds.views_by_player or {}).keys())
+
         # Sort by impression count. Every active player is returned (the
         # dashboard shows the top 10 and expands to the rest), so a low-volume
         # player is still findable; the cap only bounds the payload.
         views_by_player = dict(
             sorted(views_by_player.items(), key=lambda x: -x[1])[:MAX_PLAYERS_LISTED]
         )
+
+        # ===== THE WINDOW, THE PERIOD BEFORE, COMMUNITY (docs/mod-dashboard/) =====
+
+        def total(series: list[DailyCount]) -> int:
+            return sum(d.count for d in series)
+
+        today = now.date()
+        previous_first_day = first_day - timedelta(days=days)
+        activity = community_activity(self.db, previous_first_day, today)
+
+        def community_block(start, end) -> tuple[dict, dict]:
+            """(totals, daily series) of the community counts for start..end."""
+            day_count = (end - start).days + 1
+            dates = [start + timedelta(days=i) for i in range(day_count)]
+            totals_: dict = {}
+            series: dict = {}
+            for name in ("post_reactions", "comment_likes", "comments"):
+                per_day = activity[name]
+                series[f"daily_{name}"] = [
+                    {"date": d.isoformat(), "count": per_day.get(d, 0)} for d in dates
+                ]
+                totals_[name] = sum(per_day.get(d, 0) for d in dates)
+            members = activity["active_members"]
+            series["daily_active_members"] = [
+                {"date": d.isoformat(), "count": len(members.get(d, ()))} for d in dates
+            ]
+            totals_["active_members"] = len(
+                set().union(*(members.get(d, ()) for d in dates))
+            )
+            return totals_, series
+
+        community_totals, community_series = community_block(first_day, today)
+        totals = {
+            "page_views": total(daily_views),
+            # Summed daily uniques, like `previous`, so the two compare.
+            "unique_visitors": total(daily_unique_visitors),
+            "page_views_authenticated": total(daily_views_authenticated),
+            "unique_visitors_authenticated": total(daily_unique_visitors_authenticated),
+            "new_signups": total(daily_signups),
+            "new_posts": total(daily_posts),
+            **community_totals,
+            "player_impressions": total(daily_player_views),
+            "active_players": len(window_players),
+        }
+
+        # The period before is old enough to be all daily rows.
+        earliest_daily = self.db.query(func.min(models.SiteStatsDaily.date)).scalar()
+        previous_last_day = first_day - timedelta(days=1)
+        previous_community, _ = community_block(previous_first_day, previous_last_day)
+        previous: dict = dict.fromkeys(totals)
+        previous.update(previous_community)
+        if earliest_daily is not None and earliest_daily <= previous_first_day:
+            rows = (
+                self.db.query(models.SiteStatsDaily)
+                .filter(
+                    models.SiteStatsDaily.date >= previous_first_day,
+                    models.SiteStatsDaily.date <= previous_last_day,
+                )
+                .all()
+            )
+            previous_players: set[str] = set()
+            for row in rows:
+                previous_players.update((row.views_by_player or {}).keys())
+            previous.update(
+                page_views=sum(r.total_page_views or 0 for r in rows),
+                unique_visitors=sum(r.unique_visitors or 0 for r in rows),
+                page_views_authenticated=sum(
+                    r.authenticated_page_views or 0 for r in rows
+                ),
+                unique_visitors_authenticated=sum(
+                    r.authenticated_unique_visitors or 0 for r in rows
+                ),
+                new_signups=sum(r.new_signups or 0 for r in rows),
+                new_posts=sum(r.new_posts or 0 for r in rows),
+                player_impressions=sum(r.total_player_views or 0 for r in rows),
+                active_players=len(previous_players),
+            )
+
+        # How much of the window our records reach.
+        earliest_known = earliest_daily or min(
+            (e.created_at.astimezone(timezone.utc).date() for e in recent_events),
+            default=today,
+        )
+        available_days = max(1, min(days, (today - earliest_known).days + 1))
 
         # ===== BUILD RESULT =====
 
@@ -965,6 +1090,11 @@ class SiteStatsService:
             daily_player_views=daily_player_views,
             views_by_player=views_by_player,
             computed_at=now.isoformat(),
+            window_days=days,
+            available_days=available_days,
+            totals=totals,
+            previous=previous,
+            community={**community_totals, **community_series},
         )
 
     def _dict_to_stats(self, data: dict) -> SitewideStats:
@@ -1026,18 +1156,64 @@ class SiteStatsService:
             ],
             views_by_player=data.get("views_by_player", {}),
             computed_at=data["computed_at"],
+            window_days=data["window_days"],
+            available_days=data["available_days"],
+            totals=data["totals"],
+            previous=data["previous"],
+            community=data["community"],
         )
 
 
-def get_sitewide_stats(db: Session) -> SitewideStats:
-    """
-    Convenience function to get sitewide statistics.
-
-    Args:
-        db: Database session
-
-    Returns:
-        SitewideStats object
-    """
+def get_sitewide_stats(db: Session, days: int = DEFAULT_STATS_WINDOW) -> SitewideStats:
+    """Sitewide statistics for the last `days` days (one of STATS_WINDOWS)."""
     service = SiteStatsService(db)
-    return service.get_sitewide_stats()
+    return service.get_sitewide_stats(days)
+
+
+def community_activity(db: Session, start, end) -> dict:
+    """What members did on each UTC day of start..end (dates, inclusive),
+    counted from the rows that exist now (docs/mod-dashboard/).
+
+    Returns per-day counts for `post_reactions`, `comment_likes` and
+    `comments` ({date: n}; guests included where the table has them) and,
+    under `active_members`, the set of members who posted, commented,
+    reacted, liked a comment or followed that day ({date: {user_id}}).
+
+    ORM queries on purpose: the reserved-accounts filter covers them.
+    """
+    from .. import models
+
+    since = datetime.combine(start, time.min, tzinfo=timezone.utc)
+    until = datetime.combine(end + timedelta(days=1), time.min, tzinfo=timezone.utc)
+
+    def utc_day(col):
+        return func.date(func.timezone("UTC", col))
+
+    # (count name or None, timestamp column, member column)
+    sources = (
+        ("post_reactions", models.Reaction.created_at, models.Reaction.user_id),
+        ("comment_likes", models.CommentLike.created_at, models.CommentLike.user_id),
+        ("comments", models.Comment.created_at, models.Comment.author_id),
+        (None, models.Post.created_at, models.Post.owner_id),
+        (None, models.Follow.created_at, models.Follow.follower_id),
+    )
+    out: dict = {
+        "post_reactions": {},
+        "comment_likes": {},
+        "comments": {},
+        "active_members": defaultdict(set),
+    }
+    for name, ts_col, member_col in sources:
+        day = utc_day(ts_col)
+        rows = (
+            db.query(day, member_col, func.count())
+            .filter(ts_col >= since, ts_col < until)
+            .group_by(day, member_col)
+            .all()
+        )
+        for d, member_id, n in rows:
+            if name is not None:
+                out[name][d] = out[name].get(d, 0) + n
+            if member_id is not None:
+                out["active_members"][d].add(member_id)
+    return out
