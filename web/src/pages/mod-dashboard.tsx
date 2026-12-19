@@ -33,6 +33,19 @@ interface PostOwner {
   handle: string;
   public_sqid?: string;
   avatar_url?: string | null;
+  created_at?: string;
+}
+
+// Who the author of a queued artwork is (docs/mod-dashboard/); only on
+// items of the approval queue.
+interface AuthorContext {
+  posts_public: number;
+  posts_pending: number;
+  posts_declined: number;
+  posts_hidden_by_mod: number;
+  open_reports: number;
+  banned_until: string | null;
+  requeued: boolean;
 }
 
 // Internal provenance object on mod/admin post items
@@ -67,7 +80,20 @@ interface Post {
   public_visibility?: boolean;
   remixable?: boolean;
   provenance?: PostProvenance | null;
+  author_context?: AuthorContext | null;
 }
+
+// An account this young is worth a closer look.
+const NEW_ACCOUNT_DAYS = 7;
+const isNewAccount = (createdAt?: string | null, at?: string): boolean => {
+  if (!createdAt) return false;
+  const reference = at ? new Date(at).getTime() : Date.now();
+  const age = reference - new Date(createdAt).getTime();
+  return age < NEW_ACCOUNT_DAYS * 24 * 60 * 60 * 1000;
+};
+
+const plural = (n: number, word: string): string =>
+  `${n} ${word}${n === 1 ? "" : "s"}`;
 
 // Compact provenance label, e.g. "✏️ Editor (hand-drawn) · app"
 function formatProvenance(p: PostProvenance): string {
@@ -171,6 +197,7 @@ interface PulseItem {
   actor_handle: string | null;
   actor_public_sqid: string | null;
   actor_avatar_url: string | null;
+  actor_created_at?: string | null;
   anonymous_id: string | null;
   post_id: number | null;
   post_public_sqid: string | null;
@@ -285,6 +312,12 @@ export default function ModDashboardPage() {
   const [pulseCursor, setPulseCursor] = useState<string | null>(null);
   const [pulseLoading, setPulseLoading] = useState(false);
   const [includeAnonPulse, setIncludeAnonPulse] = useState(true);
+  const [flaggedPulse, setFlaggedPulse] = useState(false);
+  // "Everything this member did": set by the filter button on a row.
+  const [pulseActor, setPulseActor] = useState<{
+    sqid: string;
+    handle: string;
+  } | null>(null);
   const [pulseTypes, setPulseTypes] = useState<Record<PulseType, boolean>>({
     post: true,
     comment: true,
@@ -536,10 +569,17 @@ export default function ModDashboardPage() {
 
   const loadPulse = async (
     reset = false,
-    opts: { includeAnon?: boolean; types?: Record<PulseType, boolean> } = {},
+    opts: {
+      includeAnon?: boolean;
+      types?: Record<PulseType, boolean>;
+      flagged?: boolean;
+      actor?: { sqid: string; handle: string } | null;
+    } = {},
   ) => {
     if (pulseLoading) return;
     const includeAnon = opts.includeAnon ?? includeAnonPulse;
+    const flagged = opts.flagged ?? flaggedPulse;
+    const actor = opts.actor === undefined ? pulseActor : opts.actor;
     const types = opts.types ?? pulseTypes;
     const enabled = PULSE_TYPES.filter((t) => types[t]);
     if (enabled.length === 0) {
@@ -554,7 +594,8 @@ export default function ModDashboardPage() {
         enabled.length === PULSE_TYPES.length
           ? ""
           : `&types=${enabled.join(",")}`;
-      const url = `${API_BASE_URL}/api/admin/pulse?limit=50&include_anonymous=${includeAnon}${typesParam}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
+      const filterParams = `${flagged ? "&flagged=true" : ""}${actor ? `&actor=${encodeURIComponent(actor.sqid)}` : ""}`;
+      const url = `${API_BASE_URL}/api/admin/pulse?limit=50&include_anonymous=${includeAnon}${typesParam}${filterParams}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
       const response = await authenticatedFetch(url);
       if (response.ok) {
         const data: PageResponse<PulseItem> = await response.json();
@@ -926,6 +967,66 @@ export default function ModDashboardPage() {
                         <p className="item-date">
                           {new Date(post.created_at).toLocaleString()}
                         </p>
+                        {post.owner && (
+                          <p className="author-context">
+                            <span>
+                              by{" "}
+                              <a
+                                href={`/u/${post.owner.public_sqid}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                {post.owner.handle}
+                              </a>
+                              {post.owner.created_at &&
+                                `, joined ${new Date(post.owner.created_at).toLocaleDateString()}`}
+                            </span>
+                            {isNewAccount(post.owner.created_at) && (
+                              <span className="badge badge-new">
+                                new account
+                              </span>
+                            )}
+                            {post.author_context && (
+                              <>
+                                <span>
+                                  {post.author_context.posts_public} public
+                                  {" · "}
+                                  {post.author_context.posts_pending} pending
+                                  {" · "}
+                                  {post.author_context.posts_declined} declined
+                                </span>
+                                {post.author_context.requeued && (
+                                  <span
+                                    className="badge"
+                                    title="This artwork was approved before and is back in the queue: the author replaced it, or a moderator revoked the approval."
+                                  >
+                                    back in queue
+                                  </span>
+                                )}
+                                {post.author_context.posts_hidden_by_mod >
+                                  0 && (
+                                  <span className="badge badge-flag">
+                                    {post.author_context.posts_hidden_by_mod}{" "}
+                                    hidden by mod
+                                  </span>
+                                )}
+                                {post.author_context.open_reports > 0 && (
+                                  <span className="badge badge-flag">
+                                    {plural(
+                                      post.author_context.open_reports,
+                                      "open report",
+                                    )}
+                                  </span>
+                                )}
+                                {post.author_context.banned_until && (
+                                  <span className="badge badge-flag">
+                                    banned
+                                  </span>
+                                )}
+                              </>
+                            )}
+                          </p>
+                        )}
                       </div>
                       <div className="item-actions">
                         <button
@@ -1361,6 +1462,45 @@ export default function ModDashboardPage() {
                     />
                     <span>Include anonymous activity</span>
                   </label>
+                  <label className="anon-toggle">
+                    <input
+                      type="checkbox"
+                      checked={flaggedPulse}
+                      onChange={(e) => {
+                        const next = e.target.checked;
+                        setFlaggedPulse(next);
+                        setPulseItems([]);
+                        setPulseCursor(null);
+                        loadPulse(true, { flagged: next });
+                      }}
+                    />
+                    <span>
+                      Flagged only (hidden, deleted, banned or deactivated)
+                    </span>
+                  </label>
+                  {pulseActor && (
+                    <p className="actor-filter">
+                      Only what{" "}
+                      <Link
+                        href={`/u/${pulseActor.sqid}`}
+                        className="author-link"
+                      >
+                        {pulseActor.handle}
+                      </Link>{" "}
+                      did
+                      <button
+                        className="actor-filter-clear"
+                        onClick={() => {
+                          setPulseActor(null);
+                          setPulseItems([]);
+                          setPulseCursor(null);
+                          loadPulse(true, { actor: null });
+                        }}
+                      >
+                        Show everyone
+                      </button>
+                    </p>
+                  )}
                 </>
               )}
               {feedItems.length === 0 && !feedLoading ? (
@@ -1440,6 +1580,38 @@ export default function ModDashboardPage() {
                               >
                                 {item.target_handle}
                               </Link>
+                            )}
+                          {isNewAccount(
+                            item.actor_created_at,
+                            item.created_at,
+                          ) && (
+                            <span
+                              className="badge badge-new"
+                              title={`The account was less than ${NEW_ACCOUNT_DAYS} days old when this happened`}
+                            >
+                              new account
+                            </span>
+                          )}
+                          {!reserved &&
+                            !pulseActor &&
+                            item.actor_handle &&
+                            item.actor_public_sqid && (
+                              <button
+                                className="actor-filter-set"
+                                title={`Show only what ${item.actor_handle} did`}
+                                onClick={() => {
+                                  const next = {
+                                    sqid: item.actor_public_sqid as string,
+                                    handle: item.actor_handle as string,
+                                  };
+                                  setPulseActor(next);
+                                  setPulseItems([]);
+                                  setPulseCursor(null);
+                                  loadPulse(true, { actor: next });
+                                }}
+                              >
+                                only this member
+                              </button>
                             )}
                           {item.flags.map((flag) => (
                             <span key={flag} className="badge badge-flag">
@@ -1891,9 +2063,67 @@ export default function ModDashboardPage() {
           white-space: nowrap;
         }
 
-        .badge-flag {
+        .badge.badge-flag {
           background: rgba(239, 68, 68, 0.15);
           color: #ef4444;
+        }
+
+        .badge.badge-new {
+          background: rgba(255, 184, 78, 0.15);
+          color: var(--warning, #ffb84e);
+        }
+
+        .author-context {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 4px 12px;
+          margin: 6px 0 0 0;
+          color: var(--text-secondary);
+          font-size: 0.8rem;
+        }
+
+        .author-context a {
+          color: var(--accent-cyan);
+        }
+
+        .author-context .badge {
+          margin-left: 0;
+        }
+
+        .actor-filter {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 6px;
+          margin: 0 0 12px 0;
+          color: var(--text-secondary);
+          font-size: 0.85rem;
+        }
+
+        .actor-filter-clear,
+        .actor-filter-set {
+          padding: 2px 8px;
+          border-radius: 4px;
+          background: var(--bg-tertiary);
+          color: var(--text-muted);
+          font-size: 0.75rem;
+          cursor: pointer;
+        }
+
+        .actor-filter-clear {
+          margin-left: 6px;
+        }
+
+        .actor-filter-set {
+          margin-left: 8px;
+          opacity: 0.7;
+        }
+
+        .actor-filter-set:hover,
+        .actor-filter-clear:hover {
+          opacity: 1;
+          color: var(--text-primary);
         }
 
         .item-date {

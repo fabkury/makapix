@@ -10,6 +10,9 @@
 // at a glance. Posts are purple. Red is reserved for errors and never used as
 // a series color.
 //
+// Community charts reuse the daily pair: active members are pink (people, as
+// visitors are), and what they did (reactions, comments) is purple + amber.
+//
 // CVD note (validated): purple (#b44eff) and blue (#4e9fff) sit at the
 // deutan-separation floor — never plot them in the same chart.
 export const CHART = {

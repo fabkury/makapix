@@ -42,6 +42,41 @@ export interface SitewideStats {
   daily_player_views: DailyCount[];
   views_by_player: Record<string, number>;
   computed_at: string;
+  // The window asked for with ?days= (docs/mod-dashboard/). `totals` is the
+  // window, `previous` the equally long period before it (null where the
+  // records do not reach that far back).
+  window_days: number;
+  available_days: number;
+  totals: SitewideTotals;
+  previous: SitewideTotals;
+  community: SitewideCommunity;
+}
+
+export type SitewideTotalKey =
+  | 'page_views'
+  | 'unique_visitors'
+  | 'page_views_authenticated'
+  | 'unique_visitors_authenticated'
+  | 'new_signups'
+  | 'new_posts'
+  | 'post_reactions'
+  | 'comment_likes'
+  | 'comments'
+  | 'active_members'
+  | 'player_impressions'
+  | 'active_players';
+
+export type SitewideTotals = Record<SitewideTotalKey, number | null>;
+
+export interface SitewideCommunity {
+  post_reactions: number;
+  comment_likes: number;
+  comments: number;
+  active_members: number;
+  daily_post_reactions: DailyCount[];
+  daily_comment_likes: DailyCount[];
+  daily_comments: DailyCount[];
+  daily_active_members: DailyCount[];
 }
 
 export interface OnlinePlayer {
