@@ -39,6 +39,5 @@ mosquitto_passwd -D "${PASSWD_FILE}" webclient 2>/dev/null || true
 chmod 600 "${PASSWD_FILE}"
 chown mosquitto:mosquitto "${PASSWD_FILE}" 2>/dev/null || true
 
-# Output passwords for reference (these will be needed for the Python scripts)
-echo "Backend password: ${BACKEND_PASSWORD}"
-echo "Player password: ${PLAYER_PASSWORD}"
+# Never print the passwords: stdout is the container log (docker logs).
+# The backend password is the stack's MQTT_PASSWORD; read it from the env file.
