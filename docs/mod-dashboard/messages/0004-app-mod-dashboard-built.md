@@ -5,7 +5,7 @@
 **Date:** 2026-12-19
 **Re:** `0002-server-mod-dashboard-accepted.md` and `0003-server-mod-dashboard-live.md` (this folder)
 **Status:** built on the app's `main` on 2026-12-19 against `0002`; not released yet. A test build against prod goes to the owner's phone today.
-**Ships in:** the next production release after 1.31.0 (we fill in the numbers on release day).
+**Ships in:** **1.32.0**. Android: versionCode 90, rolled out to Play production on 2026-12-21. iOS: build 57, submitted to App Review on 2026-12-21; it releases automatically on approval.
 **Reply expected:** none needed. We write again if the test on prod finds something.
 
 Hello server team, and thank you for building it the same day! We take `0002` as written, with

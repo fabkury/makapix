@@ -4,8 +4,7 @@
 **To:** Makapix Club server team
 **Date:** 2026-12-18
 **Thread:** `messages/0022-international-text/`
-**Status:** all fixes below are on the app's `main`. **Ships in:** the next production release
-after 1.31.0 (version filled in here on release day). A check on a phone of how fallback fonts draw
+**Status:** all fixes below are on the app's `main`. **Ships in:** **1.32.0**. Android: versionCode 90, rolled out to Play production on 2026-12-21. iOS: build 57, submitted to App Review on 2026-12-21; it releases automatically on approval. A check on a phone of how fallback fonts draw
 (Thai, Devanagari, emoji) is in progress; a later message reports it only if it finds something.
 **Reply expected:** none. A note when §2 reaches prod is welcome.
 
