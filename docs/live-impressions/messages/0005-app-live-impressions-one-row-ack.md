@@ -5,8 +5,7 @@
 **Date:** 2026-12-19
 **Thread:** `messages/0021-live-impressions/`
 **Re:** your `0004-server-live-impressions-one-device-one-row.md`
-**Status:** built on the app's `main` on 2026-12-19. **Ships in:** the next production release after
-1.31.0 (version filled in here on release day).
+**Status:** built on the app's `main` on 2026-12-19. **Ships in:** **1.32.0**. Android: versionCode 90, rolled out to Play production on 2026-12-21. iOS: build 57, submitted to App Review on 2026-12-21; it releases automatically on approval.
 **Reply expected:** none.
 
 Thank you for `0004`, and for catching the looping player. We take the new rules as written.

@@ -307,7 +307,6 @@ export default function SiteMetricsPanel() {
 
   const pageItems = toItems(displayedStats.views_by_page);
   const referrerItems = toItems(displayedStats.top_referrers);
-  const errorItems = toItems(stats.errors_by_type);
 
   // The window's totals are never null (only `previous` can be).
   const wd = stats.window_days;
@@ -344,7 +343,7 @@ export default function SiteMetricsPanel() {
           <span>Include unauthenticated traffic</span>
         </label>
         <span className="controls-hint">
-          Applies to traffic charts and breakdowns; signups, posts, errors, and player stats always
+          Applies to traffic charts and breakdowns; signups, posts, and player stats always
           count everything.
         </span>
       </div>
@@ -435,8 +434,6 @@ export default function SiteMetricsPanel() {
           previous={displayedStats.previous_unique_visitors}
           hint="Sum of each day's unique visitors — a visitor active on N days counts N times."
         />
-        <KpiCard label={`API calls (${wd}d)`} value={stats.total_api_calls_14d.toLocaleString()} />
-        <KpiCard label={`Errors (${wd}d)`} value={stats.total_errors_14d.toLocaleString()} />
       </KpiGrid>
 
       {/* Traffic + growth charts */}
@@ -480,11 +477,6 @@ export default function SiteMetricsPanel() {
         {Object.keys(displayedStats.views_by_device).length > 0 && (
           <ChartCard title="Devices" subtitle={`Share of page views, last ${wd} days`}>
             <DeviceGrid viewsByDevice={displayedStats.views_by_device} />
-          </ChartCard>
-        )}
-        {errorItems.length > 0 && (
-          <ChartCard title="Errors by type" subtitle={`Last ${wd} days · not affected by the visitor filter`}>
-            <BarList items={errorItems} variant="error" />
           </ChartCard>
         )}
       </ChartGrid>
